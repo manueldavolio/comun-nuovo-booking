@@ -1,5 +1,6 @@
 "use client";
 
+import "../../court.css";
 import { useEffect, useMemo, useRef, useState } from "react";
 import {
   buildRomeIsoEndFromStart,
@@ -158,7 +159,17 @@ export default function CalendarioAdmin() {
   const [blocks, setBlocks] = useState<Block[]>([]);
   const [loading, setLoading] = useState(false);
   const [msg, setMsg] = useState("");
-  const [viewMode, setViewMode] = useState<"day" | "week">("day");
+  const [viewMode, setViewMode] = useState<"agenda" | "day" | "week">("day");
+  const [compact, setCompact] = useState(false);
+  const [spacePair, setSpacePair] = useState(0);
+  const [fullDate, setFullDate] = useState("");
+  useEffect(() => {
+    const media = window.matchMedia("(max-width: 820px), (pointer: coarse)");
+    const update = () => setCompact(media.matches);
+    update();
+    media.addEventListener("change", update);
+    return () => media.removeEventListener("change", update);
+  }, []);
   const [weekSummary, setWeekSummary] = useState<WeekDaySummary[]>([]);
   const [zoom, setZoom] = useState(1);
   const [reportOpen, setReportOpen] = useState(false);
@@ -171,7 +182,7 @@ export default function CalendarioAdmin() {
   const pinchStartZoom = useRef<number>(1);
 
   const STEP_MIN = 30;
-  const { openH, openM, closeH, closeM } = getSchedule();
+  const { openH, closeH, closeM } = getSchedule();
 
   const baseTimeColW = 76;
   const baseColW = 300;
@@ -203,28 +214,29 @@ export default function CalendarioAdmin() {
   }, [resources]);
 
   const dayBase = useMemo(() => new Date(`${date}T00:00:00`).getTime(), [date]);
-  const dayStart = useMemo(() => dayBase + (openH * 60 + openM) * 60 * 1000, [dayBase, openH, openM]);
-  const dayEnd = useMemo(() => dayBase + (closeH * 60 + closeM) * 60 * 1000, [dayBase, closeH, closeM]);
-
+  const weekday = new Date(dayBase).getDay();
+  const firstHour = weekday === 0 || weekday === 6 || fullDate === date ? openH : 15;
+  const dayStart = useMemo(() => {
+    const first = new Date(dayBase);
+    first.setHours(firstHour, 0, 0, 0);
+    for (const entry of [...bookings, ...blocks]) {
+      const time = new Date(entry.start_ts);
+      if (time.getTime() >= dayBase && time < first) {
+        time.setMinutes(time.getMinutes() < 30 ? 0 : 30, 0, 0);
+        first.setTime(time.getTime());
+      }
+    }
+    return first.getTime();
+  }, [bookings, blocks, dayBase, firstHour]);
+  const dayEnd = new Date(dayBase).setHours(closeH, closeM, 0, 0);
   const timeRows = useMemo(() => {
     const rows: { label: string; t: number }[] = [];
-    const startMinutes = openH * 60 + openM;
-    const endMinutes = closeH * 60 + closeM;
-    const startTs = dayBase + startMinutes * 60 * 1000;
-    const endTs = dayBase + endMinutes * 60 * 1000;
-
-    for (let t = startTs; t < endTs; t += STEP_MIN * 60 * 1000) {
-      const d = new Date(t);
-      const label = `${String(d.getHours()).padStart(2, "0")}:${String(d.getMinutes()).padStart(
-        2,
-        "0"
-      )}`;
-      rows.push({ label, t });
+    for (let t = dayStart; t < dayEnd; t += STEP_MIN * 60000) {
+      rows.push({ label: hhmm(new Date(t).toISOString()), t });
     }
-
     return rows;
-  }, [dayBase, openH, openM, closeH, closeM, STEP_MIN]);
-
+  }, [dayStart, dayEnd]);
+  const visibleSpaces = orderedResources.slice(spacePair * 2, spacePair * 2 + 2);
   const gridH = timeRows.length * rowH;
 
   async function load() {
@@ -799,6 +811,11 @@ export default function CalendarioAdmin() {
   );
   const dayBlocksCount = blocks.length;
 
+  const agenda = [
+    ...bookings.map(booking => ({ kind: "booking" as const, item: booking })),
+    ...blocks.map(block => ({ kind: "block" as const, item: block })),
+  ].sort((a, b) => Date.parse(a.item.start_ts) - Date.parse(b.item.start_ts));
+
   function handleTouchStartPinch(e: React.TouchEvent<HTMLDivElement>) {
     if (e.touches.length !== 2) return;
     const dx = e.touches[0].clientX - e.touches[1].clientX;
@@ -823,9 +840,9 @@ export default function CalendarioAdmin() {
 
   const selectedNewResource = orderedResources.find((r) => r.id === newResourceId);
 
-  const pageBg = "linear-gradient(180deg, #f7faff 0%, #ebf1fb 55%, #e7eef9 100%)";
+  const pageBg = "linear-gradient(180deg, #f8f5ed 0%, #edf2ec 55%, #eaf0ed 100%)";
   const panelBg = "rgba(255,255,255,0.97)";
-  const borderColor = "#d2deee";
+  const borderColor = "#d5ded8";
   const softShadow = "0 14px 34px rgba(15, 23, 42, 0.09)";
   const timeBandA = "#fcfdff";
   const timeBandB = "#f3f7fc";
@@ -834,7 +851,7 @@ export default function CalendarioAdmin() {
   const eveningStartHour = 18;
 
   return (
-    <div
+    <div className={compact ? "mobile-calendar" : undefined} data-view={viewMode}
       style={{
         padding: "14px clamp(10px, 1.8vw, 26px)",
         minHeight: "100vh",
@@ -855,83 +872,18 @@ export default function CalendarioAdmin() {
             backdropFilter: "blur(4px)",
           }}
         >
-          <div
-            style={{
-              display: "flex",
-              alignItems: "center",
-              justifyContent: "space-between",
-              gap: 12,
-              flexWrap: "wrap",
-              marginBottom: 10,
-            }}
-          >
-            <div style={{ display: "flex", alignItems: "center", gap: 12, minWidth: 220 }}>
-              <img src="/logo.png" style={{ height: 60, width: "auto" }} />
-              <div>
-                <div style={{ fontSize: 13, fontWeight: 900, color: "#4f46e5", letterSpacing: 0.2 }}>
-                  ADMIN BOOKING
-                </div>
-                <h1 style={{ fontSize: 24, fontWeight: 950, margin: "2px 0 0 0", color: "#0f172a" }}>
-                  Calendario operativo
-                </h1>
-              </div>
-            </div>
-            <div
-              style={{
-                padding: "8px 12px",
-                borderRadius: 999,
-                background: "#eef2ff",
-                border: "1px solid #c7d2fe",
-                fontSize: 12,
-                fontWeight: 900,
-                color: "#3730a3",
-              }}
-            >
-              Fascia fissa 09:00-23:00 · step 30 minuti
-            </div>
-          </div>
-
-          <div
-            style={{
-              background: "linear-gradient(135deg, #1e3a8a 0%, #4f46e5 58%, #7c3aed 100%)",
-              borderRadius: 18,
-              border: "1px solid rgba(255,255,255,0.18)",
-              padding: 14,
-              color: "white",
-              boxShadow: "inset 0 1px 0 rgba(255,255,255,0.2), 0 12px 24px rgba(79,70,229,0.24)",
-            }}
-          >
-            <div style={{ fontSize: 12, fontWeight: 900, opacity: 0.9, letterSpacing: 0.2 }}>
-              Dashboard del giorno
-            </div>
-            <div
-              style={{
-                marginTop: 10,
-                display: "grid",
-                gridTemplateColumns: "repeat(auto-fit, minmax(150px, 1fr))",
-                gap: 10,
-              }}
-            >
-              <div style={{ background: "rgba(255,255,255,0.14)", borderRadius: 12, padding: 10 }}>
-                <div style={{ fontSize: 11, fontWeight: 800, opacity: 0.86 }}>Prenotazioni</div>
-                <div style={{ marginTop: 3, fontSize: 21, fontWeight: 950 }}>{bookings.length}</div>
-              </div>
-              <div style={{ background: "rgba(255,255,255,0.14)", borderRadius: 12, padding: 10 }}>
-                <div style={{ fontSize: 11, fontWeight: 800, opacity: 0.86 }}>Da pagare</div>
-                <div style={{ marginTop: 3, fontSize: 21, fontWeight: 950 }}>{dayUnpaidCount}</div>
-              </div>
-              <div style={{ background: "rgba(255,255,255,0.14)", borderRadius: 12, padding: 10 }}>
-                <div style={{ fontSize: 11, fontWeight: 800, opacity: 0.86 }}>Incassato oggi</div>
-                <div style={{ marginTop: 3, fontSize: 21, fontWeight: 950 }}>{eurFromCents(dayPaidCents)}</div>
-              </div>
-              <div style={{ background: "rgba(255,255,255,0.14)", borderRadius: 12, padding: 10 }}>
-                <div style={{ fontSize: 11, fontWeight: 800, opacity: 0.86 }}>Blocchi attivi</div>
-                <div style={{ marginTop: 3, fontSize: 21, fontWeight: 950 }}>{dayBlocksCount}</div>
-              </div>
-            </div>
-          </div>
-
-          <div
+          <header className="court-cover court-cover-admin">
+            <p>Il Barettino · Centro Sportivo Comun Nuovo</p>
+            <h1>Calendario campi</h1>
+            <span>{new Intl.DateTimeFormat("it-IT", { weekday: "long", day: "numeric", month: "long" }).format(new Date((date || new Date().toLocaleDateString("sv-SE")) + "T12:00:00"))}</span>
+          </header>
+          {(!compact || viewMode !== "day") && <dl className="court-stats">
+            <div><dt>Prenotazioni</dt><dd>{bookings.length}</dd></div>
+            <div><dt>Da pagare</dt><dd>{dayUnpaidCount}</dd></div>
+            <div><dt>Incassato</dt><dd>{eurFromCents(dayPaidCents)}</dd></div>
+            <div><dt>Blocchi attivi</dt><dd>{dayBlocksCount}</dd></div>
+          </dl>}
+          <div className="court-tools"
             style={{
               marginTop: 10,
               display: "flex",
@@ -945,12 +897,13 @@ export default function CalendarioAdmin() {
               boxShadow: "inset 0 1px 0 rgba(255,255,255,0.85)",
             }}
           >
+          {compact && <button className="date-arrow" aria-label="Giorno precedente" onClick={() => setDate(addDaysISO(date,-1))}>‹</button>}
           <label style={{ minWidth: 170 }}>
             <div style={{ fontWeight: 900, fontSize: 11, opacity: 0.72, color: "#334155" }}>Data</div>
             <input
               type="date"
               value={date}
-              onChange={(e) => setDate(e.target.value)}
+              onChange={(e) => { if (e.target.value) setDate(e.target.value); }}
               style={{
                 width: "100%",
                 padding: "10px 12px",
@@ -963,38 +916,13 @@ export default function CalendarioAdmin() {
             />
           </label>
 
-            <button
-              onClick={() => setViewMode("day")}
-              style={{
-                padding: "10px 15px",
-                borderRadius: 12,
-                border: viewMode === "day" ? "1px solid #4338ca" : `1px solid ${borderColor}`,
-                background: viewMode === "day" ? "linear-gradient(135deg, #4f46e5 0%, #3730a3 100%)" : "white",
-                color: viewMode === "day" ? "white" : "#0f172a",
-                fontWeight: 900,
-                cursor: "pointer",
-                boxShadow: viewMode === "day" ? "0 6px 16px rgba(79,70,229,0.28)" : "none",
-              }}
-            >
-              Giorno
-            </button>
-
-            <button
-              onClick={() => setViewMode("week")}
-              style={{
-                padding: "10px 15px",
-                borderRadius: 12,
-                border: viewMode === "week" ? "1px solid #4338ca" : `1px solid ${borderColor}`,
-                background: viewMode === "week" ? "linear-gradient(135deg, #4f46e5 0%, #3730a3 100%)" : "white",
-                color: viewMode === "week" ? "white" : "#0f172a",
-                fontWeight: 900,
-                cursor: "pointer",
-                boxShadow: viewMode === "week" ? "0 6px 16px rgba(79,70,229,0.28)" : "none",
-              }}
-            >
-              Settimana
-            </button>
-
+            {compact && <button className="date-arrow" aria-label="Giorno successivo" onClick={() => setDate(addDaysISO(date,1))}>›</button>}
+            <div className="court-tabs" role="group" aria-label="Vista calendario">
+              {([["agenda", "Agenda"], ["day", "Griglia"], ["week", "Settimana"]] as const).map(([value, label]) => (
+                <button key={value} type="button" aria-pressed={viewMode === value} onClick={() => setViewMode(value)}>{label}</button>
+              ))}
+            </div>
+            {viewMode === "day" && !compact && <>
             <button
               onClick={() => setZoom((z) => Number(clamp(z - 0.1, 0.8, 1.5).toFixed(2)))}
               style={{
@@ -1041,6 +969,7 @@ export default function CalendarioAdmin() {
               +
             </button>
 
+            </>}
             <button
               onClick={load}
               disabled={loading}
@@ -1068,7 +997,7 @@ export default function CalendarioAdmin() {
               style={{
                 padding: "10px 14px",
                 borderRadius: 12,
-                border: "1px solid #4338ca",
+                border: "1px solid #1c5747",
                 background: "linear-gradient(135deg, #eef2ff 0%, #e0e7ff 100%)",
                 color: "#3730a3",
                 fontWeight: 900,
@@ -1078,7 +1007,7 @@ export default function CalendarioAdmin() {
               Report mensile
             </button>
 
-            <div style={{ marginLeft: "auto", display: "flex", gap: 8, flexWrap: "wrap" }}>
+            {viewMode === "day" && !compact && <div style={{ marginLeft: "auto", display: "flex", gap: 8, flexWrap: "wrap" }}>
             <span
               style={{
                 padding: "6px 10px",
@@ -1128,10 +1057,10 @@ export default function CalendarioAdmin() {
             >
               🎉 Eventi
             </span>
-            </div>
+            </div>}
           </div>
 
-          <div
+          {viewMode === "day" && !compact && <div
             style={{
               marginTop: 10,
               opacity: 0.82,
@@ -1143,9 +1072,10 @@ export default function CalendarioAdmin() {
               padding: "8px 10px",
             }}
           >
-            Orari: {String(openH).padStart(2, "0")}:{String(openM).padStart(2, "0")} - {String(closeH).padStart(2, "0")}:{String(closeM).padStart(2, "0")} (step 30 min). • Tieni premuto su una prenotazione e trascinala su un altro slot. • Pinch sul calendario per zoom.
-          </div>
+            Orari: {hhmm(new Date(dayStart).toISOString())} - {String(closeH).padStart(2, "0")}:{String(closeM).padStart(2, "0")} (step 30 min). • Tieni premuto su una prenotazione e trascinala su un altro slot. • Pinch sul calendario per zoom.
+          </div>}
 
+        {viewMode === "day" && firstHour > openH && <button className="morning-toggle" onClick={() => setFullDate(date)}>Mostra anche il mattino</button>}
         {msg && (
           <div
             style={{
@@ -1162,7 +1092,28 @@ export default function CalendarioAdmin() {
           </div>
         )}
 
-        {viewMode === "week" ? (
+        {viewMode === "agenda" ? (
+          <section className="day-agenda" aria-label="Agenda del giorno">
+            <header><h2>Agenda del giorno</h2><button type="button" onClick={() => setViewMode("day")}>Scegli uno slot</button></header>
+            {loading ? <p role="status">Caricamento…</p> : !msg && !agenda.length && <p>Nessun impegno in questa giornata.</p>}
+            {!loading && agenda.map(entry => {
+              const { item } = entry;
+              const court = orderedResources.find(resource => resource.id === item.resource_id)?.name
+                || resources.find(resource => resource.id === item.resource_id)?.name || "Spazio";
+              const paid = entry.kind === "booking" && Boolean(entry.item.paid_at);
+              return (
+                <button type="button" className="agenda-card" key={entry.kind + item.id}
+                  onClick={() => entry.kind === "booking" ? openDetail(entry.item) : openBlockDetail(entry.item)}>
+                  <span className="agenda-time">{hhmm(item.start_ts)}<small>{hhmm(item.end_ts)}</small></span>
+                  <span className="agenda-who"><small>{court}</small><strong>{entry.kind === "booking" ? entry.item.user_name : entry.item.note || "Blocco campo"}</strong></span>
+                  <span className="agenda-payment">{entry.kind === "booking" && entry.item.total_amount_cents != null && <b>{eurFromCents(entry.item.total_amount_cents)}</b>}
+                    <small data-state={entry.kind === "block" ? "block" : paid ? "paid" : "due"}>{entry.kind === "block" ? "Blocco" : paid ? "Pagata" : "Da pagare"}</small>
+                  </span>
+                </button>
+              );
+            })}
+          </section>
+        ) : viewMode === "week" ? (
           <div
             style={{
               marginTop: 14,
@@ -1207,6 +1158,30 @@ export default function CalendarioAdmin() {
               </button>
             ))}
           </div>
+        ) : compact ? (
+          <section className="phone-grid" style={{"--slot-h": `clamp(18px, calc((100dvh - 267px) / ${timeRows.length || 1}), 44px)`} as React.CSSProperties} aria-label="Griglia campi">
+            <header><strong>{timeRows[0]?.label} – 23:00</strong>
+              {orderedResources.length > 2 && <button onClick={() => setSpacePair((spacePair + 1) % Math.ceil(orderedResources.length / 2))}>Altri spazi ›</button>}
+            </header>
+            <div className="phone-columns" style={{gridTemplateColumns: `44px repeat(${visibleSpaces.length || 1}, minmax(0,1fr))`}}>
+              <b>Ora</b>{visibleSpaces.map(r => <b key={r.id}>{r.name}</b>)}
+              <div className="phone-times">{timeRows.map((row,i) => <div key={row.t} style={{height: `var(--slot-h)`}}>{(i === 0 || row.label.endsWith(":00")) && row.label}</div>)}<small>23:00</small></div>
+              {visibleSpaces.map(r => <div className="phone-lane" key={r.id}>
+                {timeRows.map(row => <button type="button" key={row.t} aria-label={r.name + " " + row.label} onClick={() => openNewSlot(r.id,row.t)}/>)}
+                {(itemsByRes.get(r.id) ?? []).map(it => {
+                  const start = Math.max(it.start,dayStart), end = Math.min(it.end,dayEnd);
+                  if (end <= start) return null;
+                  const paid = it.type === "BOOKING" && Boolean(it.booking.paid_at);
+                  return <button type="button" key={it.type+it.id} className="phone-entry" data-state={it.type === "BLOCK" ? "block" : paid ? "paid" : "due"}
+                    onClick={() => it.type === "BOOKING" ? openDetail(it.booking) : openBlockDetail(it.block)}
+                    style={{top:`calc(${(start-dayStart)/1800000} * var(--slot-h))`,height:`calc(${(end-start)/1800000} * var(--slot-h) - 1px)`}}>
+                    <strong>{it.type === "BLOCK" ? it.block.note || it.title : it.title}</strong>
+                    <small>{it.type === "BOOKING" && it.booking.total_amount_cents != null ? eurFromCents(it.booking.total_amount_cents)+" · " : ""}{it.badge}</small>
+                  </button>;
+                })}
+              </div>)}
+            </div>
+          </section>
         ) : (
           <div
             onTouchStart={handleTouchStartPinch}
