@@ -2,13 +2,21 @@ export type Sport = "CALCETTO" | "TENNIS" | null;
 
 export const CENTER_TIME_ZONE = "Europe/Rome";
 
+/**
+ * Tariffe standard fisse 7 giorni su 7 (nessuna distinzione feriale/weekend):
+ * - Palazzetto: 60 €/ora
+ * - Sintetico / Tendone calcetto: 55 €/ora
+ * - Tendone tennis: 20 €/ora
+ * - Altre risorse: 50 €/ora (default)
+ *
+ * Il totale salvato in bookings.total_amount_cents non viene ricalcolato
+ * sulle prenotazioni già esistenti: vale solo al create/update che lo scrive.
+ * L'admin può comunque impostare un prezzo personalizzato in create-booking.
+ */
 const DEFAULT_HOUR_CENTS = 5000;
-const TENDONE_TENNIS_HOUR_CENTS = 1500;
-
-const PALAZZETTO_WEEKDAY_HOUR_CENTS = 6000;
-const PALAZZETTO_WEEKEND_HOUR_CENTS = 5000;
-const SINTETICO_WEEKDAY_HOUR_CENTS = 5500;
-const SINTETICO_WEEKEND_HOUR_CENTS = 5000;
+const TENDONE_TENNIS_HOUR_CENTS = 2000;
+const PALAZZETTO_HOUR_CENTS = 6000;
+const SINTETICO_HOUR_CENTS = 5500;
 
 function normalizeSport(sport?: Sport | string | null): Sport {
   if (sport === "TENNIS") return "TENNIS";
@@ -33,35 +41,22 @@ export function getBookingDateKey(bookingDate: string | Date): string {
   }).format(date);
 }
 
-/** Sabato/domenica in base alla data della prenotazione (Europe/Rome). */
-function isWeekendBooking(bookingDate: string | Date): boolean {
-  const key = getBookingDateKey(bookingDate);
-  const [y, m, d] = key.split("-").map(Number);
-  const day = new Date(Date.UTC(y, m - 1, d)).getUTCDay(); // 0=dom, 6=sab
-  return day === 0 || day === 6;
-}
-
-/** Prezzo orario in centesimi, in base a risorsa, data prenotazione e sport. */
+/** Prezzo orario in centesimi (tariffe fisse, indipendenti dal giorno). */
 export function getHourlyPrice(
   resourceName: string,
-  bookingDate: string | Date,
+  _bookingDate: string | Date,
   sport?: Sport | string | null
 ): number {
   const name = (resourceName || "").trim();
   const normalizedSport = normalizeSport(sport);
-  const weekend = isWeekendBooking(bookingDate);
 
   if (isTendoneOrSintetico(name)) {
     if (normalizedSport === "TENNIS") return TENDONE_TENNIS_HOUR_CENTS;
-    return weekend
-      ? SINTETICO_WEEKEND_HOUR_CENTS
-      : SINTETICO_WEEKDAY_HOUR_CENTS;
+    return SINTETICO_HOUR_CENTS;
   }
 
   if (name === "Palazzetto") {
-    return weekend
-      ? PALAZZETTO_WEEKEND_HOUR_CENTS
-      : PALAZZETTO_WEEKDAY_HOUR_CENTS;
+    return PALAZZETTO_HOUR_CENTS;
   }
 
   return DEFAULT_HOUR_CENTS;
@@ -75,6 +70,23 @@ export function calcTotalCents(
 ): number {
   const perHour = getHourlyPrice(resourceName, bookingDate, sport);
   return Math.round(perHour * (minutes / 60));
+}
+
+/** Converte input euro ("45", "45,50", "45.5") in centesimi interi. */
+export function eurosToCents(value: string | number): number | null {
+  if (typeof value === "number") {
+    if (!Number.isFinite(value) || value < 0) return null;
+    return Math.round(value * 100);
+  }
+  const normalized = value.replace(/\s/g, "").replace(",", ".").trim();
+  if (!normalized) return null;
+  const num = Number(normalized);
+  if (!Number.isFinite(num) || num < 0) return null;
+  return Math.round(num * 100);
+}
+
+export function formatEuroInputFromCents(cents: number): string {
+  return (cents / 100).toFixed(2).replace(".", ",");
 }
 
 export function formatHourlyPriceLabel(

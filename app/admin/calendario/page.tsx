@@ -7,7 +7,12 @@ import {
   buildRomeIsoFromTimestamp,
   parseWallClockParts,
 } from "@/lib/datetime-rome";
-import { calcTotalCents, formatHourlyPriceLabel } from "@/lib/pricing";
+import {
+  calcTotalCents,
+  eurosToCents,
+  formatEuroInputFromCents,
+  formatHourlyPriceLabel,
+} from "@/lib/pricing";
 
 type Resource = {
   id: string;
@@ -382,6 +387,20 @@ export default function CalendarioAdmin() {
   const [newPhone, setNewPhone] = useState("");
   const [newErr, setNewErr] = useState("");
   const [newSport, setNewSport] = useState<"CALCETTO" | "TENNIS">("CALCETTO");
+  const [newPriceEuro, setNewPriceEuro] = useState("");
+  const [newPriceCustomized, setNewPriceCustomized] = useState(false);
+  const [newPriceReason, setNewPriceReason] = useState("");
+
+  const newStandardCents = useMemo(() => {
+    const resourceName = orderedResources.find((r) => r.id === newResourceId)?.name;
+    if (!resourceName || !newStartISO) return 0;
+    return calcTotalCents(resourceName, newMinutes, newStartISO, newSport);
+  }, [orderedResources, newResourceId, newMinutes, newStartISO, newSport]);
+
+  useEffect(() => {
+    if (!newOpen || newPriceCustomized) return;
+    setNewPriceEuro(formatEuroInputFromCents(newStandardCents));
+  }, [newOpen, newStandardCents, newPriceCustomized]);
 
   function openNewSlot(resourceId: string, startT: number) {
     setNewResourceId(resourceId);
@@ -391,6 +410,9 @@ export default function CalendarioAdmin() {
     setNewPhone("");
     setNewErr("");
     setNewSport("CALCETTO");
+    setNewPriceCustomized(false);
+    setNewPriceReason("");
+    setNewPriceEuro("");
     setNewOpen(true);
   }
 
@@ -412,6 +434,12 @@ export default function CalendarioAdmin() {
         return;
       }
 
+      const totalAmountCents = eurosToCents(newPriceEuro);
+      if (totalAmountCents == null) {
+        setNewErr("Prezzo totale non valido");
+        return;
+      }
+
       const r = await fetch("/api/admin/create-booking", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
@@ -424,8 +452,8 @@ export default function CalendarioAdmin() {
           userPhone: newPhone,
           payMode: "BAR",
           sport: newSport,
-          // NOTE: per salvare davvero lo sport/prezzo lato backend
-          // servono modifiche anche alla route create-booking.
+          totalAmountCents,
+          customPriceReason: newPriceReason.trim() || null,
         }),
       });
 
@@ -1914,35 +1942,79 @@ export default function CalendarioAdmin() {
                   />
                 </label>
 
+                <label>
+                  <div style={{ fontWeight: 800, fontSize: 12, opacity: 0.7 }}>
+                    Prezzo totale (€)
+                  </div>
+                  <input
+                    value={newPriceEuro}
+                    onChange={(e) => {
+                      setNewPriceCustomized(true);
+                      setNewPriceEuro(e.target.value);
+                    }}
+                    inputMode="decimal"
+                    placeholder="es. 60,00"
+                    style={{
+                      width: "100%",
+                      padding: 10,
+                      borderRadius: 10,
+                      border: `1px solid ${
+                        newPriceCustomized &&
+                        eurosToCents(newPriceEuro) !== newStandardCents
+                          ? "#c4b5fd"
+                          : borderColor
+                      }`,
+                      background: "white",
+                    }}
+                  />
+                </label>
+
                 <div
                   style={{
                     padding: 10,
                     borderRadius: 12,
-                    background: "#f8fbff",
-                    border: `1px solid ${borderColor}`,
+                    background:
+                      newPriceCustomized &&
+                      eurosToCents(newPriceEuro) !== newStandardCents
+                        ? "#f5f3ff"
+                        : "#f8fbff",
+                    border: `1px solid ${
+                      newPriceCustomized &&
+                      eurosToCents(newPriceEuro) !== newStandardCents
+                        ? "#c4b5fd"
+                        : borderColor
+                    }`,
                     fontSize: 13,
                     fontWeight: 800,
                     color: "#0f172a",
                   }}
                 >
-                  Stima prezzo:{" "}
-                  {selectedNewResource
-                    ? eurFromCents(
-                        pricePreview(
-                          selectedNewResource.name,
-                          newSport,
-                          newMinutes,
-                          newStartISO
-                        )
-                      )
-                    : "-"}
+                  Tariffa standard: {eurFromCents(newStandardCents)}
+                  {newPriceCustomized &&
+                  eurosToCents(newPriceEuro) !== newStandardCents ? (
+                    <div style={{ marginTop: 4, color: "#5b21b6", fontWeight: 900 }}>
+                      Prezzo personalizzato attivo
+                    </div>
+                  ) : null}
                 </div>
 
-                {selectedNewResource?.name === "Tendone" && (
-                  <div style={{ fontSize: 12, opacity: 0.7 }}>
-                    Nota: per salvare davvero sport e prezzo Tendone nel database servono anche modifiche alle route backend.
+                <label>
+                  <div style={{ fontWeight: 800, fontSize: 12, opacity: 0.7 }}>
+                    Motivo prezzo personalizzato (facoltativo)
                   </div>
-                )}
+                  <input
+                    value={newPriceReason}
+                    onChange={(e) => setNewPriceReason(e.target.value)}
+                    placeholder='es. "Senza riscaldamento"'
+                    style={{
+                      width: "100%",
+                      padding: 10,
+                      borderRadius: 10,
+                      border: `1px solid ${borderColor}`,
+                      background: "white",
+                    }}
+                  />
+                </label>
 
                 {newErr && (
                   <div

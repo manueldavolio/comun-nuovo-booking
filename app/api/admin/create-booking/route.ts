@@ -21,6 +21,9 @@ type Body = {
   payMode?: "BAR" | "FULL" | "DEPOSIT";
   source?: string | null;
   sport?: "CALCETTO" | "TENNIS" | null;
+  /** Solo admin: se presente, sovrascrive la tariffa standard (centesimi, >= 0). */
+  totalAmountCents?: number | null;
+  customPriceReason?: string | null;
 };
 
 function isInsideDailyWindow(startISO: string, endISO: string) {
@@ -90,12 +93,33 @@ export async function POST(req: Request) {
       : "CALCETTO"
     : null;
 
-  const totalCents = calcTotalCents(
+  const standardCents = calcTotalCents(
     resRow.name,
     body.minutes,
     startISO,
     normalizedSport
   );
+
+  let totalCents = standardCents;
+  let isCustomPrice = false;
+
+  if (body.totalAmountCents != null) {
+    const custom = Number(body.totalAmountCents);
+    if (!Number.isFinite(custom) || !Number.isInteger(custom) || custom < 0 || custom > 1_000_000) {
+      return NextResponse.json(
+        { error: "Prezzo personalizzato non valido" },
+        { status: 400 }
+      );
+    }
+    totalCents = custom;
+    isCustomPrice = custom !== standardCents;
+  }
+
+  const reason = (body.customPriceReason ?? "").trim().slice(0, 200);
+  const noteParts: string[] = [];
+  if (normalizedSport) noteParts.push(`SPORT:${normalizedSport}`);
+  if (reason) noteParts.push(reason);
+  else if (isCustomPrice) noteParts.push("Prezzo personalizzato");
 
   const insertPayload: Record<string, unknown> = {
     resource_id: body.resourceId,
@@ -110,6 +134,7 @@ export async function POST(req: Request) {
     currency: "eur",
     source: body.source ?? null,
     sport: normalizedSport,
+    payment_note: noteParts.length > 0 ? noteParts.join(" | ") : null,
   };
 
   const { data, error } = await supabase
