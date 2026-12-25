@@ -139,3 +139,28 @@ test('La linea dell’ora corrente si sposta con la griglia e sparisce fuori dal
   await panel.click('today');
   assert.deepEqual(markers(),[]);
 });
+
+test('Tap&Play · cinque campi, zoom e ritorno alla vista completa con il mattino aperto',async t=>{
+  const panel=fixture(t,{mobile:true,closed:true});
+  panel.h.tap=true;
+  for(const name of ['Eventi','Saletta palestra','Spogliatoi']){
+    panel.h.c.resources.push({id:name,name,active:true});
+  }
+  panel.h.render();
+  checkGrid(panel.html,false);
+  assert.match(panel.html,/data-overview/);
+  assert.match(panel.html,/--scale:1;--n:5/);
+  assert.match(event(panel.html,'first'),/Gruppo delle sedici.*5500/);
+  assert.doesNotMatch(panel.html,/data-a="(?:slot|new)"|draggable="true"/);
+  await panel.click('zoom','25');
+  assert.match(panel.html,/--scale:1.25;--n:5/);
+  await panel.click('morning');
+  checkGrid(panel.html,true);
+  panel.sheet.scrollLeft=50;
+  panel.sheet.onscroll();
+  await panel.click('zoom','fit');
+  assert.match(panel.html,/--scale:1;--n:5/);
+  assert.equal(panel.sheet.scrollLeft,0);
+  checkGrid(panel.html,true);
+  assert.doesNotMatch(panel.html,/data-a="(?:slot|new)"|draggable="true"/);
+});

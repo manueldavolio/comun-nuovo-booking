@@ -203,3 +203,169 @@
   .adm .a-morning strong {font-size:15px}
   .adm .a-morning .a-morning-count {font-size:12px}
 }
+
+/* Tap&Play · vista Giorno. L'asse resta fisso anche ingrandendo i campi. */
+.adm[data-overview] {
+  --axis:clamp(36px,6.6vw,62px);
+  --row:clamp(24px,min(5.8vw,3.65svh),56px);
+  --small:clamp(10px,1.52vw,14px);
+  --label:clamp(11px,1.7vw,16px);
+  --gap:clamp(4px,1.15vw,12px);
+}
+.adm[data-overview],.adm[data-overview] #a-schedule {gap:var(--gap);grid-template-columns:minmax(0,1fr)}
+.adm[data-overview] .a-sheet {max-height:calc(100svh - 88px);border-color:var(--line);border-radius:11px}
+.adm[data-overview] .a-grid {
+  --step:calc(var(--row) * var(--scale));
+  width:calc(100% * var(--scale));
+  grid-template-columns:var(--axis) repeat(var(--n),minmax(0,1fr));
+}
+.adm[data-overview] .a-name {
+  height:clamp(31px,5vw,46px);padding:0 2px;line-height:1.13;
+  overflow-wrap:anywhere;font-size:var(--label);border-color:var(--line)
+}
+.adm[data-overview] .a-col {min-width:0;border-color:var(--line)}
+.adm[data-overview] .a-hour {font-size:var(--small);padding-top:3px}
+.adm[data-overview] .a-hour:nth-child(even) {font-size:var(--small)}
+.adm[data-overview] .a-last {height:clamp(16px,2.6vw,24px);padding-top:1px}
+.adm[data-overview] .a-cell:disabled {
+  background:repeating-linear-gradient(-45deg,transparent 0 4px,var(--light-rule) 4px 5px);
+  opacity:.43
+}
+.adm[data-overview] .a-event {
+  border-left-width:clamp(3px,.55vw,5px);border-radius:clamp(4px,.75vw,9px);
+  padding:1px clamp(2px,.65vw,9px);left:1px;right:1px;width:calc(100% - 2px);
+  gap:1px;line-height:1.15
+}
+.adm[data-overview] .a-event strong {font-size:clamp(10.5px,11cqi,16px)}
+.adm[data-overview] .a-event span {font-size:clamp(9px,9cqi,13px)}
+.adm[data-overview] .a-amount {display:flex;align-items:baseline;gap:3px}
+.adm[data-overview] .a-amount span {overflow:hidden;white-space:pre;text-overflow:ellipsis}
+@container (max-width:96px) {
+  .adm[data-overview] .a-amount span {display:none}
+}
+@container (max-height:43px) {
+  .adm[data-overview] .a-event strong {font-size:11px}
+  .adm[data-overview] .a-event span {font-size:9px}
+}
+@container (max-height:33px) {
+  .adm[data-overview] .a-event .a-amount {display:none}
+}
+@container (max-width:60px) {
+  .adm[data-overview] .a-event .a-when {font-size:clamp(8px,16.3cqi,9.5px);letter-spacing:-.055em}
+}
+@container (max-height:24px) or (max-width:41px) {
+  .adm[data-overview] .a-event .a-when {display:none}
+}
+.adm[data-overview] .a-zoom {display:flex;align-items:center}
+.adm[data-overview] .a-zoom .a-btn {min-width:32px;min-height:32px;padding:0;border-radius:8px;font-size:16px}
+.adm[data-overview] .a-zoom [data-id=fit] {font-size:var(--label);font-weight:650;min-width:43px;min-height:32px;color:var(--dim)}
+.adm[data-overview] .a-tools {display:flex;overflow:visible}
+.adm[data-overview] .a-mobile-nav {display:none}
+.adm[data-overview] .a-tools a {border-color:transparent;background:transparent}
+.adm[data-overview] .a-tools a:hover {background:var(--tint)}
+@media(min-height:751px), (min-width:621px) {
+  .adm[data-overview] > .a-row > a {display:none}
+}
+.adm[data-overview] .a-totals h3 {margin-bottom:var(--gap)}
+.adm[data-overview] .a-metrics {grid-template-columns:repeat(4,minmax(0,1fr))}
+.adm[data-overview] .a-metrics>div+div {border-left:1px solid var(--light-rule)}
+/* In giornata, le sezioni del gestore rimangono sopra la tabella, senza una barra fissa che ne copra le ultime righe. */
+@media(max-width:890px) {
+  #courts:has(.adm[data-overview]) .ca-mobile {display:none}
+  #courts:has(.adm[data-overview]) .ca-footer {padding:8px 0 max(16px,env(safe-area-inset-bottom));font-size:11px}
+  #courts:has(.adm[data-overview]) .top-inner {min-height:45px;gap:2px;flex-wrap:wrap}
+  #courts:has(.adm[data-overview]) .top-inner .ca-nav {display:flex;gap:1px}
+  #courts:has(.adm[data-overview]) .ca-nav button {padding:5px 8px;min-height:30px;font-size:11px;border-radius:7px;justify-content:center}
+  #courts:has(.adm[data-overview]) .ca-nav svg {display:none}
+  #courts:has(.adm[data-overview]) .ca-main {padding:4px 0 12px;width:calc(100% - 3.6vw)}
+  #courts:has(.adm[data-overview]) .tap-context {margin:0 0 4px;gap:2px 9px;font-size:clamp(11px,1.9vw,14px)}
+  #courts:has(.adm[data-overview]) .tap-context>a {min-height:25px;gap:3px}
+  #courts:has(.adm[data-overview]) .nt-links {display:flex;margin-bottom:5px;padding:2px;gap:0;border-radius:9px}
+  #courts:has(.adm[data-overview]) .nt-links button {min-height:29px;gap:4px;font-size:clamp(11px,1.7vw,14px);padding:4px 5px}
+  #courts:has(.adm[data-overview]) :is(.nt-links,.tap-context) svg {width:14px;height:14px}
+  .adm[data-overview] .a-tools {gap:1px 3px;padding:0}
+  .adm[data-overview] .a-tools :is(.a-tab,.a-btn) {padding:4px 7px;min-height:27px;font-size:var(--small);gap:3px;border-radius:6px}
+  .adm[data-overview] :is(.a-tools,.a-morning,.a-btn) svg {width:14px;height:14px}
+  .adm[data-overview] .a-h {font-size:clamp(19px,3.4vw,27px)}
+  .adm[data-overview] :is(.a-row,.a-split) {gap:5px}
+  .adm[data-overview] .a-btn,.adm[data-overview] .a-tabs .a-tab {
+    border-radius:7px;min-height:31px;padding:5px 9px;font-size:var(--label);gap:4px
+  }
+  .adm[data-overview] .a-rangeline {width:auto;flex-wrap:nowrap}
+  .adm[data-overview] .a-date {min-width:0;flex:auto}
+  .adm[data-overview] .a-tabs {border-radius:8px}
+  .adm[data-overview] .a-closed-banner {padding:7px 9px;border-radius:9px;font-size:var(--label);flex-wrap:nowrap;gap:7px}
+  .adm[data-overview] .a-closed-banner p {font-size:var(--small);margin-top:2px}
+  .adm[data-overview] .a-closed-banner button {flex:none;font-size:var(--small);padding:4px 6px}
+  .adm[data-overview] .a-note {font-size:var(--label);padding:6px 9px;border-radius:7px}
+  .adm[data-overview] .a-morning {padding:4px 8px;gap:6px;min-height:32px;border-radius:8px;font-size:var(--small)}
+  .adm[data-overview] .a-morning strong {font-size:calc(var(--label) + 1px)}
+  .adm[data-overview] .a-morning .a-morning-count {font-size:var(--small);padding:3px 6px;border-radius:6px}
+  .adm[data-overview] .a-pill {padding:4px 6px;font-size:var(--small);border-radius:7px}
+  .adm[data-overview] .a-dot {margin-right:3px;width:7px;height:7px;border-radius:2px}
+  .adm[data-overview] .a-sub,.adm[data-overview] small {font-size:var(--small);line-height:1.25}
+  .adm[data-overview] h3 {font-size:calc(var(--label) + 2px);font-weight:750}
+  .adm[data-overview] .a-metrics {padding:7px 0;border-radius:10px}
+  .adm[data-overview] .a-metrics>div {padding:0 clamp(4px,1.7vw,12px);display:flex;flex-direction:column;justify-content:space-between}
+  .adm[data-overview] .a-metrics strong {font-size:calc(var(--label) + 3px)}
+}
+@media(max-width:620px) {
+  #courts:has(.adm[data-overview]) .top-inner .ca-nav {order:3;flex:1 0 100%;padding-bottom:4px}
+  #courts:has(.adm[data-overview]) .ca-nav button {flex:1;padding:3px}
+  #courts:has(.adm[data-overview]) .tap-context strong {flex:1}
+  .adm[data-overview] .a-tools :is(.a-btn,.a-tab) {padding:3px 5px}
+  .adm[data-overview] .a-tools svg {width:12px;height:12px}
+  .adm[data-overview] .a-rangeline {width:100%}
+  .adm[data-overview] .a-rangeline .a-btn:not(.a-date) {min-width:35px}
+  .adm[data-overview] .a-picker {display:contents}
+  .adm[data-overview] {grid-template-columns:1fr auto}
+  .adm[data-overview] > :is(.a-tools,.a-closed-banner,.a-note,.a-morning,#a-schedule,.a-sub,.a-totals,.a-row),
+  .adm[data-overview] .a-rangeline {grid-column:1/-1}
+  .adm[data-overview] .a-heading {grid-area:2/1;justify-self:start}
+  .adm[data-overview] .a-tabs {grid-area:2/2;align-self:center}
+  .adm[data-overview] .a-tabs .a-tab {padding-inline:7px}
+  .adm[data-overview] .a-zoom .a-btn {min-width:29px;min-height:29px}
+  .adm[data-overview] .a-zoom [data-id=fit] {min-width:37px}
+  .adm[data-overview] .a-grid {--axis:36px}
+  .adm[data-overview] .a-name {font-size:clamp(9.5px,2.8vw,12px);letter-spacing:-.03em}
+}
+@media(max-width:460px) {
+  .adm[data-overview] .a-tools :is(.a-btn,.a-tab) {padding:3px;min-height:25px}
+  .adm[data-overview] .a-tools {gap:0}
+  .adm[data-overview] .a-tools svg {display:none}
+  .adm[data-overview] .a-closed-banner {padding:5px 7px;line-height:1.28;display:grid;grid-template-columns:1fr auto;gap:3px}
+  .adm[data-overview] .a-closed-banner>div {display:contents}
+  .adm[data-overview] .a-closed-banner strong {grid-column:1/-1}
+  .adm[data-overview] .a-closed-banner p {margin:0;letter-spacing:-.03em}
+  .adm[data-overview] .a-closed-banner .a-btn {min-height:25px;padding:3px 5px}
+  .adm[data-overview] .a-note {font-size:10px;padding:5px 7px}
+  .adm[data-overview] .a-heading .a-cta {font-size:0;gap:0;padding:5px 8px}
+  .adm[data-overview] .a-heading .a-cta svg {width:17px;height:17px}
+  .adm[data-overview] .a-event {padding-inline:2px}
+  .adm[data-overview] #a-schedule .a-row {gap:3px}
+  .adm[data-overview] #a-schedule .a-pill {font-size:9.5px;padding:3px 4px}
+}
+
+@media(max-width:350px) {
+  .adm[data-overview] .a-heading .a-pill {display:none}
+  .adm[data-overview] .a-h {font-size:17px}
+  .adm[data-overview] .a-tabs .a-tab {font-size:10px;padding-inline:5px}
+  .adm[data-overview] .a-grid {--axis:33px}
+  .adm[data-overview] .a-event {padding-inline:1px}
+  .adm[data-overview] .a-event strong {font-size:10px}
+  .adm[data-overview] .a-date {padding-inline:3px}
+}
+@media(max-width:620px) and (max-height:750px) {
+  /* Gli stessi collegamenti restano sotto i totali. */
+  #courts:has(.adm[data-overview]) .nt-links {display:none}
+  .adm[data-overview] .a-tools {display:none}
+  .adm[data-overview] .a-heading .a-h,.adm[data-overview] .a-heading .a-pill {display:none}
+  .adm[data-overview] .a-mobile-nav {display:block;min-width:0}
+  .adm[data-overview] .a-mobile-nav .a-input {font-size:11px;width:94px;padding:4px 20px 4px 6px;background-position:right 3px center;min-height:30px}
+  .adm[data-overview] .a-heading,.adm[data-overview] .a-tabs {grid-row:1}
+  .adm[data-overview] .a-heading {flex-wrap:nowrap}
+  .adm[data-overview] .a-heading .a-cta {font-size:0;gap:0;padding:5px 7px}
+  .adm[data-overview] .a-date {min-height:28px}
+}
+
+:root[data-theme=dark] .adm[data-overview] :is(.a-tab.a-on,.a-btn.a-cta) {color:#07142d}

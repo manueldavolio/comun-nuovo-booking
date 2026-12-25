@@ -36,6 +36,7 @@ const adminPanel = (() => {
   }
   // The split is a display preference. Booking forms and accounting keep the entire day.
   const afternoon = 16*60;
+  const overview = () => h.tap && h.single && page==='calendar';
   const defaultView = () => h.single || !matchMedia('(max-width: 700px)').matches ? 'day' : 'agenda';
   const duration = b => min(b.end)-min(b.start);
   const sum = (list,fn) => list.reduce((s,b)=>s+(fn(b)||0),0);
@@ -177,33 +178,44 @@ const adminPanel = (() => {
   function grid(rows,{from,last}) {
     const shut=closed(day);
     if(last<=from)return card(empty('Nessun impegno in questa giornata.'));
-    const clock=min(h.time)-from,step=zoom;
+    const fit=overview(),clock=min(h.time)-from,step=zoom;
+    // Both ruler and appointments use the same responsive half-hour, also for off-grid imports.
+    const distance=(mins,inset=0)=>fit?`calc(var(--step) * ${mins/30} + ${inset}px)`:`${mins*step/30+inset}px`;
+    const sizing=fit?`--scale:${zoom/100}`:`--step:${step}px;--cw:${h.single?step*3.5:step*4}px`;
     const ticks=times(from,last);
     const available=new Set(shut?[]:ticks.filter(t=>scheduled(c,day,t,hh(min(t)+30))));
     const outside=rows.filter(b=>min(b.end)<=from||min(b.start)>=last||!res(b.resourceId));
     rows=rows.filter(b=>min(b.end)>from&&min(b.start)<last&&res(b.resourceId));
     const list=c.resources.filter(r=>r.active||rows.some(b=>b.resourceId===r.id));
     if(!list.length) return card(empty('Nessun campo attivo. Configura i campi per iniziare.'));
-    return `<div class="a-sheet" tabindex="0" data-from="${from}" aria-label="Orari dei campi dalle ${hh(from)} alle ${hh(last)}"><div class="a-grid" style="--step:${step}px;--cw:${h.single?step*3.5:step*4}px;--n:${list.length}">
-      <div class="a-name">Ora</div>${list.map(r=>`<div class="a-name">${esc(r.name)}</div>`).join('')}
+    const zoomTools=fit?`<div class="a-zoom" role="group" aria-label="Dimensione calendario">
+      <button type="button" class="a-btn" data-a="zoom" data-id="-25" aria-label="Riduci" ${zoom<=100?'disabled':''}>−</button>
+      <button type="button" data-a="zoom" data-id="fit" title="Adatta allo schermo" aria-label="Adatta allo schermo, zoom ${zoom}%">${zoom}%</button>
+      <button type="button" class="a-btn" data-a="zoom" data-id="25" aria-label="Ingrandisci" ${zoom>=250?'disabled':''}>+</button>
+    </div>`:actions(btn('zoom','−','-4','a-slim')+'<small>'+Math.round(step/44*100)+'%</small>'+btn('zoom','+','4','a-slim'));
+    return `<div class="a-sheet" tabindex="0" data-from="${from}" aria-label="Orari dei campi dalle ${hh(from)} alle ${hh(last)}"><div class="a-grid" style="${sizing};--n:${list.length}">
+      <div class="a-name">Ora</div>${list.map(r=>`<div class="a-name" title="${esc(r.name)}">${esc(r.name)}</div>`).join('')}
       <div class="a-ruler">${ticks.map(t=>`<div class="a-hour">${t}</div>`).join('')}<div class="a-hour a-last">${hh(last)}</div></div>
       ${list.map(r=>`<div class="a-col">
         ${ticks.map(t=>`<button type="button" aria-label="${esc(r.name)} ${t}" data-id="${esc(r.id)}" data-time="${t}" class="a-cell" ${r.active&&available.has(t)?'data-a="slot"':'disabled'}><span>+</span></button>`).join('')}
         ${rows.filter(b=>b.resourceId===r.id).map(b=>{
           const visibleStart=Math.max(from,min(b.start));
-          const top=(visibleStart-from)*step/30;
-          const height=(Math.min(last,min(b.end))-visibleStart)*step/30;
+          const minutes=Math.min(last,min(b.end))-visibleStart;
+          const top=distance(visibleStart-from,fit?1:3);
+          const height=fit?`max(1px,${distance(minutes,-2)})`:`${Math.max(1,minutes*step/30-6)}px`;
+          const price=b.status==='confirmed'?eur(b.total):'';
+          const details=[label(b),b.start+'–'+b.end,state(b),b.note].filter(Boolean).join(' · ');
           return `<button type="button" data-a="${b.hold?'nav':'info'}" data-id="${b.hold?'offers':esc(b.id)}" draggable="${!shut&&b.status==='confirmed'}"
-            class="a-event ${cls(b)} ${height<59?'a-short':''}${min(b.start)<from?' a-continued':''}" style="top:${top+3}px;height:${Math.max(1,height-6)}px"
-            title="${esc([label(b),b.start+'–'+b.end,state(b),b.note].filter(Boolean).join(' · '))}">
-            <span>${b.start} – ${b.end}</span><strong>${esc(label(b))}</strong>
-            ${height>77 && b.status==='confirmed'?`<span>${esc(b.sport)} · ${eur(b.total)} ${due(b)===0?'✓':''}</span>`:''}</button>`;
+            class="a-event ${cls(b)} ${!fit&&minutes*step/30<59?'a-short':''}${min(b.start)<from?' a-continued':''}" style="top:${top};height:${height}"
+            title="${esc(details)}" ${fit?`aria-label="${esc([r.name,details,price].filter(Boolean).join(' · '))}"`:''}>
+            <span class="a-when">${b.start}${fit?'–':' – '}${b.end}</span><strong>${esc(label(b))}</strong>
+            ${(fit||minutes*step/30>77)&&price?`<span class="a-amount"><span>${esc(b.sport)} · </span>${price}${due(b)===0?' ✓':''}</span>`:''}</button>`;
         }).join('')}
-        ${day===h.today&&clock>=0&&clock<last-from?`<div class="a-now" style="top:${clock*step/30}px"></div>`:''}
+        ${day===h.today&&clock>=0&&clock<last-from?`<div class="a-now" style="top:${distance(clock)}"></div>`:''}
       </div>`).join('')}</div></div>
       ${outside.length?card('<strong>Fuori griglia</strong>'+outside.map(bookingLine).join('')):''}
       <div class="a-split">${actions(badge('Pagata','a-paid')+badge(rows.some(verify)?'Saldo da verificare':'Da pagare','a-open')+badge('Blocco','a-stop'))}
-      ${actions(btn('zoom','−','-4','a-slim')+'<small>'+Math.round(step/44*100)+'%</small>'+btn('zoom','+','4','a-slim'))}</div>`;
+      ${zoomTools}</div>`;
   }
   function calendar() {
     const week=view==='week';
@@ -220,10 +232,10 @@ const adminPanel = (() => {
     const outside=!week&&!shut&&entries.some(b=>!opening(day).some(w=>w.start<=b.start&&b.end<=w.end));
     const pending=c.series.filter(s=>s.status==='pending').length;
     const totals=stats([['Prenotazioni',real.length],['Ore prenotate',hours(sum(real,duration))],['Incassato',eur(sum(real,b=>b.paid))],[real.some(verify)?'Saldo da verificare':'Da incassare',eur(sum(real,due))]]);
-    return `<div class="a-split">${periodPicker()}${tabs('view',{day:'Giorno',week:'Settimana',agenda:'Agenda'},view)}</div>
+    return `<div class="a-split a-picker">${periodPicker()}${tabs('view',{day:'Giorno',week:'Settimana',agenda:'Agenda'},view)}</div>
       ${shut?closureBanner(shut):''}
       ${outside?note('Alcuni impegni sono fuori dagli orari attuali. Restano visibili in agenda.'):''}
-      ${!week&&closed(day)&&real.length?note('La giornata contiene impegni precedenti alla chiusura. Controllali in agenda.'):''}
+      ${!week&&closed(day)&&real.length?note(overview()?'Verifica in agenda gli impegni presi prima della chiusura.':'La giornata contiene impegni precedenti alla chiusura. Controllali in agenda.'):''}
       ${pending?note(btn('nav','Richieste di abbonamento · '+pending,'series','a-slim','refresh')):''}
       ${h.single?period.split?morningButton(entries,period.first):'':totals}
       <div id="a-schedule" class="a-stack">
@@ -650,9 +662,9 @@ const adminPanel = (() => {
   function render(host) {
     h=host; c=h.c; esc=h.esc; eur=h.eur; icon=h.icon;
     if(!h.isStaff)return '';
-    const ctx=[c.id,h.u.id,h.u.role,!!h.single].join('|');
+    const ctx=[c.id,h.u.id,h.u.role,!!h.single,!!h.tap].join('|');
     if(key!==ctx) {
-      key=ctx;day=h.today;page='calendar';zoom=h.single?56:44;filter='';range='month';scroll=null;
+      key=ctx;day=h.today;page='calendar';zoom=h.tap&&h.single?100:h.single?56:44;filter='';range='month';scroll=null;
       if(h.tap&&managers()&&h.pannello==='campi')page='settings';
       morning=false;view=defaultView();
     }
@@ -660,13 +672,18 @@ const adminPanel = (() => {
     const links=(page==='calendar'?'':hoursLink())+btn('go','Assistente','assistant','a-slim','sparkles')+
       (managers()?btn('go',h.tap?'Importa CSV':'Importa BGT','import','a-slim','download'):'')+
       btn('go',h.u.role==='owner'?'Accessi':'Centro','settings','a-slim','shield');
-    return `<section class="adm a-stack" id="a-office"${h.single&&page==='calendar'?' data-schedule=""':''}>
-      <div class="a-mobile-nav"><select class="a-input" data-a-page aria-label="Sezione gestionale">${nav.map(([id,[t]])=>opt(id,t,page)).join('')}</select></div>
-      <nav class="a-tools a-desktop-nav" aria-label="Gestione campi">${nav.map(([id,[t,s]])=>btn('nav',t,id,'a-tab '+(page===id?'a-on':''),s)).join('')}</nav>
-      <div class="a-split"><h2 class="a-h">${screens[page][0]}</h2>${page==='calendar'?(closed(day)&&view!=='week'?badge('Chiuso','a-stop'):btn('new','Prenotazione','','a-cta','plus')):page==='closures'?btn('newClosure','Nuova chiusura','','a-cta','plus'):page==='series'?btn('newSeries','Abbonamento','','a-cta','plus'):''}</div>
-      ${page==='calendar'&&managers()&&h.tap?actions(btn('nav','Campi e tariffe','settings','a-slim','court')+hoursLink()):''}
+    const compact=overview();
+    const menu=`<div class="a-mobile-nav"><select class="a-input" data-a-page aria-label="Sezione gestionale">${nav.map(([id,[t]])=>opt(id,t,page)).join('')}</select></div>`;
+    const newBooking=btn('new','Prenotazione','','a-cta','plus');
+    const calendarAction=closed(day)&&view!=='week'?badge('Chiuso','a-stop')
+      :compact?newBooking.replace('type=', 'aria-label="Nuova prenotazione" type='):newBooking;
+    return `<section class="adm a-stack" id="a-office"${h.single&&page==='calendar'?' data-schedule=""':''}${compact?' data-overview=""':''}>
+      ${compact?'':menu}
+      <nav class="a-tools a-desktop-nav" aria-label="Gestione campi">${nav.map(([id,[t,s]])=>btn('nav',t,id,'a-tab '+(page===id?'a-on':''),s)).join('')}${compact?hoursLink():''}</nav>
+      <div class="a-split a-heading">${compact?menu:''}<h2 class="a-h">${screens[page][0]}</h2>${page==='calendar'?calendarAction:page==='closures'?btn('newClosure','Nuova chiusura','','a-cta','plus'):page==='series'?btn('newSeries','Abbonamento','','a-cta','plus'):''}</div>
+      ${page==='calendar'&&managers()&&h.tap&&!compact?actions(btn('nav','Campi e tariffe','settings','a-slim','court')+hoursLink()):''}
       ${pages[page]()}
-      <div class="a-row">${links}</div></section>`;
+      <div class="a-row">${links}${compact?hoursLink():''}</div></section>`;
   }
   function act(type,id,el) {
     const b=booking(id),s=c.series.find(x=>x.id===id);
@@ -696,6 +713,14 @@ const adminPanel = (() => {
         return;
       }
       case 'zoom':{
+        if(overview()){
+          const n=id==='fit'?100:Math.max(100,Math.min(250,zoom+Number(id)));
+          if(scroll)scroll={top:scroll.top*n/zoom,left:n===100?0:scroll.left*n/zoom};
+          zoom=n;
+          h.render();
+          document.querySelector('#a-office .a-zoom [data-id="fit"]')?.focus({preventScroll:true});
+          return;
+        }
         const n=Math.max(32,Math.min(68,zoom+Number(id)));
         if(scroll)scroll.top=scroll.top*n/zoom;
         zoom=n;break;
