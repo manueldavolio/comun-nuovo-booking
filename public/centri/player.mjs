@@ -78,6 +78,7 @@ export function renderBook(h){
     <p>${esc(c.name)} <span>·</span> ${esc(c.address)}</p>
     </div></section>
     ${h.launchpad?.(h)||""}
+    ${h.demo&&c.id==='comun-'+h.u.id?`<aside class="nt-trial spread"><span><strong>Calendario di prova</strong> · Le prenotazioni qui sono simulate.</span><button class="link" data-nav="realHours">${icon('calendar',17)} Orari reali di Comun Nuovo</button></aside>`:""}
     ${!sports.length?`<div class="card stack empty"><h2>Nessun campo disponibile</h2><p>${h.isStaff?"Configura il primo campo in Gestione › Campi e tariffe.":"Prova in un altro centro."}</p><button class="btn primary" id="empty">${h.isStaff?'Gestisci i campi':'Cambia centro'}</button></div>`:`
     <div class="ca-columns"><section class="card booking-panel">
       <div class="sport-tabs">${sports.map(s=>`<button data-sport="${esc(s)}" aria-pressed="${sport===s}">${icon(({Calcetto:"ball",Tennis:"tennis",Pilates:"heart",Pickleball:"court",Padel:"court",Evento:"calendar"})[s]||'trophy',22)}${esc(s)}</button>`).join("")}</div>
@@ -198,13 +199,14 @@ function detail(h,b,just=false){
   const f=h.modal(just?'Prenotazione confermata':'La tua prenotazione',`${ticket(h,b)}
     <div class="spread"><b>Totale ${eur(b.total)}</b><span>${cancelled?'Annullata':b.total===b.paid?'Pagata':'Da pagare '+eur(b.total-b.paid)}</span></div>
     ${Object.entries(b.extras||{}).filter(([,n])=>n).map(([k,n])=>`<span>${label[k]} × ${n}</span>`).join("")}
-    ${cancelled?"":b.shares.map(s=>`<div class="spread share-row"><span>Quota ${s.index} · ${eur(s.amount)}</span><div class="row">${checkoutBtn(h,s)}${b.parts>1&&s.paid<s.amount?`<button type="button" data-copy="${esc(s.id)}" class="btn">${icon("share",16)} Link</button>`:""}</div></div>`).join("")}
+    ${cancelled?"":b.shares.map(s=>`<div class="spread share-row"><span>Quota ${s.index} · ${eur(s.amount)}</span><div class="row">${checkoutBtn(h,s)}${!h.isolated&&b.parts>1&&s.paid<s.amount?`<button type="button" data-copy="${esc(s.id)}" class="btn">${icon("share",16)} Link</button>`:""}</div></div>`).join("")}
+    ${!cancelled&&b.parts>1&&h.isolated?'<small>Puoi consultare le quote qui. I link per i giocatori sono disponibili nel portale pubblico.</small>':""}
     ${!cancelled&&h.c.food?.enabled&&b.date>=h.today?`<button type="button" class="btn primary" id="book-table">${icon("coffee",18)} Prenota un tavolo ${h.c.food.discount?" · −"+h.c.food.discount+"%":""}</button>`:""}
     ${!cancelled?`<button type="button" id="invite-team" class="btn">${icon("users",18)} Organizza la partita</button>`:""}
     ${!b.paid&&!cancelled&&b.date+b.start>h.today+h.time?`<button type="button" class="btn danger" id="cancel-booking">Disdici prenotazione</button>`:""}`);
   f.querySelectorAll("[data-amount]").forEach(el=>payBtn(h,el,{id:b.id,part:+el.dataset.amount}));
   f.querySelectorAll("[data-copy]").forEach(btn=>btn.onclick=async()=>{
-    const url=new URL(location.pathname,location.origin);url.searchParams.set("center",h.c.id);url.searchParams.set("quota",btn.dataset.copy);
+    const url=new URL(h.portalUrl("book"));url.searchParams.set("quota",btn.dataset.copy);
     try{if(navigator.share)await navigator.share({title:"Quota campo",url:url.href});else{await navigator.clipboard.writeText(url.href);h.toast("Link copiato")}}
     catch(err){if(err.name!=="AbortError")prompt("Copia il link della quota",url.href)}
   });

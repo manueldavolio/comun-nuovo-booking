@@ -1,3 +1,4 @@
+import {renderHours} from './hours.mjs';
 export const partners={affilia:'https://www.bergamotornei.org/affilia-il-tuo-torneo.html',bgt:'https://www.bergamotornei.org/',asi:'https://www.asibergamo.com/'};
 const categories={Sport:'ball',Bevande:'coffee',Alimentari:'pizza',Sanitario:'heart','Luce e gas':'bolt',Attrezzature:'court',Servizi:'brief',Altro:'gift'};
 const status={pending:'In valutazione',live:'Attiva',closed:'Chiusa'};
@@ -25,7 +26,7 @@ const profiles=(h,account)=>Object.entries(account).map(([k,url])=>ext(h,url,k==
 export function portal(h){
   const url=h.portalUrl('book');
   const f=h.modal("Portale del centro",`<div class="card stack"><b>${h.esc(h.c.name)}</b><span>${h.esc(h.c.city)} · ${h.c.resources.filter(r=>r.active).length===1?"1 campo attivo":h.c.resources.filter(r=>r.active).length+" campi attivi"}</span>
-    <p>${h.demo?"Questa anteprima rimane privata. L’indirizzo funziona solo per chi ha accesso alla prova.":h.c.listed?"Il portale è visibile ai giocatori.":"Il centro è privato. Il titolare può renderlo visibile dal profilo del centro."}</p></div>
+    <p>${h.office?"Archivio riservato. Il link è utilizzabile solo con il tuo accesso.":h.demo?"Questa anteprima rimane privata. L’indirizzo funziona solo per chi ha accesso alla prova.":h.c.listed?"Il portale è visibile ai giocatori.":"Il centro è privato. Il titolare può renderlo visibile dal profilo del centro."}</p></div>
     <label>Indirizzo del portale<input type="url" value="${h.esc(url)}" readonly></label>
     ${btn('copy','Copia indirizzo')}${btn('preview','Vedi da giocatore','primary')}${h.isStaff?btn('settings','Configura il centro e lo staff'):''}`);
   f.querySelector('[data-n-action=preview]').onclick=()=>h.go('book');
@@ -45,14 +46,16 @@ export function renderNetwork(h){
   const {esc:e,icon}=h;
   if(h.tab==='partner')return `<section class="stack"><div class="nt-banner"><span>Campi Aperti</span><h1>Partner</h1></div>
     <div class="nt-grid">
-    ${[['BGT','Bergamo Tornei','Tornei, campionati e una vetrina per le disponibilità dei centri.',ext(h,partners.bgt,'Portale BGT')+btn('feed','Spazi liberi')],['ASI','ASI Bergamo','Per le condizioni dedicate e le agevolazioni ASI del tuo torneo, invia la richiesta tramite Bergamo Tornei.',ext(h,partners.asi,'ASI Bergamo')+ext(h,partners.affilia,'Affilia il tuo torneo')]].map(([sign,title,desc,buttons])=>`<article class="card stack nt-feature"><span class="nt-mark">${sign}</span><h2>${title}</h2><p>${desc}</p><div class="row">${buttons}</div></article>`).join('')}
+    ${[['BGT','Bergamo Tornei','Tornei, campionati e una vetrina per le disponibilità dei centri.',ext(h,partners.bgt,'Portale BGT')+ext(h,partners.bgt+'spazi-liberi','Spazi liberi su BGT')+btn('feed','Bacheca interna')],['ASI','ASI Bergamo','Per le condizioni dedicate e le agevolazioni ASI del tuo torneo, invia la richiesta tramite Bergamo Tornei.',ext(h,partners.asi,'ASI Bergamo')+ext(h,partners.affilia,'Affilia il tuo torneo')]].map(([sign,title,desc,buttons])=>`<article class="card stack nt-feature"><span class="nt-mark">${sign}</span><h2>${title}</h2><p>${desc}</p><div class="row">${buttons}</div></article>`).join('')}
     <article class="card stack nt-feature"><span class="nt-mark">${icon("brief",30)}</span><h2>Sei un fornitore?</h2><p>Proponi una convenzione per i centri sportivi. La direzione verificherà condizioni e sponsorizzazione prima della pubblicazione.</p><div class="row">${btn('pitch','Proponi un’offerta','primary')}${btn('mine','Le mie proposte')}</div></article></div>
     <div class="spread">${h.c.partners.length||h.u.role==='owner'?`<h2>Partner di ${e(h.c.name)}</h2>`:''}${h.u.role==='owner'?btn('partner','Aggiungi partner'):''}</div>
     <div class="nt-grid">${h.c.partners.map(p=>`<article class="card stack nt-feature"><span class="nt-mark">${e(p.name.slice(0,2).toUpperCase())}</span><h2>${e(p.name)}</h2><p>${e(p.description)}</p><div class="row">${ext(h,p.url,e(new URL(p.url).hostname))}${h.u.role==='owner'?btn('partner','Modifica','',e(p.id))+btn('remove','Rimuovi','danger',e(p.id)):''}</div></article>`).join("")}</div>
     ${Object.keys(h.c.socials).length?`<div class="spread card"><h2>Segui ${e(h.c.name)}</h2><div class="row">${profiles(h,h.c.socials)}</div></div>`:''}</section>`;
   const feed=h.tab==='bgt';
   return `<section class="stack"><div class="nt-banner"><span>${feed?'Bergamo Tornei · '+(h.demo?'Anteprima':'Campi Aperti'):e(h.c.name)}</span><h1>${feed?'Spazi liberi e allenamenti':'Rete dei centri'}</h1>
-   <p>${feed?'Scopri le proposte dei centri e prenota direttamente in bacheca.':'Acquisti di gruppo, incontri per i gestori e opportunità per i tuoi campi.'}</p></div>
+   <p>${feed?(h.isolated?'Consulta le disponibilità di Comun Nuovo e le proposte dei centri.':'Scopri le proposte dei centri e prenota direttamente in bacheca.'):'Acquisti di gruppo, incontri per i gestori e opportunità per i tuoi campi.'}</p></div>
+   ${feed&&h.isolated?renderHours(h)+`<div><h2>${h.demo?'Offerte di prova':'Bacheca privata'}</h2><small>${h.demo?'Le simulazioni qui sotto non prenotano campi reali.':'Solo le proposte che confermi anche su BGT diventano pubbliche.'}</small></div>`:''}
+   ${feed&&!h.isolated?'<div class="row">'+ext(h,partners.bgt+'spazi-liberi','Spazi liberi su BGT')+'</div>':''}
    <div id="nt-data" class="stack" aria-live="polite">Caricamento…</div></section>`;
 }
 export function pitch(h){
@@ -73,6 +76,9 @@ async function mine(h){
   h.modal("Le mie proposte",offers.map(o=>`<article class="card stack"><b>${h.esc(o.title)}</b><small>${status[o.status]} · Fino a ${h.date(o.until)}</small><span>Quantità richiesta dai centri · ${o.quantity}</span></article>`).join("")||"Nessuna proposta inviata.");
 }
 export async function propose(h,i){
+  if(h.office&&!h.c.listed){
+    h.modal('Abilita le proposte a BGT',`<p>In Portale seleziona «Abilita le proposte a BGT» e salva. Il calendario resterà privato.</p><button class="btn primary" type="submit">Apri Portale</button>`,()=>h.go('settings'));return;
+  }
   const d=await h.network({type:'net.get'});
   h.modal("Proponi a Bergamo Tornei",`<p><b>${h.esc(i.title)}</b> · ${h.date(i.date)}</p><p>La direzione deve approvare la proposta per mostrarla nello spazio BGT di Campi Aperti. Una nuova versione richiede una nuova approvazione.</p>${h.demo?'<small>In prova la proposta resta privata.</small>':''}<button class="btn primary">Invia per la verifica</button>`,
     async()=>{await h.network({type:'net.propose',version:d.revision,id:i.id});h.close();h.toast('Proposta salvata nella Rete dei centri')});
@@ -98,11 +104,11 @@ function desk(h,d){
   const tabs=[['deals','Convenzioni'],['events','Incontri'],['bgt','Spazio BGT'],...(d.director?[['control','Direzione']]:[])];
   const pending=d.offers.filter(i=>i.status==='pending');
   const head=`<div class="spread"><div class="tabs">${tabs.map(([k,t])=>btn('section',t+(k==='control'&&pending.length?' · '+pending.length:''),active===k?'active':'',k)).join('')}</div>
-    <div class="row">${active==='events'&&d.director?btn('event','Nuovo incontro','primary'):active==='deals'?btn('pitch','Proponi un’offerta'):active==='bgt'?btn('feed','Apri vetrina'):''}${btn('reload','Aggiorna')}</div></div>`;
+    <div class="row">${active==='events'&&d.director?btn('event','Nuovo incontro','primary'):active==='deals'?btn('pitch','Proponi un’offerta'):active==='bgt'?btn('feed','Apri vetrina')+ext(h,partners.bgt+'spazi-liberi','BGT App')+(h.office?ext(h,partners.bgt+'spazi-liberi?manage=1','Gestisci annunci BGT'):''):''}${btn('reload','Aggiorna')}</div></div>`;
   const grid=els=>els.length?`<div class="nt-grid">${els.join('')}</div>`:'<div class="card">Nessuna proposta in questa sezione.</div>';
   if(active==='events')return head+grid(d.sessions.filter(s=>!s.cancelled&&s.date+s.time>h.today+h.time).map(s=>card(h,s,d,true)));
-  if(active==='bgt')return head+`<p>Da Offerte e tornei scegli «Proponi a BGT». Le offerte spariscono dalla vetrina appena il campo viene occupato.${h.demo?' In prova le approvazioni restano qui.':''}</p>`+grid(d.pins.map(i=>`<article class="card stack"><small>${e(i.venue)} · ${status[i.status]}</small><h2>${e(i.title)}</h2><p>${e(i.description)}</p><strong>${h.date(i.date)} · ${i.start}–${i.end} · ${eur(i.price)}</strong>
-    <div class="row">${i.status==='pending'&&d.director?btn('pin','Approva','primary',i.id):''}${i.status!=='closed'?btn('unpin','Ritira','',i.id):''}</div></article>`));
+  if(active==='bgt')return head+`<p>Da Offerte e tornei scegli «Proponi a BGT». Quando il campo viene occupato, l’offerta sparisce dalla bacheca interna al successivo aggiornamento.${h.demo?' In prova le approvazioni restano qui.':h.office?' Per pubblicare, conferma su BGT. Gli annunci già pubblicati vanno ritirati anche da Gestisci annunci BGT.':''}</p>`+grid(d.pins.map(i=>`<article class="card stack"><small>${e(i.venue)} · ${status[i.status]}</small><h2>${e(i.title)}</h2><p>${e(i.description)}</p><strong>${h.date(i.date)} · ${i.start}–${i.end} · ${eur(i.price)}</strong>
+    <div class="row">${i.status==='pending'&&d.director?btn('pin','Approva','primary',i.id):''}${h.isolated&&i.status==='live'&&d.director?btn('previewBgt',h.office?'Rivedi su BGT':'Anteprima BGT','primary',i.id):''}${i.status!=='closed'?btn('unpin','Ritira','',i.id):''}</div></article>`));
   if(active==='control'&&d.director){
     const paid=d.offers.reduce((n,i)=>n+(i.fee||0),0), earned=d.offers.reduce((n,i)=>n+i.joins.reduce((p,j)=>p+(j.commission||0),0),0);
     return head+`<div class="nt-grid"><div class="card stack"><small>Sponsorizzazioni verificate</small><h1>${eur(paid)}</h1></div><div class="card stack"><small>Commissioni sugli ordini</small><h1>${eur(earned)}</h1></div></div><h2>Proposte da valutare</h2>`+
@@ -119,7 +125,7 @@ function publicSpace(h,items){
   return items.length?`<div class="nt-grid">${items.map(i=>`<article class="card stack nt-feature"><span class="nt-chip">${icon('bolt',18)} ${kind[i.type]}</span>
     <div><h2>${e(i.title)}</h2><small>${e(i.venue)} · ${e(i.city)}</small></div>
     <p>${e(i.description)}</p><strong>${h.date(i.date)} · ${i.start}–${i.end}</strong>
-    <div class="spread"><b>${h.eur(i.price)}</b>${btn('open',i.type==="offer"?'Prenota':'Vedi in bacheca','primary',e(i.itemId))}</div></article>`).join("")}</div>`:
+    <div class="spread"><b>${h.eur(i.price)}</b>${btn('open',i.type==="offer"?(h.demo?'Simula prenotazione':'Prenota'):'Vedi in bacheca','primary',e(i.itemId))}</div></article>`).join("")}</div>`:
     `<div class="card stack"><h2>Al momento non ci sono proposte approvate</h2><p>Puoi consultare le disponibilità del centro direttamente dal calendario.</p><div class="row">${btn('back','Cerca un campo','primary')}${h.isStaff?btn('studio','Crea una proposta'):''}</div></div>`;
 }
 export async function bindNetwork(h){
@@ -162,7 +168,8 @@ export async function bindNetwork(h){
         return;
       }
       const offer=d.offers.find(i=>i.id===id),session=d.sessions.find(i=>i.id===id),row=offer||session||d.pins.find(i=>i.id===id);
-      if(cmd==='pin'||cmd==='unpin')return h.modal(cmd==='pin'?'Approva per lo spazio BGT':'Ritira dallo spazio BGT',`<p>${e(row.title)} · ${e(row.venue)}</p><button class="btn primary">Conferma</button>`,()=>update("pin",{id,status:cmd==='pin'?'live':'closed'}));
+      if(cmd==='previewBgt')return openBgt(h,row);
+      if(cmd==='pin'||cmd==='unpin')return h.modal(cmd==='pin'?'Approva per lo spazio BGT':'Ritira dallo spazio BGT',`<p>${e(row.title)} · ${e(row.venue)}</p>${cmd==='unpin'&&h.office?`<p>Il ritiro vale per la bacheca interna. Se hai pubblicato anche su BGT, ritira lì la copia.</p>${ext(h,partners.bgt+'spazi-liberi?manage=1','Gestisci annunci BGT')}`:''}<button class="btn primary">Conferma</button>`,()=>update("pin",{id,status:cmd==='pin'?'live':'closed'}));
       if(cmd==='event')return h.modal('Incontro per i gestori',titleField+`<div class="fields">
         <label>Prima data<input type="date" name="date" required min="${h.today}"></label>
         <label>Ora<input type="time" name="time" required value="19:30"></label></div>
@@ -206,8 +213,41 @@ export async function publish(h,item,blob,caption){
   if(blob.size>3100000)return h.toast("Locandina troppo grande per il connettore. Riduci la foto o usa Condividi.");
   const file=await new Promise((ok,fail)=>{const reader=new FileReader();reader.onload=()=>ok(reader.result);reader.onerror=fail;reader.readAsDataURL(blob)});
   const id=h.c.id;
-  h.modal("Invia ai canali del centro",`<b>${h.esc(h.c.name)} · ${h.esc(item.title)}</b><p>${h.esc(caption)}</p><p>Il servizio configurato per il centro riceverà la grafica e il testo per la pubblicazione.</p><button class="btn primary">Conferma invio</button>`,async()=>{
+  h.modal("Invia ai canali del centro",`<b>${h.esc(h.c.name)} · ${h.esc(item.title)}</b><div class="st-can"><img style="display:block;max-height:34vh;max-width:100%" alt="Anteprima della grafica" src="${h.esc(file)}"></div><p style="white-space:pre-line;overflow-wrap:anywhere">${h.esc(caption)}</p><p>Il servizio configurato per il centro riceverà la grafica e il testo per la pubblicazione.</p><button class="btn primary">Conferma invio</button>`,async()=>{
     if(h.c.id!==id)throw new Error("Centro cambiato");
     await h.network({type:"sendSocial",item:item.id,file,caption});h.close();h.toast("Materiale accettato dal connettore del centro");
   });
 }
+
+// Campi Aperti invia solo i dati della scheda approvata. Il titolare conferma a parte su BGT.
+export function bgtCard(item,office){
+  const {centerId,itemId,venue,city,title,description,date,start,end,type,sport,price}=item;
+  if(office&&(!/^operativo-[a-f0-9-]{36}$/.test(centerId)||!/^[a-f0-9-]{36}$/.test(itemId)))throw Error("Centro operativo non valido.");
+  if(!start||!end||!Number.isSafeInteger(price))throw Error("Specifica orario e prezzo nella proposta.");
+  return {centerId:office?centerId:"demo",itemId:office?itemId:"demo",venue,city,title,description,date,start,end,type,sport,price};
+}
+
+function openBgt(h,row){
+  if(!h.isolated||!row||row.status!=="live"||!h.director)throw Error("La proposta richiede l’approvazione della direzione.");
+  const url=new URL("spazi-liberi?import=1",partners.bgt);
+  const tab=window.open(url.href,"_blank");
+  if(!tab)throw Error("Consenti l’apertura di una finestra per Bergamo Tornei e riprova.");
+  const scope=key(h);
+  const finish=()=>{clearTimeout(timer);window.removeEventListener("message",ready)};
+  async function ready(event){
+    if(event.source!==tab||event.origin!==url.origin||event.data?.type!=="bgt:ready")return;
+    finish();
+    try{
+      if(scope!==key(h))throw Error("Il centro selezionato è cambiato.");
+      const {items}=await h.network({type:"net.feed"});
+      const item=items.find(i=>i.centerId===row.centerId&&i.itemId===row.itemId);
+      if(!item||scope!==key(h))throw Error("Proposta scaduta, ritirata o campo occupato. Aggiorna la bacheca.");
+      const pin=bgtCard(item,h.office);
+      tab.postMessage({type:"ca:pin",pin},url.origin);
+      h.toast(h.office?"Verifica i dati e conferma su BGT.":"Scheda di prova inviata per l’anteprima privata.");
+    }catch(error){h.toast(error.message)}
+  }
+  const timer=setTimeout(()=>{finish();if(!tab.closed)h.toast("Accedi a BGT come titolare, poi riapri la proposta.")},180000);
+  window.addEventListener("message",ready);
+}
+

@@ -29,3 +29,18 @@
  .nt-banner{padding:21px;border-radius:16px}.nt-banner p{font-size:.94rem}
  #courts .nt-grid{gap:12px}.nt-tools{margin-bottom:14px}
 }
+.nt-hours-filters{display:grid;grid-template-columns:repeat(2,minmax(0,1fr)) auto;gap:14px;align-items:end}
+.nt-hours-filters input,.nt-hours-filters select{width:100%;max-width:100%}
+.nt-times{display:grid;grid-template-columns:repeat(auto-fill,minmax(133px,1fr));gap:7px}
+.nt-times time{padding:9px 5px;text-align:center;background:var(--soft);border-radius:9px;color:var(--blue);font-size:.96rem;font-weight:650;font-variant-numeric:tabular-nums}
+.nt-hours summary{cursor:pointer;font-size:.95rem;font-weight:650;color:var(--blue);padding:8px 0}
+#courts .nt-hours a{text-decoration:none}
+.nt-hours a.link{color:var(--blue)}
+#courts .nt-trial{margin-bottom:16px;padding:12px 16px;border-radius:14px;background:var(--soft);font-size:.94rem}
+#courts .nt-trial button{min-height:32px}
+@media(max-width:620px){
+ .nt-hours-filters{grid-template-columns:minmax(0,1fr);gap:10px}
+ #courts .nt-hours .btn{width:100%}
+ .nt-times{grid-template-columns:repeat(auto-fill,minmax(111px,1fr))}
+ .nt-times time{font-size:.9rem}
+}

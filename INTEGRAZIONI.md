@@ -1,6 +1,6 @@
 # Notifiche e calendario gare
 
-La prova usa dati fittizi. Gli invii verso Meta e BGT restano disattivati nei centri dimostrativi. Un centro reale riceve le notifiche interne anche senza canali esterni.
+La prova usa dati fittizi. I centri dimostrativi permettono di provare le anteprime. La pubblicazione su BGT e l’inserimento in prima nota sono riservati ai centri operativi. Un centro reale riceve le notifiche interne anche senza canali esterni.
 
 ## Attivazione lato server
 
@@ -82,13 +82,27 @@ I fornitori accedono con account confermato e aprono **Partner → Proponi un’
 
 Il servizio `GET /api/centri/bgt` restituisce `{"items": [...]}`. Ogni scheda contiene gli identificativi pubblici del centro e dell’iniziativa, il titolo, i dettagli, la sede, il tipo, lo sport, il campo se presente, il prezzo in centesimi e gli orari locali. Sono esclusi dati dei partecipanti e documentazione commerciale. I testi vengono pubblicati come inseriti dai centri dopo approvazione, quindi controllare i contenuti. La vetrina ricontrolla disponibilità, testo approvato, scadenza, blocchi campo e capienza. Un cambio di condizioni richiede una nuova proposta.
 
-`integrations/bgt/SpaziCentri.jsx` è un componente autonomo predisposto per il portale BGT. In una versione di collaudo del portale, importarlo e montare `<SpaziCentri origin={originePubblicaCampiAperti} />` sotto i collegamenti della home sportiva o in una pagina collegata da `homeShortcuts`. In assenza di origine resta nascosto. Usare l’origine HTTPS del modulo Next configurato con archivio di collaudo, senza includere la pagina né un percorso. La versione privata con accesso ChatGPT non espone questo feed a terzi. L’endpoint ammette la lettura da browser dei domini bergamotornei.org e www.bergamotornei.org. Aprire l’iniziativa direttamente con `/centri/apri?center=ID&vista=board&iniziativa=ID_INIZIATIVA`. Il componente non è stato installato nell’app in uso.
+Il portale BGT espone [Spazi liberi e allenamenti](https://www.bergamotornei.org/spazi-liberi). Legge le fasce disponibili tramite GET, con orari di Roma e conferma della prenotazione sul portale del centro. Le disponibilità pubbliche di Comun Nuovo restano indipendenti dai dati degli altri centri.
+
+Nell’anteprima privata apri **BGT · Spazi liberi** o **Orari reali di Comun Nuovo**. La consultazione mostra i turni pubblici da 60 minuti tra le 09 e le 23 italiane per Palazzetto e Tendone, separati dalle offerte dimostrative. La richiesta invia a BGT il campo e la data. Il sito del centro rimane il punto di conferma. La schermata aggiorna le fasce ogni minuto e distingue un errore di rete da una giornata senza turni.
+
+Per una sede operativa entra in **Gestione privata** e abilita le proposte a BGT durante la creazione oppure in **Gestione → Portale**. L’agenda è personale e rimane separata da quella del centro di Comun Nuovo. Gli inviti tra account e i link per dividere la quota richiedono la versione multicentro pubblica.
+
+Dal pannello privato usa **Gestione → Rete dei centri → Spazio BGT**. Crea un’offerta, proponila alla direzione e approvala. Per inviarla in revisione scegli **Rivedi su BGT**. Il titolare BGT deve accedere, indicare un contatto pubblico e confermare la pubblicazione. Nel trasferimento il browser verifica l’origine e la finestra. La scheda è una copia editoriale. Scade quando inizia l’attività. Se le condizioni cambiano, usa [Gestisci annunci BGT](https://www.bergamotornei.org/spazi-liberi?manage=1) per ritirarla. Un ritiro nel gestionale da solo non ritira la copia.
+
+Per l’aggiornamento automatico delle proposte del portale multicentro pubblico, configurare `CENTRI_PUBLIC_ORIGIN` su BGT con la sola origine HTTPS del Next.js pubblico. La versione privata non espone il feed. `integrations/bgt/SpaziCentri.jsx` è un esempio per altre installazioni. Il collegamento puntuale alla proposta è `/centri/apri?center=ID&vista=board&iniziativa=ID_INIZIATIVA`.
 
 L’affiliazione apre [Affilia il tuo torneo](https://www.bergamotornei.org/affilia-il-tuo-torneo.html). La compilazione della domanda e la conferma di eventuali condizioni agevolate restano a carico del richiedente e dell’organizzazione.
 
+## Gestiamola
+
+Apri **Gestiamola → Trasferisci a Gestiamola** da una sede gestita come titolare o responsabile. Scegli il mese, controlla il contenuto e apri il collegamento nel browser principale consentendo la nuova scheda. Su Gestiamola occorre accedere con un profilo autorizzato alla contabilità della società. Scegli la società, esamina il riepilogo delle voci nuove ed esistenti, infine conferma. La destinazione registra una sola volta gli identificativi della sede e dei movimenti per la società.
+
+Questo è un trasferimento assistito in una direzione. Le modifiche successive non aggiornano automaticamente le voci importate. Gli annullamenti e i dati importati da CSV sono esclusi. Le descrizioni manuali vanno controllate prima dell’invio. Le sedi dimostrative permettono solo una simulazione. L’area privata operativa parte vuota. Per un eventuale dominio di produzione Next.js autorizzare la sua origine HTTPS esatta in `CAMPI_APERTI_ORIGIN` sul servizio Gestiamola.
+
 ## Locandine e social
 
-Il generatore esporta PNG dal browser. La condivisione nativa richiede un dispositivo e un’app compatibili. Il testo può anche essere copiato a parte. Collegare i profili pubblici Instagram e Facebook da **Gestione → Portale** mostra i link sul portale del centro. Nessuna password viene richiesta.
+Il generatore esporta PNG dal browser. Le bozze e le prove sono contrassegnate come anteprime. Prima di generare o condividere la locandina di una fascia pubblicata, il portale ricontrolla data, orario, disponibilità e dati dell’offerta nella sede selezionata. La condivisione nativa richiede un dispositivo e un’app compatibili. Il testo può anche essere copiato a parte. Collegare i profili pubblici Instagram e Facebook da **Gestione → Portale** mostra i link sul portale del centro. Nessuna password viene richiesta.
 
 L’invio assistito è facoltativo e separato dai link ai profili. Per ogni centro pubblico con un servizio social già autorizzato definire `CENTRI_SOCIAL_CHANNELS_JSON` esclusivamente sul server come mappa `{"ID_SEDE":{"url":"https://connector.example.invalid/share","token":"TOKEN_DEL_CONNETTORE"}}`. Il servizio di destinazione deve gestire gli account e i permessi di pubblicazione. Il browser non può scegliere la destinazione. Solo il titolare o un responsabile della sede possono confermare l’invio di una locandina per un’iniziativa pubblicata e futura. Il POST con autenticazione Bearer contiene `centerId`, `itemId`, `revision`, `caption` e `file`, una data URL PNG fino a 3,1 MB prima della codifica. La destinazione deve validare e decodificare l’immagine, gestire `Idempotency-Key` e rispondere con 2xx dopo aver preso in carico il materiale. Controllare il risultato sul canale. Nel prototipo privato questo invio è disattivato.
 

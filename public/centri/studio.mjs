@@ -4,6 +4,8 @@ const studioUI=(()=>{
   const kinds={offer:['Campo libero','bolt'],training:['Allenamento','ball'],bar:['Bar e ristorante','coffee'],event:['Evento','calendar'],tournament:['Torneo','trophy']};
   const isAdmin=h=>h.tab==='studio'&&h.isStaff;
   const future=(h,i)=>i.date>h.today||i.date===h.today&&i.start>h.time;
+  const canDesign=(h,i)=>i.status==="draft"||i.status==="live"&&(i.type!=="offer"||i.available&&future(h,i));
+  const previewLabel=(h,i)=>[h.demo?"Dati di prova":"",i.status==="draft"?"Bozza":""].filter(Boolean).join(" · ");
   const tomorrow=h=>new Date(Date.parse(h.today)+86400000).toISOString().slice(0,10);
   const label=(h,i)=>h.date(i.date)+' · '+i.start+'–'+i.end;
   const unit=i=>i.type==='tournament'?'a squadra':i.type==='offer'?'il campo':'a persona';
@@ -30,7 +32,7 @@ const studioUI=(()=>{
         <div class="row">${admin?[
           active&&!offer?button(h,"list",t?"Torneo e iscritti":"Iscritti","users","primary"):'',
           i.status!=="closed"&&(!off||!active)?button(h,"edit","Modifica","edit"):button(h,"duplicate","Duplica","plus"),
-          i.status!=="closed"?button(h,"design","Crea grafica","sparkles",!active||offer?"primary":""):"",
+          canDesign(h,i)?button(h,"design","Crea grafica","sparkles",!active||offer?"primary":""):"",
           i.status!=="closed"?button(h,"close","Chiudi","close"):"",
           active&&h.propose&&!off&&i.type!=="bar"&&(!offer||i.available)?button(h,"propose","Proponi a BGT","flag"):"",
         ].join(""):[
@@ -208,13 +210,32 @@ const studioUI=(()=>{
     rect(68,footer,944,158,28,"#fff");
     type(i.price?h.eur(i.price):"Gratis",105,footer+99,76,900,dark,405);
     if(i.price)type(unit(i),108,footer+135,27,600,dark);
-    type(i.type==="offer"?"PRENOTA ORA":i.type==="tournament"?"ISCRIVI LA SQUADRA":"PARTECIPA",526,footer+76,34,900,dark,445);
-    type("CAMPI APERTI",526,footer+115,26,600,dark,440);
+    const preview=previewLabel(h,i);
+    type(preview?"ANTEPRIMA":i.type==="offer"?"PRENOTA ORA":i.type==="tournament"?"ISCRIVI LA SQUADRA":"PARTECIPA",526,footer+76,34,900,dark,445);
+    type(preview.toUpperCase()||"CAMPI APERTI",526,footer+115,26,600,dark,440);
   }
-  function design(h,i){
-    const link=h.portalUrl?.("board")||"";
-    const text=[i.title,i.description,[...new Set([h.c.name,h.c.city])].join(" · "),label(h,i),[i.field,i.sport].filter(Boolean).join(" · "),cost(h,i),i.status==="live"?link.toString():""].filter(Boolean).join("\n");
-    const f=h.modal("Grafica per i social",`<div class="st-can"><canvas width="1080" height="1080" role="img" aria-label="Anteprima grafica"></canvas></div>
+  async function design(h,i){
+    if(!isAdmin(h)||!canDesign(h,i))throw Error("La fascia non è più disponibile.");
+    const center=h.c.id,actor=h.u.id,preview=previewLabel(h,i),checkSlot=i.type==="offer"&&i.status==="live";
+    const active=()=>isAdmin(h)&&h.c.id===center&&h.u.id===actor;
+    const signature=(c,row)=>JSON.stringify([c.name,c.city,c.address,c.color,row.type,row.title,row.description,
+      row.date,row.start,row.end,row.resourceId,row.field,row.sport,row.price]);
+    const original=signature(h.c,i);
+    async function verify(){
+      if(!active())throw Error("Il centro selezionato è cambiato.");
+      if(!checkSlot)return;
+      const state=await h.network({type:"get"});
+      if(!active()||state.center?.id!==center||state.u?.id!==actor||!["owner","manager","staff"].includes(state.u?.role))
+        throw Error("Centro o permessi cambiati. Riapri la bacheca.");
+      const latest=state.center.studio?.find(row=>row.id===i.id);
+      if(!/^\d{4}-\d{2}-\d{2}$/.test(state.today)||!/^\d{2}:\d{2}$/.test(state.time)||latest?.status!=="live"||latest.available!==true||!future(state,latest))
+        throw Error("La fascia non è più disponibile. Aggiorna la bacheca.");
+      if(signature(state.center,latest)!==original)throw Error("Offerta modificata. Aggiorna la bacheca e ricrea la grafica.");
+    }
+    await verify();
+    const link=h.isolated||preview?"":h.portalUrl?.("board")||"";
+    const text=[preview&&"Anteprima · "+preview,i.title,i.description,[...new Set([h.c.name,h.c.city])].join(" · "),label(h,i),[i.field,i.sport].filter(Boolean).join(" · "),cost(h,i),link].filter(Boolean).join("\n");
+    const f=h.modal("Grafica per i social",`${preview?`<strong>Anteprima · ${preview}</strong>`:""}<div class="st-can"><canvas width="1080" height="1080" role="img" aria-label="Anteprima grafica"></canvas></div>
       <div class="fields"><label>Formato<select name="shape"><option value="1080">Post · 1:1</option><option value="1920">Storia · 9:16</option></select></label>
       <label>Stile<select name="theme"><option value="club">Colori del centro</option><option value="night">Notte sul campo</option><option value="orange">Terzo tempo</option></select></label></div>
       <details><summary>Personalizza con foto e logo</summary><div class="stack"><label>Foto di sfondo<input type="file" name="photo" accept="image/png,image/jpeg,image/webp"></label>
@@ -222,10 +243,13 @@ const studioUI=(()=>{
       <small>JPG, PNG o WebP fino a 8 MB. Elaborazione sul dispositivo.</small>${button(h,'clear','Rimuovi foto e logo','refresh')}</div></details>
       <label>Didascalia<textarea name="caption" rows="3">${h.esc(text)}</textarea></label>
       <div class="row">${button(h,'download','Scarica PNG','download','primary')}${button(h,'share','Condividi','share')}${button(h,'copy','Copia testo','edit')}
-      ${h.channel&&i.status==="live"&&future(h,i)&&(i.type!=="offer"||i.available)&&h.publish?button(h,'publish','Invia ai canali','arrow'):''}</div>`);
+      ${!preview&&h.channel&&future(h,i)&&h.publish?button(h,'publish','Invia ai canali','arrow'):''}</div>`);
     const canvas=f.querySelector("canvas"),field=k=>f.elements.namedItem(k);
     const images={photo:null,logo:null};
-    const redraw=()=>{canvas.height=+field('shape').value;poster(h,i,canvas,field("theme").value,images.photo,images.logo)};
+    let pendingShare=null;
+    const resetShare=()=>{if(pendingShare)pendingShare.reset()};
+    f.oninput=resetShare;
+    const redraw=()=>{resetShare();canvas.height=+field('shape').value;poster(h,i,canvas,field("theme").value,images.photo,images.logo)};
     field('shape').onchange=field('theme').onchange=redraw;redraw();
     for(const k of Object.keys(images))field(k).onchange=async()=>{
       const file=field(k).files[0];
@@ -248,27 +272,43 @@ const studioUI=(()=>{
       const a=document.createElement("a");a.href=URL.createObjectURL(blob);a.download="campi-aperti-"+i.date+".png";
       f.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),30000);
     };
+    // Alcuni browser richiedono un nuovo tocco dopo l'attesa della risposta del calendario.
+    function confirmShare(b,data){
+      const initial=b.innerHTML;
+      const reset=()=>{clearTimeout(timer);pendingShare=null;b.innerHTML=initial};
+      const timer=setTimeout(reset,5000);
+      pendingShare={data,reset,until:Date.now()+5000};
+      b.textContent="Condividi ora";
+      h.toast("Grafica pronta. Tocca «Condividi ora».");
+    }
+    let busy=false;
     f.querySelectorAll("[data-st-action]").forEach(b=>b.onclick=async()=>{
+      if(busy)return;
       const cmd=b.dataset.stAction;
+      const ready=cmd==="share"&&pendingShare&&Date.now()<pendingShare.until?pendingShare.data:null;
+      resetShare();
       if(cmd==="clear"){
         for(const k of Object.keys(images)){images[k]=null;field(k).value=""}
         redraw();return;
       }
-      if(cmd==="copy")return copy();
+      busy=true;b.disabled=true;
       try{
-        const blob=await png();
+        if(!active()||!f.isConnected)return;
+        if(ready)return await navigator.share(ready);
+        const [blob]=await Promise.all([cmd==="copy"?null:png(),verify()]);
+        if(!active()||!f.isConnected)return;
+        if(cmd==="copy")return await copy();
         if(cmd==="download")return download(blob);
-        if(cmd==="publish"){
-          b.disabled=true;
-          try{return await h.publish(i,blob,field("caption").value)}
-          catch(err){h.toast(err.message||"Invio non riuscito")}
-          finally{b.disabled=false}
-          return;
-        }
+        if(cmd==="publish")return await h.publish(i,blob,field("caption").value);
         const data={text:field("caption").value,files:[new File([blob],"iniziativa.png",{type:"image/png"})]};
-        if(navigator.share&&navigator.canShare?.(data))return await navigator.share(data);
+        if(navigator.share&&navigator.canShare?.(data)){
+          if(navigator.userActivation?.isActive===false)return confirmShare(b,data);
+          try{return await navigator.share(data)}
+          catch(err){if(err.name==="NotAllowedError")return confirmShare(b,data);throw err}
+        }
         download(blob);await copy();
-      }catch(err){if(err.name!=="AbortError")h.toast("Usa Scarica PNG e Copia testo per condividere manualmente.")}
+      }catch(err){if(err.name!=="AbortError"&&f.isConnected)h.toast(err.message||"Verifica non riuscita. Riprova.")}
+      finally{busy=false;b.disabled=false}
     });
   }
   function bind(h){
@@ -289,7 +329,7 @@ const studioUI=(()=>{
         if(cmd==="leave")return confirmAction(h,i,"leave","Ritira iscrizione","Liberiamo il posto per un altro partecipante?");
         if(cmd==="close")return confirmAction(h,i,"close","Chiudi iniziativa","Verrà tolta dalla bacheca. Gli iscritti riceveranno un avviso."+(i.blockId&&future(h,i)&&!i.lostBlock?" Il relativo blocco futuro sarà rimosso.":""));
         if(cmd==="list")return registrations(h,i);
-        if(cmd==="design")return design(h,i);
+        if(cmd==="design")return await design(h,i);
         if(cmd==="propose")return await h.propose({id:i.id,title:i.title,description:i.description,date:i.date});
         if(cmd==="book")return await h.bookOffer(i);
       }catch(e){h.toast(e.message)}

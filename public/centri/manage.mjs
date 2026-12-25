@@ -109,8 +109,8 @@ function mgVenue(h){
     <label>Indirizzo<input name="address" maxlength="140" required value="${e(c.address)}"></label>
     <div class="mg-logo"><label>Colore<input type="color" name="color" required value="${e(c.color)}"></label>
       <label>Logo · URL HTTPS<input type="url" name="logo" maxlength="500" placeholder="https://…" value="${e(c.logo)}"></label></div>
-    <label class="mg-check"><input type="checkbox" name="listed" ${h.demo?"disabled":""} ${c.listed?'checked':''}>Mostra questo centro nella ricerca</label>
-    <p class="muted">${h.demo?'Nella prova il centro resta in archivio separato.':'Quando il centro appare nella ricerca, i clienti possono trovare i campi e prenotare.'}</p>
+    <label class="mg-check"><input type="checkbox" name="listed" ${h.demo?"disabled":""} ${c.listed?'checked':''}>${h.office?'Abilita le proposte a BGT':'Mostra questo centro nella ricerca'}</label>
+    <p class="muted">${h.office?'Il calendario resta privato. Ogni annuncio richiede conferma su BGT.':h.demo?'Nella prova il centro resta in archivio separato.':'Quando il centro appare nella ricerca, i clienti possono trovare i campi e prenotare.'}</p>
     <button class="btn primary" type="submit">Salva impostazioni</button>
     </form>`:`<div><b>${e(c.name)}</b><p class="muted">${e(c.address)} · ${e(c.city)}</p></div>`;
   const staffLine=(p,invite=false)=>`<div class="mg-person"><div><b>${e(p.name||p.email)}</b><small>
@@ -126,7 +126,7 @@ function mgVenue(h){
         <h2>${owner?'Persone e ruoli':'I miei permessi'}</h2>
         ${owner?`<div>${c.members.map(m=>staffLine(m)).join('')}</div>
           ${c.invites.length?`<h3>In attesa di accettazione</h3><div>${c.invites.map(x=>staffLine(x,true)).join('')}</div>`:''}
-          <div>${b('invite','Invita collaboratore','plus','primary')}</div>`:
+          ${h.isolated?'<p class="muted">L’accesso è personale. Gli inviti allo staff sono disponibili nel portale multicentro pubblico.</p>':`<div>${b('invite','Invita collaboratore','plus','primary')}</div>`}`:
           `<div>${staffLine(u)}</div>`}
         <div class="mg-info">
           <p><b>Staff</b> gestisce prenotazioni, abbonamenti, incassi e report.</p>
@@ -147,16 +147,10 @@ export function renderSettings(h) {
   return `<div class="mg mg-stack" id="mg-root">${h.tab==='settings'&&h.isStaff?mgVenue(h):mgPersonal(h)}</div>`;
 }
 
-function mgAddress(id){
-  // Use only the centre id. Never share payment tokens or checkout return parameters.
-  const link=new URL(location.pathname,location.origin);
-  link.searchParams.set('center',id);
-  return link.href;
-}
 function mgLink(h,invited=false) {
-  const url=mgAddress(h.c.id);
+  const url=h.portalUrl('book');
   const form=h.modal(invited?'Invito registrato':'Link del centro',`
-    <p>${invited?'Condividi questo link con il collaboratore. Deve accedere con l’indirizzo invitato e accettare il ruolo. Nessuna email inviata automaticamente.':
+    <p>${h.office?'Il link riapre questa sede solo con il tuo account.':h.demo?'Il link apre il calendario di prova e richiede accesso all’anteprima.':invited?'Condividi questo link con il collaboratore. Deve accedere con l’indirizzo invitato e accettare il ruolo. Nessuna email inviata automaticamente.':
     h.c.listed?'Condividi il link del centro.':'Un centro privato è accessibile solo a chi dispone dei permessi o di un invito.'}</p>
     <label>Link di ${h.esc(h.c.name)}<input name="share" type="url" value="${h.esc(url)}" readonly></label>
     <button class="btn primary" type="submit">Copia link</button>`,async()=>{

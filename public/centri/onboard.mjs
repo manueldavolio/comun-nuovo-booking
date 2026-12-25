@@ -87,7 +87,7 @@ function reviewScreen(h,d){
     <h3>Servizi extra e premi</h3><small>Importi in euro per servizio o unità. Imposta 0 per disattivare una voce.</small>
     ${d.servicesPrompt?`<small>${e(d.servicesPrompt)}</small>`:''}
     <div class="fields">${optionLexicon.map(([k,,name])=>`<label>${name}<input type="number" name="${k}" required min="0" max="10000" step="0.01" value="${euros(d.services[k])}"></label>`).join('')}</div>
-    ${h.demo?'<small>In modalità prova il centro resta privato.</small>':`<label class="tick"><input name="listed" type="checkbox" ${d.listed?'checked':''}> Pubblica subito e accetta prenotazioni</label>
+    ${h.demo?'<small>In modalità prova il centro resta privato.</small>':h.office?`<label class="tick"><input name="listed" type="checkbox" ${d.listed?'checked':''}> Abilita le proposte a BGT</label><small>La sede e il calendario restano privati. Ogni annuncio richiede conferma su BGT.</small>`:`<label class="tick"><input name="listed" type="checkbox" ${d.listed?'checked':''}> Pubblica subito e accetta prenotazioni</label>
     <small>Lascia la casella vuota per iniziare in privato. Potrai pubblicare il centro dalle impostazioni.</small>`}`;
 }
 function collect(d,step,form){

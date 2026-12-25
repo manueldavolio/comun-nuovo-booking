@@ -106,10 +106,12 @@ function fnNote(h,rows){
         <div class="fn-meter"><i style="width:${100*g.in/max}%"></i><i style="width:${100*g.out/max}%"></i></div></div>`).join('')||'<small>Nessun importo da riepilogare.</small>'}
       </div>
       <div class="card stack fn-sheet"><h3>Scambio dati</h3>
-      <small>Esporta i movimenti filtrati, esclusi gli annullati, o importa la prima nota da Gestiamola.</small>
+      <small>Trasferisci un mese di prima nota a Gestiamola. Scegli la società e verifica ogni movimento prima di confermare.</small>
+      ${b('connect',fnSimulation(h,typeof location!=='undefined'?location.origin:'')?'Prova il collegamento':'Trasferisci a Gestiamola','share','primary')}
+      <small>Puoi anche esportare i movimenti filtrati o importare un CSV di Gestiamola.</small>
       ${b('export','Esporta CSV','download')+b('import','Importa CSV','plus')}
       <a class="btn" target="_blank" rel="noopener noreferrer" href="https://gestiamola.asibergamo.com">Apri Gestiamola ${h.icon('arrow',16)}</a>
-      <small>I due archivi restano separati. Lo scambio è manuale.</small></div></aside>
+      <small>Il collegamento si attiva solo quando lo richiedi.</small></div></aside>
     </div>`;
 }
 function fnDues(h){
@@ -335,7 +337,7 @@ export function bindFinance(h){
     in:()=>fnAddEntry(h,false),out:()=>fnAddEntry(h,true),
     category:()=>h.modal('Nuova categoria','<label>Categoria o progetto<input name="category" required maxlength="48"></label>'+fnSubmit(),
       data=>h.run({type:'finance.category',...data})),
-    import:()=>fnImport(h),
+    import:()=>fnImport(h),connect:()=>fnConnect(h),
     export:()=>{
       const rows=fnCountRows(h).filter(x=>!x.voided);
       if(!rows.length)return h.toast('Nessun movimento da esportare.');
@@ -344,4 +346,105 @@ export function bindFinance(h){
     docsCsv:()=>fnDownload('scadenze-'+h.c.name,fnCsvText([['Intestatario','Tipo','Numero','Descrizione','Data','Scadenza','Totale (€)','Residuo (€)','Stato'],
       ...f.documents.map(d=>[fnContactName(f,d),fnDocKinds[d.kind],d.ref,d.label,d.date,d.dueDate,fnEuros(d.amount),fnEuros(d.voided?0:d.due),d.voided?'Annullato':d.due?'Aperto':'Saldato'])]))
   });
+}
+
+const fnPrivateSite=origin=>/^https:\/\/[a-z0-9.-]+\.chatgpt\.site$/i.test(origin);
+const fnDestination='https://gestiamola.asibergamo.com';
+const fnChannel='ca.ledger.1';
+
+// Solo i campi del registro. Nessun nome di giocatori, riferimenti di pagamento,
+// recapiti, note o nominativi dello staff nelle voci automatiche.
+function fnSimulation(h,origin){
+  return h.demo!==false||!!h.c.demo||/^(comun|nord|demo)-/i.test(h.c.id)||
+    (fnPrivateSite(origin)&&!/^operativo-[a-f0-9-]{36}$/.test(h.c.id));
+}
+export function financeTransfer(h,period,origin){
+  if(!h.u?.id||!['owner','manager'].includes(h.u.role)||!h.c?.finance)throw Error('Accesso riservato ai responsabili.');
+  if(!/^(19|20)\d{2}-(0[1-9]|1[0-2])$/.test(period))throw Error('Seleziona un mese.');
+  const rows=h.c.finance.entries.filter(x=>x.date.startsWith(period+'-')&&!x.voided&&!x.imported)
+    .map(x=>({id:x.id,date:x.date,amount:x.amount,category:x.category,account:fnAccount(x),
+      label:x.bookingId?'Incasso prenotazione':x.foodId?'Incasso ristorante':x.label}));
+  return {centerId:h.c.id,center:h.c.name,period,rows,demo:fnSimulation(h,origin)};
+}
+function fnConnect(h){
+  const actor=h.u.id,center=h.c.id;
+  const form=h.modal('Collega Gestiamola',`
+    <b>${h.esc(h.c.name)}</b>
+    <label>Mese da trasferire<input type="month" name="period" required value="${h.esc(fnUi.period)}"></label>
+    <small>Il trasferimento include tutto il mese, senza i filtri della schermata. Sono esclusi annullati e movimenti importati da CSV.</small>
+    <div data-transfer-preview class="stack"></div>
+    <small>Condividi con Gestiamola centro, mese, identificativi, descrizioni, date, importi, categorie e conti. Controlla eventuali dati personali nelle descrizioni manuali.</small>
+    <button class="btn primary" type="submit">Apri Gestiamola e invia per la verifica</button>
+    <div aria-live="polite" data-transfer-status></div>`,
+    (data,_,button)=>{
+      if(popup&&!popup.closed){popup.focus();return false}
+      if(!active())throw Error('Riapri la prima nota del centro.');
+      const packet=financeTransfer(h,data.period,location.origin);
+      if(!packet.rows.length||packet.rows.length>2000)throw Error('Puoi trasferire da 1 a 2.000 movimenti.');
+      const tab=window.open(fnDestination+'/campi-aperti','_blank');
+      if(!tab)throw Error('Consenti le finestre a comparsa o apri Campi Aperti in una scheda del browser.');
+      popup=tab;
+      input.disabled=true;
+      status.textContent='Accedi a Gestiamola nella nuova finestra. Tieni aperta questa pagina.';
+      let nonce='',received=false;
+      const started=Date.now();
+      const listener=ev=>{
+        if(!active()||ev.source!==tab||ev.origin!==fnDestination||ev.data?.channel!==fnChannel)return;
+        const next=ev.data.nonce;
+        if(!nonce&&ev.data.type==='ready'&&typeof next==='string'&&/^[a-f0-9-]{36}$/i.test(next)){
+          nonce=next;
+          tab.postMessage({channel:fnChannel,type:'ledger',nonce,packet},fnDestination);
+          return;
+        }
+        if(!nonce||next!==nonce)return;
+        if(ev.data.type==='received'){
+          received=true;
+          status.textContent=packet.demo?'Simulazione aperta in Gestiamola. Nessun movimento salvato.':'Anteprima ricevuta. Completa la verifica in Gestiamola.';
+        }
+        if(ev.data.type==='done'&&received&&!packet.demo&&Number.isSafeInteger(ev.data.added)&&ev.data.added>0&&ev.data.added<=packet.rows.length){
+          status.textContent=ev.data.added+' movimenti importati in Gestiamola.';
+          cleanup();
+        }
+      };
+      const tick=()=>{
+        if(tab.closed||!active()||Date.now()-started>600000){
+          if(!received)status.textContent='Collegamento interrotto. Verifica che il sito sia abilitato e riprova dal browser.';
+          cleanup();
+          return;
+        }
+        if(!nonce)tab.postMessage({channel:fnChannel,type:'hello'},fnDestination);
+      };
+      const timer=window.setInterval(tick,700);
+      function cleanup(){
+        window.removeEventListener('message',listener);
+        window.clearInterval(timer);
+        input.disabled=false;popup=null;
+        if(button)button.textContent='Apri di nuovo Gestiamola';
+      }
+      window.addEventListener('message',listener);
+      if(button)button.textContent='Torna alla finestra di Gestiamola';
+      return false;
+    });
+  const input=form.elements.namedItem('period');
+  const status=form.querySelector('[data-transfer-status]');
+  let popup=null;
+  function active(){
+    return form.isConnected&&h.u.id===actor&&h.c.id===center&&h.c.finance&&['owner','manager'].includes(h.u.role);
+  }
+  input.onchange=()=>{
+    const preview=form.querySelector('[data-transfer-preview]');
+    const button=form.querySelector('[type=submit]');
+    button.disabled=true;
+    try{
+      const data=financeTransfer(h,input.value,location.origin);
+      const n=data.rows.length;
+      const total=data.rows.reduce((sum,row)=>sum+row.amount,0);
+      preview.innerHTML=`${data.demo?'<p class="badge">Solo simulazione · nessun salvataggio reale</p>':'<p class="badge">Centro operativo · importazione reale solo dopo conferma in Gestiamola</p>'}
+        <b>${n} movimenti · Differenza ${h.eur(total)}</b>
+        ${n>2000?'<p>Il mese supera il limite di 2.000 movimenti. Usa il CSV.</p>':''}
+        ${n?`<div class="fn-preview">${data.rows.map(x=>`<p>${fnDay(x.date)} · ${h.esc(x.label)} · ${h.eur(x.amount)}</p>`).join('')}</div>`:''}`;
+      button.disabled=!n||n>2000;
+    }catch(error){preview.textContent=error.message}
+  };
+  input.onchange();
 }
