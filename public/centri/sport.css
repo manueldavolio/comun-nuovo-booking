@@ -1,0 +1,29 @@
+.sp-root{overflow-wrap:anywhere}
+.sp-columns{display:grid;grid-template-columns:minmax(320px,.8fr) minmax(0,1.35fr);gap:18px;align-items:start}
+.sp-figures{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:4px;padding:15px 4px;background:var(--soft);border-radius:14px;text-align:center}
+.sp-figures b{font-size:clamp(1.2rem,4vw,1.65rem);letter-spacing:-.05em}
+.sp-figures small{font-size:.8rem}
+.sp-date{display:grid;align-items:center;gap:8px;grid-template-columns:40px minmax(0,1fr) 40px}
+.sp-date input{display:block}
+.sp-person{display:flex;align-items:center;gap:10px;justify-content:space-between;flex-wrap:wrap}
+.sp-person>div{flex:1 1 130px;min-width:0}
+.sp-person,.sp-history,.sp-score,.sp-info{border-top:1px solid var(--line);padding-top:14px}
+.sp-score .sp-figures{margin-top:10px}
+.sp-info summary{font-weight:650;cursor:pointer}
+.sp-info p{margin:10px 0;color:var(--muted)}
+.sp-points{font-size:1.55rem;font-weight:800;color:var(--blue)}
+.sp-points small{display:inline}
+.sp-board{list-style:none;padding:0;margin:0}
+.sp-board li{display:grid;align-items:center;grid-template-columns:minmax(32px,auto) minmax(0,1fr) auto;gap:12px;padding:10px;border-bottom:1px solid var(--line)}
+.sp-board .sp-me{background:var(--soft);border-radius:12px;color:var(--blue)}
+.sp-rule{max-width:620px}
+#courts .sp-present{color:var(--green);font-weight:700}
+#courts .sp-absent{color:var(--red);font-weight:700}
+#courts .sp-clear{color:var(--blue)}
+@media(max-width:780px){
+  .sp-columns{grid-template-columns:minmax(0,1fr);gap:12px}
+  #courts .sp-root .card{padding:16px}
+  #courts .sp-root .tabs{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));width:100%;gap:2px}
+  #courts .sp-root .tabs button{padding:10px 2px;font-size:clamp(.78rem,3.8vw,.94rem)}
+  #courts .sp-person .btn{min-height:44px;padding:9px 11px}
+}

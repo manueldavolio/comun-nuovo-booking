@@ -27,3 +27,8 @@
 #courts[data-lab] main:has(#create){padding-left:22px}
 .lab-setup{border:1px solid #dfe6f2;box-shadow:0 6px 24px #132f5608}
 .lab-setup button:hover{background:#0b40bc;cursor:pointer}
+
+.lab-top button:not([aria-pressed=true]){background:#1a2a46;color:#fff}
+.lab-top *,.lab-info,.lab-setup,.lab-setup *{box-sizing:border-box}
+.lab-top button:focus-visible{outline:2px solid #cbfb46}
+@media(max-width:410px){.lab-line{font-size:13px}.lab-line>a{font-size:18px}.lab-line>strong{font-size:12px}.lab-line .lab-reset{font-size:12px;padding:7px}}

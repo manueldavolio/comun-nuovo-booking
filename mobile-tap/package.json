@@ -1,0 +1,22 @@
+{
+  "name": "tapandplay-mobile",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Tap&Play per Android e iOS",
+  "engines": { "node": ">=22.12.0" },
+  "scripts": {
+    "generate": "node generate.mjs",
+    "android": "node generate.mjs android",
+    "ios": "node generate.mjs ios",
+    "test": "node --test mobile.test.mjs"
+  },
+  "dependencies": {
+    "@capacitor/android": "8.7.2",
+    "@capacitor/core": "8.7.2",
+    "@capacitor/ios": "8.7.2"
+  },
+  "devDependencies": {
+    "@capacitor/cli": "8.7.2",
+    "sharp": "0.35.4"
+  }
+}

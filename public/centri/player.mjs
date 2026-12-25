@@ -33,7 +33,7 @@ function getSlots(h,r){return slots(h.c,h.player,{resourceId:r.id,date:day,minut
 function pick(h,r,start){const a={resourceId:r.id,sport,date:day,start,end:end(start)};return {...a,...quote(h.c,h.player,a,h.ctx)}}
 // Only consume the entry link once. Subsequent refreshes use the player's current selection.
 export function openPortalLink(h,params,root){
-  if(!h.single||h.staff||params.get('da')!=='portale'||params.get('vista')!==h.tab||
+  if(!h.single&&!h.rete||h.staff||params.get('da')!=='portale'||params.get('vista')!==h.tab||
       params.has('paid')||params.has('quota'))return;
   const one=key=>params.getAll(key).length===1?params.get(key):null;
   if(h.tab==='games'&&params.has('partita')){
@@ -215,6 +215,7 @@ function checkout(h,selected,series=false){
     ${ticket(h,base)}
     ${series?`<div class="fields"><label>Frequenza<select name="interval"><option value="7">Ogni settimana</option><option value="14">Ogni due settimane</option></select></label><label>Fino al<input name="until" type="date" min="${plus(date,7)}" max="${plus(date,366)}" value="${plus(date,28)}" required></label></div>`:''}
     <label>Nome e cognome<input name="name" autocomplete="name" required maxlength="80" value="${esc(h.u.name)}"></label>${contact(h,!series)}
+    ${!series&&h.c.sport?.cancelHours?`<small>Disdetta online fino a ${h.c.sport.cancelHours===1?"1 ora":h.c.sport.cancelHours+" ore"} prima dell’inizio. Dopo contatta il centro.</small>`:""}
     <div class="extras">${Object.entries(label).filter(([k])=>c.settings[k]>0&&(k!=="heating"||field(h,resourceId).indoor)).map(([k,v])=>`<label class="extra">${icon(ico[k],19)}<span>${v}<small>${eur(c.settings[k])}${['drink','pizza'].includes(k)?' cad.':''}</small></span>${['pizza','drink'].includes(k)?`<input type="number" min="0" max="100" name="${k}" value="0">`:`<input type="checkbox" name="${k}" value="1">`}</label>`).join("")}</div>
     ${!series?`<label>Dividi il pagamento<select name="parts">${range(30,i=>`<option value="${i+1}">${i?(i+1)+' quote':'Pago io'}</option>`).join("")}</select></label>${(c.points[h.u.id]||0)>=10&&c.settings.reward?`<label class="tick"><input type="checkbox" name="redeem">Usa 10 punti · sconto di ${eur(c.settings.reward)}</label>`:""}`:""}
     <label>Note facoltative<input name="note" maxlength="300"></label>
@@ -259,6 +260,7 @@ function payBtn(h,el,a){
 function detail(h,b,just=false){
   if(!b)return;
   const {esc,eur,icon}=h;
+  const deadline=h.c.sport?.deadlines?.find(d=>d.id===b.id);
   const cancelled=b.status==='cancelled';
   const shut=closure(h.c,b.date);
   const f=h.modal(just?'Prenotazione confermata':'La tua prenotazione',`${ticket(h,b)}
@@ -270,7 +272,8 @@ function detail(h,b,just=false){
     ${gameButton(h,b)}
     ${!cancelled&&!shut&&h.c.food?.enabled&&b.date>=h.today?`<button type="button" class="btn primary" id="book-table">${icon("coffee",18)} Prenota un tavolo ${h.c.food.discount?" · −"+h.c.food.discount+"%":""}</button>`:""}
     ${!cancelled&&!shut&&!h.c.games?.some(g=>g.mine&&g.bookingId===b.id)?`<button type="button" id="invite-team" class="btn">${icon("users",18)} Organizza la partita</button>`:""}
-    ${!b.paid&&!cancelled&&b.date+b.start>h.today+h.time?`<button type="button" class="btn danger" id="cancel-booking">Disdici prenotazione</button>`:""}`);
+    ${deadline&&!cancelled?`<small>Disdetta online entro il ${esc(deadline.label)}.${deadline.blocked?" Termine scaduto, contatta il centro.":""}</small>`:""}
+    ${!deadline?.blocked&&!b.paid&&!cancelled&&b.date+b.start>h.today+h.time?`<button type="button" class="btn danger" id="cancel-booking">Disdici prenotazione</button>`:""}`);
   f.querySelectorAll("[data-amount]").forEach(el=>payBtn(h,el,{id:b.id,part:+el.dataset.amount}));
   f.querySelectorAll("[data-copy]").forEach(btn=>btn.onclick=async()=>{
     const url=new URL(h.portalUrl("book"));url.searchParams.set("quota",btn.dataset.copy);

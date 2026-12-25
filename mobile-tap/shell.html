@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="it">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'unsafe-inline'; img-src 'self'; base-uri 'none'; form-action 'none'">
+  <title>Tap&amp;Play</title>
+  <style>
+    *{box-sizing:border-box}
+    body{margin:0;min-height:100vh;min-height:100dvh;display:grid;place-items:center;
+      padding:calc(24px + env(safe-area-inset-top)) 24px calc(24px + env(safe-area-inset-bottom));
+      background:#101d32;color:#fff;font:17px/1.5 system-ui,sans-serif}
+    main{max-width:23rem;text-align:center}
+    img{width:72px;height:auto}
+    h1{font-size:clamp(2rem,10vw,3rem);letter-spacing:-.06em;line-height:1;margin:18px auto 28px}
+    p{color:#d1dbe8}
+    a{display:block;color:#101d32;background:#cbfb46;padding:14px 26px;border-radius:16px;
+      text-decoration:none;font-weight:700;margin:26px 0}
+  </style>
+</head>
+<body>
+  <main>
+    <img alt="" src="simbolo.svg" width="46" height="42">
+    <h1>Tap&amp;Play</h1>
+    <p>__MESSAGE__</p>
+    <a href="__DESTINATION__">__LABEL__</a>
+  </main>
+  <script src="start.js"></script>
+</body>
+</html>

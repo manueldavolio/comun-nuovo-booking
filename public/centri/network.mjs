@@ -16,6 +16,7 @@ export function launchpad(h,staff=false){
   const sections=staff?
   [['admin','calendar','Agenda'],['studio','sparkles','Offerte e tornei'],['kitchen','coffee','Sala e menu'],...(h.c.finance?[['finance','wallet','Gestiamola']]:[]),['network','users','Rete dei centri'],['settings','settings','Portale']]:
   [...(h.tab!=='book'?[['book','calendar','Prenota']]:[]),['games','users','Partite aperte'],['board','trophy','Offerte e tornei'],...(h.c.food?.enabled?[['food','coffee','Menu e tavoli']]:[]),['bgt','bolt','BGT · Spazi liberi'],['partner','shield','Partner']];
+  sections.push(['community','users','Community'],['sport','trophy','Presenze e ranking'],['academy','calendar','Academy']);
   return `<nav class="nt-links ${staff?'nt-staff':''}" aria-label="${staff?'Gestione centro':'Servizi del centro'}">${sections.map(([key,i,label])=>`<button data-nav="${key}" ${h.tab===key?'aria-current="page"':''}>${h.icon(i,19)} ${label}</button>`).join("")}</nav>`;
 }
 export function managerTools(h){

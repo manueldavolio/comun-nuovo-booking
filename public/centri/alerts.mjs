@@ -21,6 +21,7 @@ export function alertBatch(items,device,now){
   return items.filter(n=>!n.read&&!delivered.has(n.id)&&n.at>device.since&&n.at<=now&&Date.parse(now)-Date.parse(n.at)<86400000);
 }
 async function signal(s,data){
+  if(s.h.rete)return;
   if(!active(s)||!system()||Notification.permission!=='granted')return;
   let registration;
   try{registration=await navigator.serviceWorker?.getRegistration(s.h.single?"/centri/apri":location.href)}catch{}
@@ -146,7 +147,7 @@ export async function alertSettings(h){
       <label>Sport<select name="sport"><option value="">Tutti gli sport</option>${sports.map(s=>`<option value="${e(s)}" ${s===p.sport?'selected':''}>${e(s)}</option>`).join('')}</select></label>
     </div>
     <div><label class="tick"><input type="checkbox" name="device" ${allowed?'':'disabled'} ${allowed&&device.enabled&&Notification.permission==='granted'?'checked':''}> Avvisi su questo dispositivo</label>
-    <small>${allowed?'Serve il permesso del browser.':system()?'Consenso negato. Puoi riattivarlo nelle impostazioni del browser.':'Questo browser non supporta gli avvisi di sistema.'} Gli avvisi del dispositivo funzionano con l’app aperta. Al rientro trovi le novità nella campanella.</small></div>
+    <small>${allowed?'Serve il permesso del browser.':system()?'Consenso negato. Puoi riattivarlo nelle impostazioni del browser.':'Questo browser non supporta gli avvisi di sistema.'} ${h.rete?"Puoi ricevere avvisi anche a sito chiuso. Su iPhone aggiungi prima l’app alla schermata Home.":"Gli avvisi del dispositivo funzionano con l’app aperta."} Al rientro trovi le novità nella campanella.</small></div>
     <button class="btn primary" type="submit">Salva preferenze</button>`,async (values,form)=>{
       if(!active(s))throw Error('Riapri le preferenze con il tuo account.');
       const prefs={staff:staff&&!!values.staff,bookings:!!values.bookings,games:!!values.games,
@@ -162,6 +163,10 @@ export async function alertSettings(h){
         if(!active(s)||!form.isConnected)return false;
         const result=await refresh(s,{type:'alerts.save',prefs,version:data.revision});
         if(!result||!form.isConnected)return false;
+        if(h.rete){
+          try{await window.courtsAuth.device(enabled)}
+          catch(err){save(s.id+':device',{enabled:false});throw Error("Preferenze salvate nella campanella. "+(err.message||"Riprova l’attivazione del dispositivo."))}
+        }
         const stored=save(s.id+':device',{enabled,since:result.now,ids:result.items.map(i=>i.id)});
         h.close();
         h.toast(values.device&&(!stored||!enabled)?'Preferenze salvate. Gli avvisi restano disponibili nella campanella.':'Preferenze salvate');

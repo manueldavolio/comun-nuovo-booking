@@ -1,3 +1,6 @@
+import {renderCommunity,bindCommunity} from './community.mjs';
+import {renderSport,bindSport} from './sport.mjs';
+import {renderAcademy,bindAcademy} from './academy.mjs';
 import {renderGames,bindGames} from './games.mjs';
 import {syncAlerts,stopAlerts,openAlerts,alertSettings} from './alerts.mjs';
 import {bindHours,stopHours} from './hours.mjs';
@@ -27,16 +30,17 @@ let root,noticeTimer,tab="book",current=null,state,centers=[],version,selected="
 const isolated=!!document.querySelector("#courts[data-isolated]");
 const office=isolated&&params.get("gestione")==="1";
 const lab=location.pathname==="/gioca/prova";
-const venueKey=lab?"tp-venue-lab":office?"ca-office-venue":"ca-venue";
+const rete=location.pathname==="/gioca/area";
+const venueKey=rete?"tp-venue":lab?"tp-venue-lab":office?"ca-office-venue":"ca-venue";
 const publicEntry="/centri/apri",guestEntry=publicEntry+"?vista=book";
 const installed=location.pathname==="/centri/gestore" || navigator.standalone===true ||
   window.matchMedia?.("(display-mode: standalone), (display-mode: fullscreen)")?.matches;
 const adminEntry=installed?"/centri/gestore":"/admin/campi";
 const adminLogin=installed?"/centri/gestore/login":"/admin/login?next=/admin/campi";
-const publicViews=['book','games','mine','team','board','food','account'];
-const staffViews=['admin','studio','finance','kitchen','settings','assistant','import','account'];
+const publicViews=['community','sport','academy','book','games','mine','team','board','food','account'];
+const staffViews=['community','sport','academy','admin','studio','finance','kitchen','settings','assistant','import','account'];
 const guestMessage="Prenotazioni e notifiche restano visibili su questo dispositivo finché non esci o cancelli i dati del browser.";
-const h={office,isolated,lab,esc,eur,icon,date,run,go,toast,render,modal,close,login,roles,choose,selectCenter,newCenter,logout,
+const h={rete,office,isolated,lab,esc,eur,icon,date,run,go,toast,render,modal,close,login,roles,choose,selectCenter,newCenter,logout,
   openAlerts:()=>alertSettings(h),alertSettings:()=>alertSettings(h),
   network:a=>api(a),bookOffer:i=>bookOffer(h,i),propose:i=>propose(h,i),publish:(...args)=>publish(h,...args),partners,launchpad:sections,portalUrl,
   overview:async()=>(await api({type:"overview"})).items,
@@ -68,6 +72,7 @@ function sections(host,staff=false){
   const links=staff?
     [['assistant','sparkles','Assistente'],['import','download','Importa BGT'],['settings','settings','Centro']]:
     [['games','users','Partite aperte'],['team','shield','Squadre'],['board','trophy','Offerte e tornei'],...(host.c.food?.enabled?[['food','coffee','Menu e tavoli']]:[])];
+  links.push(['community','users','Community'],['sport','trophy','Presenze e ranking'],['academy','calendar','Academy']);
   return `<nav class="nt-links ${staff?'nt-staff':''}" aria-label="${staff?'Gestione':'Servizi'} del centro">
     ${links.map(([key,i,label])=>`<button data-nav="${key}" ${host.tab===key?'aria-current="page"':''}>${icon(i,19)} ${label}</button>`).join("")}
     </nav>${host.guest&&host.tab==='book'?guestNote():''}`;
@@ -160,7 +165,7 @@ async function api(action,id=selected){
   if(h.single&&(action.type.startsWith('net.')||['newCenter','invite','accept'].includes(action.type)))throw new Error('Funzione non disponibile per questo centro.');
   const signal=h.single?controller?.signal:undefined;
   const token=h.staff?'':await window.courtsAuth?.token();
-  const endpoint=h.staff?'/api/admin/campi':office?"/api/centri?gestione=1":"/api/centri";
+  const endpoint=rete?"/api/portale/rete":h.staff?'/api/admin/campi':office?"/api/centri?gestione=1":"/api/centri";
   const r=lab?await window.courtsAuth.prova({action,centerId:id,revision:version}):await fetch(endpoint,{method:"POST",credentials:"same-origin",cache:"no-store",signal,headers:{"Content-Type":"application/json",...(token?{Authorization:"Bearer "+token}:{})},body:JSON.stringify({action,centerId:id,revision:version})});
   const data=await r.json().catch(()=>({error:"Connessione non disponibile. Riprova."}));
   if(signal?.aborted)throw new DOMException('Sessione terminata','AbortError');
@@ -195,7 +200,7 @@ async function run(action){
   finally{busy=false}
 }
 async function reload(force=false){
-  if(!selected||!force&&(busy||document.hidden||$("dialog[open]")||["settings","assistant","import","team","network","kitchen","finance","studio","food","bgt"].includes(tab)))return;
+  if(!selected||!force&&(busy||document.hidden||$("dialog[open]")||["academy","sport","settings","assistant","import","team","network","kitchen","finance","studio","food","bgt"].includes(tab)))return;
   const id=selected,rev=version,d=await api({type:"get"});
   if(id===selected&&rev===version&&(force||(!busy&&!$("dialog[open]")))){
     const changed=d.revision!==rev||d.time!==h.time||d.u.role!==h.u.role||d.u.id!==h.u.id;
@@ -227,7 +232,7 @@ function newCenter(){
     if(lab){
       go('admin');
       toast("Centro di prova creato. Per cambiare la visibilità apri Portale.");
-    }else portal(h);
+    }else if(rete){go("settings");toast("Centro inviato alla direzione per la verifica.")}else portal(h);
   });
 }
 function monogram(c){return c.logo?`<img class="brand-img" src="${esc(c.logo)}" referrerpolicy="no-referrer" alt="">`:`<span class="mono">${esc(c.name.split(/\s+/).slice(0,2).map(s=>s[0]).join("").toUpperCase())}</span>`}
@@ -324,7 +329,7 @@ function render(){
   const tabs=nav.map(([key,i,label])=>`<button class="${key===activeTab?"active":""}" ${key===activeTab?'aria-current="page"':''} data-nav="${key}">${icon(i)}${label}</button>`).join("");
   const theme=document.documentElement.dataset.theme==="dark";
   document.documentElement.style.setProperty("--brand",current.color);
-  const renderers={games:renderGames,board:renderStudio,studio:renderStudio,food:renderFood,kitchen:renderFood,finance:renderFinance,network:renderNetwork,bgt:renderNetwork,partner:renderNetwork,book:renderBook,mine:renderMine,admin:renderAdmin,team:renderTeam,account:renderSettings,settings:renderSettings,assistant:renderAssistant,import:renderImport};
+  const renderers={community:renderCommunity,sport:renderSport,academy:renderAcademy,games:renderGames,board:renderStudio,studio:renderStudio,food:renderFood,kitchen:renderFood,finance:renderFinance,network:renderNetwork,bgt:renderNetwork,partner:renderNetwork,book:renderBook,mine:renderMine,admin:renderAdmin,team:renderTeam,account:renderSettings,settings:renderSettings,assistant:renderAssistant,import:renderImport};
   const unread=h.alertUnread;
   const switchPortal=h.staff?`<a class="ca-access" href="${guestEntry}">${icon('external',16)}Portale</a>`:
     `<a class="ca-access" href="${adminEntry}">${icon('shield',16)}Gestore</a>`;
@@ -336,7 +341,8 @@ function render(){
     <button class="square notification ${unread?"new":""}" data-nav="alerts" aria-label="Avvisi">${icon("bell")}</button>
     <button class="square profile" data-nav="account" aria-label="Profilo">${icon("user")}</button></div>
     </div></div>
-    <main class="ca-main ${tab==="book"?"booking-main":""}">${admin&&h.isStaff?sections(h,true):["games","food","board","bgt","partner"].includes(tab)||h.single&&tab==='team'?sections(h):""}
+    <main class="ca-main ${tab==="book"?"booking-main":""}">${(admin||["community","sport","academy"].includes(tab))&&h.isStaff?sections(h,true):["community","sport","academy","games","food","board","bgt","partner"].includes(tab)||h.single&&tab==='team'?sections(h):""}
+    ${rete&&h.isStaff&&current.application?`<p class="card" role="status"><b>${esc(({pending:"Verifica in corso",approved:"Centro approvato",rejected:"Correzioni richieste",suspended:"Centro sospeso"})[current.application.status])}</b> · ${esc(current.application.reason||(current.listed?"Visibile nel catalogo di prova.":"Centro privato. Controlla la visibilità in Portale."))}</p>`:""}
     ${["settings","studio"].includes(tab)?managerTools(h):""}
     ${h.guest&&tab==='mine'?guestNote():''}
     ${h.staff&&tab==='account'?staffProfile():renderers[tab](h)}</main>
@@ -356,7 +362,7 @@ function render(){
     if(["mine","account"].includes(key)&&!h.u.id)return login();
     go(key);
   });
-  const binds={games:bindGames,board:bindStudio,studio:bindStudio,food:bindFood,kitchen:bindFood,finance:bindFinance,network:bindNetwork,bgt:bindNetwork,partner:bindNetwork,book:bindBook,mine:bindMine,admin:bindAdmin,team:bindTeam,settings:bindSettings,account:bindSettings,assistant:bindAssistant,import:bindImport};
+  const binds={community:bindCommunity,sport:bindSport,academy:bindAcademy,games:bindGames,board:bindStudio,studio:bindStudio,food:bindFood,kitchen:bindFood,finance:bindFinance,network:bindNetwork,bgt:bindNetwork,partner:bindNetwork,book:bindBook,mine:bindMine,admin:bindAdmin,team:bindTeam,settings:bindSettings,account:bindSettings,assistant:bindAssistant,import:bindImport};
   bindManagerTools(h);binds[tab](h);
   if(tab==='bgt'&&isolated)bindHours(h);
   const strip=root.querySelector('.nt-links');
@@ -369,7 +375,7 @@ async function init(){
   h.url=h.single?guestEntry:location.pathname;
   h.propose=h.single?undefined:i=>propose(h,i);
   params=new URLSearchParams(location.search);
-  if(!lab&&"serviceWorker" in navigator){
+  if(!rete&&!lab&&"serviceWorker" in navigator){
     const scope=location.pathname==="/"?"/":"/centri/";
     navigator.serviceWorker.register(scope+"sw.js",{scope,updateViaCache:"none"}).catch(()=>{});
   }
@@ -392,20 +398,29 @@ async function init(){
         root.querySelector("p").textContent=d.auth.id==="tp-gestore"?"":"Nessun centro visibile in questa prova. Passa a Gestore e attiva la visibilità nel profilo del centro.";
         $("#create").textContent="Registra un centro da zero";
       }
+      if(rete){
+        root.querySelector("h1").textContent="La tua area";
+        root.querySelector("p").textContent="Qui troverai le strutture approvate nell’anteprima. Puoi registrare un centro o provare subito con dati di esempio.";
+        $("#supply").hidden=true;
+        root.querySelector("main").insertAdjacentHTML("beforeend",'<a class="btn" href="/gioca/prova">Apri il centro di prova</a>');
+        if(params.has("registra")){history.replaceState(null,"","/gioca/area");newCenter()}
+      }
       $("#create").onclick=newCenter;$("#supply").onclick=()=>pitch(h);return;
     }
     const wanted=h.single?centers[0].id:params.get("center")||(d.demo&&params.get('prova')?params.get('prova')+'-'+d.auth.id:localStorage.getItem(venueKey));
     const vista=params.get("vista");
     // Capture the entry path before rendering replaces the URL with the current tab.
-    const portalEntry=h.single&&!h.staff&&location.pathname===publicEntry&&params.get('da')==='portale'&&
+    const portalEntry=(rete||h.single&&!h.staff&&location.pathname===publicEntry)&&params.get('da')==='portale'&&
       ['book','games'].includes(vista)&&!params.has('paid')&&!params.has('quota');
     if(h.single){
       const start=h.staff?(staffViews.includes(vista)?vista:'admin'):params.has('paid')?'mine':publicViews.includes(vista)?vista:'book';
       await selectCenter(wanted,start);
       if(portalEntry&&!signal.aborted&&selected===wanted)openPortalLink(h,params,root);
     }else{
-      await selectCenter(centers.find(x=>x.id===wanted)?.id||centers[0].id,params.has("paid")?"mine":["games","board","food","bgt","partner","admin","network","studio","finance","kitchen","settings","team","assistant","import",...(d.auth.id?["mine","account"]:[])].includes(vista)?vista:"book");
+      await selectCenter(centers.find(x=>x.id===wanted)?.id||centers[0].id,params.has("paid")?"mine":["community","sport","academy","games","board","food","bgt","partner","admin","network","studio","finance","kitchen","settings","team","assistant","import",...(d.auth.id?["mine","account"]:[])].includes(vista)?vista:"book");
     }
+    if(rete&&portalEntry&&!signal.aborted&&selected===wanted)openPortalLink(h,params,root);
+    if(rete&&params.has("registra"))newCenter();
     if(!h.staff&&vista==="board"&&params.get("iniziativa")&&selected===wanted){
       const id=params.get("iniziativa");
       const item=[...root.querySelectorAll("[data-st-id]")].find(el=>el.dataset.stId===id);

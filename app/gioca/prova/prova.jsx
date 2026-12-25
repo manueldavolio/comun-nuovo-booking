@@ -4,7 +4,7 @@ import {laboratorio} from "../../../lib/portale/prova.mjs";
 import {brand} from "../brand.mjs";
 import "./prova.css";
 
-const styles = ["base","admin","games","team","manage","network","onboard","food","studio","finance"];
+const styles = ["base","admin","games","team","manage","network","onboard","food","studio","finance","community","sport","academy"];
 const users = [["gestore","Gestore"],["alex","Alex"],["sam","Sam"]];
 const when = date => new Date(date+"T12:00Z").toLocaleDateString("it-IT",{day:"numeric",month:"long"});
 export default function Prova(){
@@ -60,8 +60,8 @@ export default function Prova(){
     if(loading||!lab.current)return;
     busy(true);
     try{
-      const {centerId}=await lab.current.esempio();
-      go("gestore",centerId,"studio");
+      const {centerId}=await lab.current.esempio(true);
+      go("gestore",centerId,"academy");
     }catch(e){fail(e.message);busy(false)}
   }
   return <>
@@ -85,10 +85,10 @@ export default function Prova(){
     </section>
     {empty&&who==="gestore"&&<section className="lab-setup">
       <span>INIZIA DA QUI</span><h1>Prova il tuo centro</h1>
-      <p>Parti con tre campi e una promo da 60 a 45 € oppure registra un centro da zero. Scegli Alex o Sam per provare le prenotazioni.</p>
+      <p>Trovi tre campi, un corso di tennis e una partita di calcetto. Passa da Alex a Sam per provare la chat. Puoi anche registrare un centro da zero.</p>
       <div><button disabled={loading} onClick={example}>{loading?"Preparo i campi…":"Crea centro di esempio"}</button></div>
     </section>}
-    {!empty&&sample&&<p className="lab-info">Promo del {sample}. {who==="gestore"?"Passa ad Alex per prenotare.":"Apri «Offerte e tornei» per provarla."}</p>}
+    {!empty&&sample&&<p className="lab-info">Promo del {sample}. {who==="gestore"?"Passa ad Alex e apri Community per provare la chat.":"Apri Community per la chat o Academy per il corso di tennis."}</p>}
     <div id="courts" data-lab="" data-player={who!=="gestore"?"yes":"no"}>
       <main className="ca-main" role="status">Apro la prova…</main>
     </div>

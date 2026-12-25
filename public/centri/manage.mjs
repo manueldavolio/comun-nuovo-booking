@@ -62,12 +62,12 @@ function mgPersonal(h) {
   const {c,u,esc:e,icon}=h,b=(...args)=>mgButton(h,...args);
   const me=c.profiles.find(p=>p.mine);
   const points=c.points[u.id]||0;
-  const centers=h.centers.filter(x=>x.invited||x.role!=='player'||c.id===x.id);
+  const centers=h.rete?h.centers:h.centers.filter(x=>x.invited||x.role!=='player'||c.id===x.id);
   const name=u.name||me?.name||'Il mio account';
   const subscriptions=c.series.filter(s=>s.userId===u.id&&s.status==='active'&&s.until>=h.today).length;
   return `<div class="mg-spread">
     <div class="mg-id"><div class="mg-avatar">${e(name.split(/\s+/).slice(0,2).map(s=>s[0]).join('').toUpperCase())}</div>
-    <div><p class="mg-overline">Campi Aperti</p><h1>${e(name)}</h1>${u.email?`<p class="muted">${e(u.email)}</p>`:''}</div></div>
+    <div><p class="mg-overline">${h.rete||h.lab?"Tap&amp;Play":"Campi Aperti"}</p><h1>${e(name)}</h1>${u.email?`<p class="muted">${e(u.email)}</p>`:''}</div></div>
     ${b('logout','Esci','back')}</div>
     <div class="mg-grid">
       <section class="mg-box">
@@ -109,7 +109,7 @@ function mgVenue(h){
     <label>Indirizzo<input name="address" maxlength="140" required value="${e(c.address)}"></label>
     <div class="mg-logo"><label>Colore<input type="color" name="color" required value="${e(c.color)}"></label>
       <label>Logo · URL HTTPS<input type="url" name="logo" maxlength="500" placeholder="https://…" value="${e(c.logo)}"></label></div>
-    <label class="mg-check"><input type="checkbox" name="listed" ${h.demo?"disabled":""} ${c.listed?'checked':''}>${h.office?'Abilita le proposte a BGT':'Mostra questo centro nella ricerca'}</label>
+    <label class="mg-check"><input type="checkbox" name="listed" ${h.demo?"disabled":""} ${(c.listed||h.rete&&c.application?.requested)?'checked':''}>${h.rete?'Visibile nel catalogo di prova dopo la verifica':h.office?'Abilita le proposte a BGT':'Mostra questo centro nella ricerca'}</label>
     <p class="muted">${h.office?'Il calendario resta privato. Ogni annuncio richiede conferma su BGT.':h.demo?'Nella prova il centro resta in archivio separato.':'Quando il centro appare nella ricerca, i clienti possono trovare i campi e prenotare.'}</p>
     <button class="btn primary" type="submit">Salva impostazioni</button>
     </form>`:`<div><b>${e(c.name)}</b><p class="muted">${e(c.address)} · ${e(c.city)}</p></div>`;

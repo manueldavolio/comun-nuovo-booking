@@ -9,7 +9,7 @@ export const runtime = "nodejs";
 export const metadata = {
   title: brand.name + " | Prenota un campo e trova partite aperte",
   description: "Scegli lo sport, confronta gli orari dei centri e trova una partita vicino a te.",
-  icons: { icon: brand.mark, apple: brand.mark, shortcut: brand.mark },
+  icons: { icon: brand.mark, apple: "/gioca/icon-180.png", shortcut: brand.mark },
   robots: { index: false, follow: false }
 };
 export default async function Page({searchParams}) {

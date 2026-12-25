@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, useEffect, useRef } from "react";
+import Mappa from "./mappa";
 import { icons } from "../../public/centri/icons.mjs";
 import { brand } from "./brand.mjs";
 import { sede, sedi } from "../../lib/portale/centri.mjs";
@@ -25,7 +26,7 @@ const symbol = sport => ({Calcetto:'football',Tennis:'racket',Evento:'calendar',
 const normalize = value => value.trim().toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g,"");
 const site = (view, params={}, id=sedi[0].id) => {
   const target = sede(id);
-  return target ? target.prenotazioni+"?"+new URLSearchParams({vista:view,...params}) : undefined;
+  return target ? target.prenotazioni+"?"+new URLSearchParams({vista:view,...params}) : "/gioca/area?"+new URLSearchParams({center:id,vista:view,...params});
 };
 const intervals = [["","Tutto il giorno"],["09:00","Mattina · 9–12"],["12:00","Pomeriggio · 12–16"],["16:00","Dalle 16"],["19:00","Dalle 19"],["21:00","Dalle 21"]];
 const inTime = (time,from) => time>=from && (from==="09:00"?time<"12:00":from==="12:00"?time<"16:00":true);
@@ -54,8 +55,9 @@ function Propose({preview}){
     <span className="tp-tag"><Icon name="bank" size={16}/> Per i gestori</span>
     <h2 id="tp-modal-title">Proponi il tuo centro</h2>
     <p>Entra nella rete di {brand.name}. Prima di pubblicare il centro, verifichiamo insieme campi, prezzi e disponibilità.</p>
+    {preview&&<a className="tp-btn" href="/gioca/area?registra=1">Registra il centro <Icon name="arrow"/></a>}
     {preview&&<a className="tp-link tp-test" href="/gioca/prova">Prova la gestione con dati fittizi <Icon name="arrow" size={16}/></a>}
-    <form onSubmit={prepare} onInput={()=>setMessage("")} className="tp-propose">
+    {!preview&&<form onSubmit={prepare} onInput={()=>setMessage("")} className="tp-propose">
       <label>Nome del centro<input name="name" required maxLength={90} pattern=".*\S.*" placeholder="Centro sportivo"/></label>
       <label>Comune<input name="city" required maxLength={70} pattern=".*\S.*" placeholder="Città o paese"/></label>
       <label>Campi e sport<input name="fields" required maxLength={180} pattern=".*\S.*" placeholder="Es. 2 campi da tennis, 1 da calcetto"/></label>
@@ -63,7 +65,7 @@ function Propose({preview}){
         <p role="status">La richiesta è pronta. Apri la tua app di posta e conferma l’invio a {brand.contact}.</p>
         <a className="tp-btn" href={"mailto:"+brand.contact+"?subject="+encodeURIComponent(brand.name+" · nuovo centro")+"&body="+encodeURIComponent(message)}><Icon name="mail"/> Apri email</a>
       </>}
-    </form>
+    </form>}
   </>;
 }
 
@@ -103,8 +105,8 @@ function Booking({choice,preview,close}){
       {discounted&&<b className="tp-save">Promo · Risparmi {money(discounted.standard-item.total)}</b>}
       <div className="tp-spread">Totale campo<strong>{money(item.total)}</strong></div>
     </div>
-    {(!preview||owned)&&<a className="tp-btn" href={preview?owned:site('book',args,venue.id)}>{preview?"Prova il riepilogo al centro":"Continua la prenotazione"} <Icon name="arrow"/></a>}
-    {preview?<p className="tp-disclaimer">In anteprima il campo resta libero. Per prenotare davvero, <a href={site('book',{},venue.id)} target="_blank" rel="noreferrer">apri il sito del centro</a> e seleziona di nuovo giorno e ora.</p>:
+    {(!preview||owned||!sede(venue.id))&&<a className="tp-btn" href={preview&&owned?owned:site('book',args,venue.id)}>{preview?"Prova il riepilogo al centro":"Continua la prenotazione"} <Icon name="arrow"/></a>}
+    {preview&&!owned?<p className="tp-disclaimer">Prenotazione di prova nel centro registrato. Nessun addebito.</p>:preview?<p className="tp-disclaimer">In anteprima il campo resta libero. Per prenotare davvero, <a href={site('book',{},venue.id)} target="_blank" rel="noreferrer">apri il sito del centro</a> e seleziona di nuovo giorno e ora.</p>:
     <p className="tp-disclaimer">Il centro ricontrollerà disponibilità e prezzo prima della conferma.</p>}
   </Sheet>;
 }
@@ -197,6 +199,7 @@ export default function Portal({initial,preview}) {
     <a href="#cerca" onClick={()=>setMenu(false)}>Trova un campo</a>
     <a href="#partite" onClick={()=>setMenu(false)}>Partite aperte</a>
     <button onClick={showHost}>Per i centri</button>
+    {preview&&<a href="/gioca/area">Area personale</a>}
   </>;
   return <div id="inizio" className="tp">
     <div className="tp-night">
@@ -235,11 +238,14 @@ export default function Portal({initial,preview}) {
                 <div className="tp-row"><button aria-label="Giorno precedente" disabled={loading||date<=data.today} onClick={()=>showDay(next(date,-1))}><Icon name="chevronLeft" size={17}/></button>
                   <button disabled={loading||date>=next(data.today,365)} aria-label="Giorno successivo" onClick={()=>showDay(next(date))}><Icon name="chevronRight" size={17}/></button></div>
               </div>
+              {list.length>0&&<Mappa list={list} sport={applied.sport} when={applied.when} inTime={inTime} money={money} select={(venue,field,item)=>!loading&&setModal({item,field,venue,date,minutes:duration})}/>}
               {!list.length&&<div className="tp-fallback"><h3>Nessun centro trovato</h3><p>Prova con un altro comune o consulta tutti i centri disponibili.</p>{all.length>0&&<button className="tp-link" onClick={()=>search({...buildFilters(data),city:""})}>Mostra tutti i centri <Icon name="arrow" size={17}/></button>}</div>}
               {list.map(v=><article key={v.id} className="tp-club">
                 <div className="tp-identity">
                   {sede(v.id)?.immagine&&<img src={sede(v.id).immagine} width="112" height="84" alt=""/>}
                   <div><h3>{v.name}</h3>
+                    {v.rating&&<small>★ {v.rating.average.toFixed(1)} su 5 · {v.rating.count} recensioni verificate</small>}
+                    {preview&&!sede(v.id)&&<a className="tp-link" href={site('academy',{},v.id)}>Corsi e community ›</a>}
                     <a className="tp-address" target="_blank" rel="noreferrer" href={"https://www.google.com/maps/search/?api=1&query="+encodeURIComponent(v.name+" "+v.address+" "+v.city)}><Icon name="pin" size={15}/>{v.address}, {v.city}<Icon name="external" size={13}/></a>
                     {v.closedUntil&&!v.until&&<small className="tp-closure">Riapre il {formatDay(next(v.closedUntil),true).split(" ").slice(1).join(" ")}</small>}
                   </div>
@@ -254,12 +260,13 @@ export default function Portal({initial,preview}) {
           </div>
           <aside>
             <Matches venues={venues} preview={preview} open={()=>setModal("open")}/>
+            {preview&&<a href="/gioca/prova" className="tp-manager"><span className="tp-sport"><Icon name="trophy" size={22}/></span><span>Prova Tap&amp;Play<small>Chat, ranking e Academy</small></span><Icon name="chevronRight" size={18}/></a>}
             <button className="tp-manager" onClick={showHost}><span className="tp-sport"><Icon name="bank" size={22}/></span><span>Gestisci un centro?<small>Proponi la tua struttura</small></span><Icon name="chevronRight" size={18}/></button>
           </aside>
         </>}
       </div>
     </main>
-    <footer><div className="tp-wrap tp-spread"><Brand/><button onClick={showHost}>Per i centri</button><a href={site("account")} target="_blank" rel="noreferrer">Profilo e notifiche <Icon name="external" size={14}/></a></div></footer>
+    <footer><div className="tp-wrap tp-spread"><Brand/><button onClick={showHost}>Per i centri</button><a href={preview?"/gioca/area":site("account")} target="_blank" rel="noreferrer">Profilo e notifiche <Icon name="external" size={14}/></a></div></footer>
     {modal==="host"&&<Sheet close={()=>setModal(null)}><Propose preview={preview}/></Sheet>}
     {modal==="open"&&<Sheet close={()=>setModal(null)}>
       <span className="tp-tag"><Icon name="users" size={16}/>Partite aperte</span><h2 id="tp-modal-title">Cerca giocatori</h2>

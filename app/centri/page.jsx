@@ -77,6 +77,9 @@ export default function Courts(){
     <link rel="stylesheet" href="/centri/food.css"/>
     <link rel="stylesheet" href="/centri/studio.css"/>
     <link rel="stylesheet" href="/centri/finance.css"/>
+    <link rel="stylesheet" href="/centri/community.css"/>
+    <link rel="stylesheet" href="/centri/sport.css"/>
+    <link rel="stylesheet" href="/centri/academy.css"/>
     <div id="courts" data-single=""><main style={{padding:32}} role="status">Caricamento dei campi…</main></div>
   </>
 }
