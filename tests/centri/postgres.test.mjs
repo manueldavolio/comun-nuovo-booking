@@ -111,3 +111,36 @@ test("L'invio è prenotato con CAS e una nuova scrittura durante il recapito rim
   assert.equal(saved.notifications[0].providerId,"receipt");
   assert.equal(saved.notifications[0].dispatch,undefined);
 });
+
+test("Connettore social vincolato a centro, ruolo e revisione. Nessun dato del cliente nel payload",async()=>{
+  const {c,env,store,inject,call}=setup();
+  const inputs=[];
+  const fetcher=async(url,opt)=>{inputs.push({url,opt});return Response.json({ok:true})};
+  env.CENTRI_SOCIAL_CHANNELS_JSON=JSON.stringify({[c.id]:{url:"https://channel.invalid/share",token:"private-test"}});
+  c.studio=[{id:"promo",title:"Pubblicità",status:"live",type:"training",date:"2090-02-01",start:"19:30",end:"20:30",capacity:12,entries:[],games:[]}];
+  await store.init([c]);
+  const raw={type:"sendSocial",caption:"Vieni ad allenarti",item:"promo",
+    file:"data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8DwHwAFgAI/ScLMLAAAAABJRU5ErkJggg==",
+    url:"https://ignored.invalid"};
+  const request=(data,token,rev=1)=>centersEndpoint(new Request("https://example.test/api/centri",{
+    method:"POST",headers:{"content-type":"application/json","authorization":"Bearer "+token},
+    body:JSON.stringify({centerId:c.id,action:data,revision:rev})
+  }),null,{env,inject,fetcher});
+  assert.equal((await request(raw,"other")).status,403);
+  assert.equal((await request(raw,"verified",0)).status,409);
+  assert.equal((await request({...raw,file:"data:text/plain;base64,QQ=="},"verified")).status,400);
+  assert.equal((await request({...raw,item:"other"},"verified")).status,400);
+  assert.equal(inputs.length,0);
+  assert.equal((await request(raw,"verified")).status,200);
+  assert.equal(inputs.length,1);const {url,opt}=inputs[0];
+  assert.equal(url,"https://channel.invalid/share");assert.equal(opt.redirect,"error");
+  assert.deepEqual(JSON.parse(opt.body),{centerId:c.id,itemId:"promo",file:raw.file,caption:raw.caption,revision:1});
+  assert.ok(opt.headers["Idempotency-Key"]);
+  const page=await (await call({type:"get"},"verified")).text();
+  assert.ok(!page.includes('private-test'));assert.ok(!page.includes('channel.invalid'));
+  assert.equal(JSON.parse(page).channel,true);
+  assert.equal((await (await call({type:"get"},"other")).json()).channel,false);
+  env.CENTRI_SOCIAL_CHANNELS_JSON='{}';
+  assert.equal((await request(raw,"verified")).status,403);
+  assert.equal(inputs.length,1);
+});

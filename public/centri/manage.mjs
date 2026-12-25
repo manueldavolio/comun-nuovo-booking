@@ -109,7 +109,7 @@ function mgVenue(h){
     <label>Indirizzo<input name="address" maxlength="140" required value="${e(c.address)}"></label>
     <div class="mg-logo"><label>Colore<input type="color" name="color" required value="${e(c.color)}"></label>
       <label>Logo · URL HTTPS<input type="url" name="logo" maxlength="500" placeholder="https://…" value="${e(c.logo)}"></label></div>
-    <label class="mg-check"><input type="checkbox" name="listed" ${c.listed?'checked':''}>Mostra questo centro nella ricerca</label>
+    <label class="mg-check"><input type="checkbox" name="listed" ${h.demo?"disabled":""} ${c.listed?'checked':''}>Mostra questo centro nella ricerca</label>
     <p class="muted">${h.demo?'Nella prova il centro resta in archivio separato.':'Quando il centro appare nella ricerca, i clienti possono trovare i campi e prenotare.'}</p>
     <button class="btn primary" type="submit">Salva impostazioni</button>
     </form>`:`<div><b>${e(c.name)}</b><p class="muted">${e(c.address)} · ${e(c.city)}</p></div>`;

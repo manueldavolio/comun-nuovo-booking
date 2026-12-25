@@ -1,0 +1,21 @@
+.meal{overflow-wrap:anywhere}
+.meal-banner{position:relative;display:flex;align-items:center;justify-content:space-between;gap:22px;border-radius:22px;padding:26px 130px 26px 28px;background:radial-gradient(ellipse at 98% 90%,#197872,transparent 58%),linear-gradient(110deg,#0b2449,#114573);color:#fff;isolation:isolate;overflow:hidden}
+.meal-banner small{font-weight:750;letter-spacing:.09em;font-size:.73rem;color:#c1e9fa;text-transform:uppercase}
+#courts .meal-banner h1{font-size:clamp(1.7rem,3.8vw,2.4rem);color:white;margin:.12em 0;letter-spacing:-.04em}
+.meal-banner>svg{position:absolute;right:6px;bottom:-4px;opacity:.24;transform:rotate(-10deg);z-index:-1}
+.meal-promo{font-size:.92rem;max-width:225px;line-height:1.35}
+.meal-promo strong{display:block;color:#a6f5ce;font-size:1.65rem;letter-spacing:-.03em}
+.meal-layout{display:grid;grid-template-columns:minmax(0,1.7fr) minmax(330px,1fr);align-items:start;gap:18px}
+.meal-order{position:sticky;top:88px}
+.meal-dish{display:grid;align-items:center;grid-template-columns:minmax(0,1fr) max-content max-content;gap:16px;padding:16px 0;border-bottom:1px solid var(--line)}
+.meal-dish:last-child{padding-bottom:0;border-bottom:0}
+.meal-dish small{display:block;color:var(--muted);margin-top:3px}
+.meal-qty{display:flex;align-items:center;gap:8px;color:var(--blue);background:var(--soft);border-radius:14px}
+#courts .meal-qty button{display:grid;place-items:center;min-height:40px;width:40px;border-radius:14px}
+#courts .meal-qty button:hover{background:var(--blue);color:var(--paper)}
+.meal-note{padding:10px 14px;background:var(--soft);border-radius:12px}
+.meal-total{border-top:1px solid var(--line);padding-top:12px}
+.meal-total strong{font-size:1.3rem}
+@media(max-width:820px){.meal-layout{grid-template-columns:minmax(0,1fr)}.meal-order{position:static}.meal-banner{display:grid;padding:20px;gap:8px}.meal-promo{max-width:90%}.meal-promo strong{display:inline;font-size:1rem}.meal-dish{gap:9px}.meal-banner>svg{right:-16px}}
+@media(max-width:500px){.meal-dish{grid-template-columns:minmax(0,1fr) max-content}.meal-dish>div:first-child{grid-column:span 2}.meal-qty{justify-self:end}.meal .fields{gap:10px;grid-template-columns:minmax(0,1.4fr) minmax(0,1fr)}}
+.ca-modal .meal-line{grid-template-columns:minmax(0,1fr) 85px;align-items:center}

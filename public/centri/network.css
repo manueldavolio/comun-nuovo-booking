@@ -1,0 +1,31 @@
+.nt-links{display:flex;align-items:center;gap:6px;border:1px solid var(--line);border-radius:16px;background:var(--paper);margin:0 0 20px;box-shadow:var(--shadow);overflow-x:auto;scrollbar-width:thin;padding:5px}
+#courts .nt-links button{color:var(--ink);font-weight:680;flex:1 0 auto;display:flex;align-items:center;justify-content:center;gap:9px;padding:12px 15px;min-height:44px;font-size:.95rem;border-radius:12px;white-space:nowrap}
+#courts .nt-links button:hover{background:var(--soft)}
+.nt-links .ui-icon{color:var(--blue)}
+#courts .nt-links button[aria-current]{background:var(--blue);color:var(--paper)}
+.nt-links button[aria-current] svg{color:inherit}
+.nt-tools{margin-bottom:20px}
+#courts .nt-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(345px,100%),1fr));gap:18px}
+.nt-banner{background:radial-gradient(ellipse at 115% 10%,#2083ff,transparent 65%),linear-gradient(120deg,#071d48,#1255c8);color:#fff;padding:32px 36px;border-radius:22px;position:relative;overflow:hidden;isolation:isolate}
+.nt-banner:after{content:"";position:absolute;z-index:-1;right:-80px;top:-200px;transform:rotate(34deg);border:2px solid #ffffff40;box-shadow:0 0 0 28px #ffffff12,0 0 0 56px #ffffff12,0 0 0 84px #ffffff12;width:400px;height:340px;border-radius:118px}
+.nt-banner span{font-size:.84rem;text-transform:uppercase;letter-spacing:.08em;font-weight:700;color:#c3e1ff}
+#courts .nt-banner h1{margin:8px 0;font-size:clamp(28px,4vw,47px);color:white}
+.nt-banner p{max-width:660px}
+.nt-chip,.nt-mark{display:inline-flex;align-items:center;gap:7px;justify-self:start;padding:7px 12px;border-radius:20px;background:var(--soft);font-size:.9rem;font-weight:700;color:var(--blue)}
+.nt-mark{min-width:76px;justify-content:center;border-radius:14px;min-height:52px;font-weight:850;font-size:1.55rem;font-style:italic;letter-spacing:-.06em;background:var(--blue);color:var(--paper)}
+#courts .nt-grid :is(h2,p,small),.nt-tools,#nt-data details{overflow-wrap:anywhere}
+.nt-card,.nt-feature{align-content:start;grid-template-rows:auto auto 1fr}
+.nt-card progress{accent-color:var(--blue);width:100%;height:10px}
+.nt-card p,.nt-feature p{color:var(--muted);white-space:pre-line}
+#courts .nt-partner button{color:var(--blue);font-weight:700;padding:10px}
+.nt-select{max-width:290px}
+#nt-data .tabs .btn{min-height:38px;border:none;background:transparent}
+#nt-data .tabs .btn.active{background:var(--paper)}
+@media(max-width:720px){
+ #courts .nt-links{display:grid;grid-template-columns:1fr 1fr;gap:4px;margin-bottom:14px;padding:4px;border-radius:15px}
+ #courts .nt-links button{justify-content:flex-start;white-space:normal;gap:6px;font-size:.84rem;padding:6px 7px;text-align:left;line-height:1.18}
+ #courts .nt-links button:hover{background:var(--soft);color:var(--blue)}
+ #courts .nt-links button:only-child,#courts .nt-links button:nth-child(odd):last-child{grid-column:span 2}
+ .nt-banner{padding:21px;border-radius:16px}.nt-banner p{font-size:.94rem}
+ #courts .nt-grid{gap:12px}.nt-tools{margin-bottom:14px}
+}

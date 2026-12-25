@@ -71,3 +71,24 @@ L'aggiornamento riguarda solo gare importate con lo stesso codice e rimaste inva
 ## Squadre e disponibilità
 
 Ogni centro conserva il proprio profilo sportivo e la propria bacheca. Gli iscritti scelgono separatamente la visibilità del profilo e gli avvisi di ricerca. I capitani possono convocare i membri, inserire ospiti senza account e aprire una ricerca per un singolo posto. Per gli ospiti conferma il capitano. Il risultato, i gol e l'MVP sono registrati dal capitano di casa dopo la gara. Le statistiche derivano dalle presenze confermate, senza verifica federale.
+
+## Rete e direzione
+
+Nel progetto multicentro configurare la variabile privata `CENTRI_NETWORK_ADMINS` con gli identificativi degli account Supabase della direzione separati da virgole. Il valore vuoto disabilita i poteri di direzione. La voce Direzione è disponibile anche nel piè di pagina per un amministratore di rete che accede al portale di un centro pubblico senza essere nel suo staff. Il registro comune usa l’ID riservato `ca-network` in `ca_venues`, con revisione indipendente. La coda dei centri lo ignora. Il registro delle convenzioni e quello contabile del centro sono separati.
+
+I fornitori accedono con account confermato e aprono **Partner → Proponi un’offerta**. La direzione vede l’email per contattarli. Verifica prima il pagamento esterno della sponsorizzazione e poi registra il riferimento dell’incasso, l’importo e la percentuale concordata. Il sistema calcola la commissione sulla cifra dell’ordine confermato dal responsabile. L’interesse del centro non costituisce un ordine. Eventuali comunicazioni, pagamenti, rinunce oltre i termini e accordi sono gestiti dalla direzione. Pianificare verifiche sulle identità aziendali, limiti di traffico e conservazione dei dati prima dell’apertura al pubblico.
+
+## Vetrina BGT
+
+Il servizio `GET /api/centri/bgt` restituisce `{"items": [...]}`. Ogni scheda contiene gli identificativi pubblici del centro e dell’iniziativa, il titolo, i dettagli, la sede, il tipo, lo sport, il campo se presente, il prezzo in centesimi e gli orari locali. Sono esclusi dati dei partecipanti e documentazione commerciale. I testi vengono pubblicati come inseriti dai centri dopo approvazione, quindi controllare i contenuti. La vetrina ricontrolla disponibilità, testo approvato, scadenza, blocchi campo e capienza. Un cambio di condizioni richiede una nuova proposta.
+
+`integrations/bgt/SpaziCentri.jsx` è un componente autonomo predisposto per il portale BGT. In una versione di collaudo del portale, importarlo e montare `<SpaziCentri origin={originePubblicaCampiAperti} />` sotto i collegamenti della home sportiva o in una pagina collegata da `homeShortcuts`. In assenza di origine resta nascosto. Usare l’origine HTTPS del modulo Next configurato con archivio di collaudo, senza includere la pagina né un percorso. La versione privata con accesso ChatGPT non espone questo feed a terzi. L’endpoint ammette la lettura da browser dei domini bergamotornei.org e www.bergamotornei.org. Aprire l’iniziativa direttamente con `/centri/apri?center=ID&vista=board&iniziativa=ID_INIZIATIVA`. Il componente non è stato installato nell’app in uso.
+
+L’affiliazione apre [Affilia il tuo torneo](https://www.bergamotornei.org/affilia-il-tuo-torneo.html). La compilazione della domanda e la conferma di eventuali condizioni agevolate restano a carico del richiedente e dell’organizzazione.
+
+## Locandine e social
+
+Il generatore esporta PNG dal browser. La condivisione nativa richiede un dispositivo e un’app compatibili. Il testo può anche essere copiato a parte. Collegare i profili pubblici Instagram e Facebook da **Gestione → Portale** mostra i link sul portale del centro. Nessuna password viene richiesta.
+
+L’invio assistito è facoltativo e separato dai link ai profili. Per ogni centro pubblico con un servizio social già autorizzato definire `CENTRI_SOCIAL_CHANNELS_JSON` esclusivamente sul server come mappa `{"ID_SEDE":{"url":"https://connector.example.invalid/share","token":"TOKEN_DEL_CONNETTORE"}}`. Il servizio di destinazione deve gestire gli account e i permessi di pubblicazione. Il browser non può scegliere la destinazione. Solo il titolare o un responsabile della sede possono confermare l’invio di una locandina per un’iniziativa pubblicata e futura. Il POST con autenticazione Bearer contiene `centerId`, `itemId`, `revision`, `caption` e `file`, una data URL PNG fino a 3,1 MB prima della codifica. La destinazione deve validare e decodificare l’immagine, gestire `Idempotency-Key` e rispondere con 2xx dopo aver preso in carico il materiale. Controllare il risultato sul canale. Nel prototipo privato questo invio è disattivato.
+

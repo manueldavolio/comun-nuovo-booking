@@ -77,6 +77,7 @@ export function renderBook(h){
     <h1>Prenota un campo</h1>
     <p>${esc(c.name)} <span>·</span> ${esc(c.address)}</p>
     </div></section>
+    ${h.launchpad?.(h)||""}
     ${!sports.length?`<div class="card stack empty"><h2>Nessun campo disponibile</h2><p>${h.isStaff?"Configura il primo campo in Gestione › Campi e tariffe.":"Prova in un altro centro."}</p><button class="btn primary" id="empty">${h.isStaff?'Gestisci i campi':'Cambia centro'}</button></div>`:`
     <div class="ca-columns"><section class="card booking-panel">
       <div class="sport-tabs">${sports.map(s=>`<button data-sport="${esc(s)}" aria-pressed="${sport===s}">${icon(({Calcetto:"ball",Tennis:"tennis",Pilates:"heart",Pickleball:"court",Padel:"court",Evento:"calendar"})[s]||'trophy',22)}${esc(s)}</button>`).join("")}</div>
@@ -127,6 +128,18 @@ function joinWait(h,r){
     await h.run({type:'wait',date:day,resourceId:r.id,sport,start:data.start,end:end(data.start),phone:data.phone,whatsapp:!!data.whatsapp,asPlayer:true});
     h.go('mine');
   });
+}
+export function bookOffer(h,i){
+  if(!h.u.id)return h.login();
+  const r=field(h,i.resourceId);
+  if(!r?.active||!i.available)return h.toast("Questa proposta non è disponibile.");
+  const min=s=>+s.slice(0,2)*60+ +s.slice(-2);
+  day=i.date;minutes=min(i.end)-min(i.start);sport=i.sport;period='all';
+  offset=7*Math.floor((Date.parse(day)-Date.parse(h.today))/604800000);
+  reset();expanded.add(r.id);
+  if(!getSlots(h,r).includes(i.start))return h.toast("Questo orario è già occupato.");
+  chosen=pick(h,r,i.start);
+  h.go("book");checkout(h,chosen);
 }
 function checkout(h,selected,series=false){
   if(!selected)return;
@@ -186,6 +199,7 @@ function detail(h,b,just=false){
     <div class="spread"><b>Totale ${eur(b.total)}</b><span>${cancelled?'Annullata':b.total===b.paid?'Pagata':'Da pagare '+eur(b.total-b.paid)}</span></div>
     ${Object.entries(b.extras||{}).filter(([,n])=>n).map(([k,n])=>`<span>${label[k]} × ${n}</span>`).join("")}
     ${cancelled?"":b.shares.map(s=>`<div class="spread share-row"><span>Quota ${s.index} · ${eur(s.amount)}</span><div class="row">${checkoutBtn(h,s)}${b.parts>1&&s.paid<s.amount?`<button type="button" data-copy="${esc(s.id)}" class="btn">${icon("share",16)} Link</button>`:""}</div></div>`).join("")}
+    ${!cancelled&&h.c.food?.enabled&&b.date>=h.today?`<button type="button" class="btn primary" id="book-table">${icon("coffee",18)} Prenota un tavolo ${h.c.food.discount?" · −"+h.c.food.discount+"%":""}</button>`:""}
     ${!cancelled?`<button type="button" id="invite-team" class="btn">${icon("users",18)} Organizza la partita</button>`:""}
     ${!b.paid&&!cancelled&&b.date+b.start>h.today+h.time?`<button type="button" class="btn danger" id="cancel-booking">Disdici prenotazione</button>`:""}`);
   f.querySelectorAll("[data-amount]").forEach(el=>payBtn(h,el,{id:b.id,part:+el.dataset.amount}));
@@ -196,6 +210,7 @@ function detail(h,b,just=false){
   });
   const cancel=f.querySelector('#cancel-booking');
   if(cancel)cancel.onclick=()=>h.modal("Confermi la disdetta?",ticket(h,b)+'<button class="btn danger">Conferma disdetta</button>',async()=>{await h.run({type:'cancel',asPlayer:true,id:b.id});h.go("mine")});
+  const table=f.querySelector('#book-table');if(table)table.onclick=()=>{h.foodBookingId=b.id;h.go('food')};
   const team=f.querySelector('#invite-team');if(team)team.onclick=()=>h.go('team');
 }
 export async function openShare(h,code){

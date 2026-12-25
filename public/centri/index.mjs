@@ -1,9 +1,14 @@
+import {renderNetwork,bindNetwork,partners,launchpad,managerTools,bindManagerTools,propose,publish,portal,pitch} from './network.mjs';
+import {onboard} from './onboard.mjs';
+import {renderFood,bindFood} from './food.mjs';
+import {renderStudio,bindStudio} from './studio.mjs';
+import {renderFinance,bindFinance} from './finance.mjs';
 import {icons} from './icons.mjs';
 import {renderAdmin,bindAdmin} from './admin.mjs';
 import {renderTeam,bindTeam} from './team.mjs';
 import {renderImport,bindImport} from './import.mjs';
 import {quote,slots} from './quotes.mjs';
-import {renderBook,bindBook,renderMine,bindMine,openShare,resetBooking} from './player.mjs';
+import {renderBook,bindBook,renderMine,bindMine,openShare,resetBooking,bookOffer} from './player.mjs';
 import {renderSettings,bindSettings,renderAssistant,bindAssistant} from './manage.mjs';
 
 const $=q=>document.querySelector(q);
@@ -17,9 +22,18 @@ const icon=(name,size=20)=>`<svg class="ui-icon" aria-hidden="true" width="${siz
 let params=new URLSearchParams(location.search);
 let root,noticeTimer,tab="book",current=null,state,centers=[],version,selected="",busy=false,interval,controller;
 const h={esc,eur,icon,date,run,go,toast,render,modal,close,login,roles,choose,selectCenter,newCenter,logout,
+  network:a=>api(a),bookOffer:i=>bookOffer(h,i),propose:i=>propose(h,i),publish:(...args)=>publish(h,...args),partners,launchpad,portalUrl,
   overview:async()=>(await api({type:"overview"})).items,
   search:async data=>(await api({...data,type:"search"})).items,
   quote:a=>quote(h.c,h.u,a,h.ctx),slots:a=>slots(h.c,h.u,a,h.ctx),player:{},url:location.pathname};
+function portalUrl(vista){
+  const u=new URL(location.pathname,location.origin);
+  const preset=h.demo&&['comun-','nord-'].find(k=>selected===k+h.u.id);
+  if(preset)u.searchParams.set('prova',preset.slice(0,-1));
+  else u.searchParams.set("center",selected);
+  if(vista!=="book")u.searchParams.set('vista',vista);
+  return u.href;
+}
 function toast(text){
   let target=$('dialog.ca-modal[open]')||root;
   document.querySelectorAll('.ca-toast').forEach(t=>t.remove());
@@ -84,7 +98,7 @@ async function api(action,id=selected){
 }
 function hydrate(d){
   state=d;current=d.center;version=d.revision;
-  Object.assign(h,{centers,c:d.center,u:d.u,isStaff:d.u.role!=="player",today:d.today,time:d.time,ctx:{today:d.today,time:d.time,now:d.now},demo:d.demo,online:d.online,whatsapp:d.whatsapp,player:{...d.u,role:'player'}});
+  Object.assign(h,{centers,c:d.center,u:d.u,isStaff:d.u.role!=="player",today:d.today,time:d.time,ctx:{today:d.today,time:d.time,now:d.now},demo:d.demo,director:d.director,channel:d.channel,online:d.online,whatsapp:d.whatsapp,player:{...d.u,role:'player'}});
 }
 async function run(action){
   if(busy)throw new Error("Operazione in corso, attendi.");
@@ -100,7 +114,7 @@ async function run(action){
   finally{busy=false}
 }
 async function reload(force=false){
-  if(!selected||!force&&(busy||document.hidden||$("dialog[open]")||["settings","assistant","import","team"].includes(tab)))return;
+  if(!selected||!force&&(busy||document.hidden||$("dialog[open]")||["settings","assistant","import","team","network","kitchen","finance","studio","food","bgt"].includes(tab)))return;
   const id=selected,rev=version,d=await api({type:"get"});
   if(id===selected&&rev===version&&(force||(!busy&&!$("dialog[open]")))){
     const changed=d.revision!==rev||d.time!==h.time||d.u.role!==h.u.role;
@@ -112,15 +126,18 @@ async function selectCenter(id,next="book"){
   if(busy)return;
   close();
   const d=await api({type:"get"},id);
-  selected=id;localStorage.setItem("ca-venue",id);resetBooking();hydrate(d);
-  const url=new URL(location.href);url.searchParams.set("center",id);url.searchParams.delete("quota");url.searchParams.delete("paid");history.replaceState(null,"",url);
+  selected=id;h.foodBookingId="";localStorage.setItem("ca-venue",id);resetBooking();hydrate(d);
+  history.replaceState(null,"",portalUrl(next));
   go(next);
   if(centers.find(x=>x.id===id)?.invited)modal("Invito dello staff",`<p>Vuoi accettare l’invito di ${esc(d.center.name)}?</p><button class="btn primary">Accetta invito</button>`,async()=>{await run({type:'accept'});go('admin')});
 }
 function newCenter(){
   if(!state?.auth.id)return login();
-  modal("Registra un centro",`<label>Nome del centro<input name="name" maxlength="70" required placeholder="Centro sportivo"></label><label>Comune<input name="city" required maxlength="70"></label><label>Indirizzo<input name="address" maxlength="140" required></label><p class="muted">Solo tu avrai accesso al nuovo centro. Potrai aggiungere campi, tariffe e collaboratori prima di renderlo visibile.</p><button class="btn primary">Crea centro</button>`,async data=>{
-    const d=await api({type:'newCenter',...data});centers=(await api({type:'list'})).centers;await selectCenter(d.result.id,'settings');
+  onboard(h,async data=>{
+    const d=await api({type:'newCenter',...data});
+    centers=(await api({type:'list'})).centers;
+    await selectCenter(d.result.id,'book');
+    portal(h);
   });
 }
 function monogram(c){return c.logo?`<img class="brand-img" src="${esc(c.logo)}" referrerpolicy="no-referrer" alt="">`:`<span class="mono">${esc(c.name.split(/\s+/).slice(0,2).map(s=>s[0]).join("").toUpperCase())}</span>`}
@@ -141,14 +158,17 @@ function alerts(){
 }
 function render(){
   if(!root||!current)return;
-  if(!h.isStaff&&["admin","settings","assistant","import"].includes(tab))tab="book";
+  const panels=["admin","settings","assistant","import","studio","network","finance","kitchen"];
+  if(!h.isStaff&&panels.includes(tab)&&!(tab==="network"&&h.director))tab="book";
+  if(tab==="finance"&&!current.finance||tab==="food"&&!current.food?.enabled)tab="book";
+  history.replaceState(null,"",portalUrl(tab));
   h.tab=tab;
-  const admin=["admin","settings","assistant","import"].includes(tab);
+  const admin=panels.includes(tab);
   const nav=[["book","calendar","Prenota"],["mine","ticket","Prenotazioni"],["team","users","Squadre"],...(h.isStaff?[["admin","brief","Gestione"]]:[]),["account","user","Profilo"]];
   const tabs=nav.map(([key,i,label])=>`<button class="${key===(admin?"admin":tab)?"active":""}" data-nav="${key}">${icon(i)}${label}</button>`).join("");
   const theme=document.documentElement.dataset.theme==="dark";
   document.documentElement.style.setProperty("--brand",current.color);
-  const renderers={book:renderBook,mine:renderMine,admin:renderAdmin,team:renderTeam,account:renderSettings,settings:renderSettings,assistant:renderAssistant,import:renderImport};
+  const renderers={board:renderStudio,studio:renderStudio,food:renderFood,kitchen:renderFood,finance:renderFinance,network:renderNetwork,bgt:renderNetwork,partner:renderNetwork,book:renderBook,mine:renderMine,admin:renderAdmin,team:renderTeam,account:renderSettings,settings:renderSettings,assistant:renderAssistant,import:renderImport};
   const unread=current.notifications.length&&current.notifications.at(-1).id!==localStorage.getItem('ca-notice-'+selected);
   root.innerHTML=`<div class="topbar"><div class="top-inner">
     <button class="brand" data-nav="choose" aria-label="Cambia centro">${monogram(current)}<span>${esc(current.name)}</span>${icon("chevronDown",17)}</button>
@@ -158,8 +178,10 @@ function render(){
     <button class="square notification ${unread?"new":""}" data-nav="alerts" aria-label="Avvisi">${icon("bell")}</button>
     <button class="square profile" data-nav="account" aria-label="Profilo">${icon("user")}</button></div>
     </div></div>
-    <main class="ca-main ${tab==="book"?"booking-main":""}">${renderers[tab](h)}</main>
-    <footer class="ca-footer">${h.demo?"Versione di prova · archivio separato · nessun addebito o invio esterno":"Campi Aperti · Orari italiani"}</footer>
+    <main class="ca-main ${tab==="book"?"booking-main":""}">${admin&&h.isStaff?launchpad(h,true):["food","board","bgt","partner"].includes(tab)?launchpad(h):""}
+    ${["settings","studio"].includes(tab)?managerTools(h):""}
+    ${renderers[tab](h)}</main>
+    <footer class="ca-footer"><div class="nt-partner"><button data-nav="partner">Partner · BGT &amp; ASI</button>${!h.isStaff&&h.director?'<button data-nav="network">Direzione rete</button>':''}</div>${h.demo?"Versione di prova · archivio separato · nessun addebito o invio esterno":"Campi Aperti · Orari italiani"}</footer>
     <nav class="ca-nav ca-mobile">${tabs}</nav>`;
   root.querySelectorAll("[data-nav]").forEach(el=>el.onclick=()=>{
     const key=el.dataset.nav;
@@ -169,8 +191,10 @@ function render(){
     if(["mine","account"].includes(key)&&!h.u.id)return login();
     go(key);
   });
-  const binds={book:bindBook,mine:bindMine,admin:bindAdmin,team:bindTeam,settings:bindSettings,account:bindSettings,assistant:bindAssistant,import:bindImport};
-  binds[tab](h);
+  const binds={board:bindStudio,studio:bindStudio,food:bindFood,kitchen:bindFood,finance:bindFinance,network:bindNetwork,bgt:bindNetwork,partner:bindNetwork,book:bindBook,mine:bindMine,admin:bindAdmin,team:bindTeam,settings:bindSettings,account:bindSettings,assistant:bindAssistant,import:bindImport};
+  bindManagerTools(h);binds[tab](h);
+  const strip=root.querySelector('.nt-links');
+  if(strip&&strip.scrollWidth>strip.clientWidth)strip.querySelector('[aria-current]')?.scrollIntoView({block:'nearest',inline:'nearest'});
 }
 async function init(){
   root=$("#courts");if(!root)return;
@@ -182,13 +206,19 @@ async function init(){
   clearInterval(interval);controller?.abort();controller=new AbortController();
   document.documentElement.dataset.theme=localStorage.getItem("ca-theme")||"light";
   try{
-    const d=await api({type:"list"});centers=d.centers;state=d;
+    const d=await api({type:"list"});centers=d.centers;state=d;Object.assign(h,{u:d.auth,today:d.today,demo:d.demo,director:d.director});
     if(!centers.length){
-      root.innerHTML=`<main class="ca-main stack"><h1>Campi Aperti</h1><p>Non ci sono ancora centri pubblicati.</p><button class="btn primary" id="create">${d.auth.id?"Registra il primo centro":"Accedi o registrati"}</button></main>`;
-      $("#create").onclick=newCenter;return;
+      root.innerHTML=`<main class="ca-main stack"><h1>Campi Aperti</h1><p>Non ci sono ancora centri pubblicati.</p><button class="btn primary" id="create">${d.auth.id?"Registra il primo centro":"Accedi o registrati"}</button><button class="btn" id="supply">Proponi un’offerta come fornitore</button></main>`;
+      $("#create").onclick=newCenter;$("#supply").onclick=()=>pitch(h);return;
     }
-    const wanted=params.get("center")||localStorage.getItem("ca-venue");
-    await selectCenter(centers.find(x=>x.id===wanted)?.id||centers[0].id,params.has("paid")?"mine":"book");
+    const wanted=params.get("center")||(d.demo&&params.get('prova')?params.get('prova')+'-'+d.auth.id:localStorage.getItem("ca-venue"));
+    const vista=params.get("vista");
+    await selectCenter(centers.find(x=>x.id===wanted)?.id||centers[0].id,params.has("paid")?"mine":["board","food","bgt","partner","admin","network","studio","finance","kitchen","settings","team","assistant","import",...(d.auth.id?["mine","account"]:[])].includes(vista)?vista:"book");
+    if(vista==="board"&&params.get("iniziativa")&&selected===wanted){
+      const id=params.get("iniziativa");
+      const item=[...root.querySelectorAll("[data-st-id]")].find(el=>el.dataset.stId===id);
+      if(item)item.scrollIntoView({block:"center"});else toast("Questa proposta non è più disponibile.");
+    }
     const pending=JSON.parse(sessionStorage.getItem("ca-share")||"null");
     const code=params.get("quota")||(pending?.center===selected?pending.code:null);
     if(code&&wanted===selected){

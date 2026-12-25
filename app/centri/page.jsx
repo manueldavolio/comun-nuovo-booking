@@ -43,6 +43,11 @@ export default function Courts(){
     <link rel="stylesheet" href="/centri/admin.css"/>
     <link rel="stylesheet" href="/centri/team.css"/>
     <link rel="stylesheet" href="/centri/manage.css"/>
+    <link rel="stylesheet" href="/centri/network.css"/>
+    <link rel="stylesheet" href="/centri/onboard.css"/>
+    <link rel="stylesheet" href="/centri/food.css"/>
+    <link rel="stylesheet" href="/centri/studio.css"/>
+    <link rel="stylesheet" href="/centri/finance.css"/>
     <div id="courts"><main style={{padding:32}}>Caricamento dei campi…</main></div>
   </>
 }

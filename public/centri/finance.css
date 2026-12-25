@@ -1,0 +1,63 @@
+/* Gestiamola Centro */
+.fn-shell{gap:20px;overflow-wrap:anywhere}
+.fn-between{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:12px;min-width:0}
+.fn-between>*{min-width:0}
+.fn-kicker{color:var(--blue);font-weight:730;font-size:.81rem;letter-spacing:.045em;text-transform:uppercase;margin-bottom:6px}
+.fn-filters{display:flex;flex-wrap:wrap;gap:8px;flex:1;min-width:0}
+#fn-root :is(.fn-filters,.fn-sheet) :is(input,select){width:auto;min-width:0;max-width:100%;font-size:.92rem;padding-top:7px;padding-bottom:7px}
+#fn-root .fn-filters :is(input,select){flex:1 1 144px}
+#fn-root .fn-filters select[data-fn-filter=year]{flex-basis:108px}
+#fn-root .fn-filters input{flex-basis:170px}
+.fn-metrics{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:14px}
+.fn-metrics.fn-trio{grid-template-columns:repeat(3,minmax(0,1fr))}
+.fn-metrics .card{display:grid;align-content:center;gap:5px;font-variant-numeric:tabular-nums}
+.fn-metrics .card>span{font-size:.9rem;font-weight:650;color:var(--muted)}
+.fn-metrics strong,.fn-total{font-weight:760;letter-spacing:-.045em;font-size:clamp(1.35rem,2.1vw,1.9rem)}
+#fn-root .fn-main.card{background:linear-gradient(112deg,#123b9e,#0367e6);border-color:transparent}
+#fn-root .fn-main.card>*{color:white}
+.fn-plus{color:var(--green)}
+.fn-minus{color:var(--red)}
+.fn-balances .fn-between{font-size:.87rem;gap:5px}
+.fn-two{display:grid;grid-template-columns:minmax(0,1fr) minmax(295px,30%);gap:18px;align-items:start}
+.fn-sheet>.fn-between{margin-bottom:14px}
+.fn-sheet h2,.fn-sheet h3{display:flex;gap:10px;align-items:center}
+.fn-sheet a{text-decoration:none;color:inherit}
+#fn-root .fn-line{display:flex;align-items:center;text-align:left;gap:15px;width:100%;padding:15px 6px;border-top:1px solid var(--line);font-size:.96rem}
+.fn-line>svg{flex-shrink:0;color:var(--muted)}
+.fn-grow{flex:1;min-width:0;overflow-wrap:anywhere}
+.fn-day{font-size:.84rem;color:var(--muted);font-weight:650}
+.fn-line small{margin-top:3px;font-size:.79rem}
+.fn-value{font-variant-numeric:tabular-nums;font-weight:710;text-align:right}
+.fn-value small{font-weight:570}
+.fn-meter{display:flex;height:7px;border-radius:20px;background:var(--bg);overflow:hidden;margin-top:8px}
+.fn-meter i{background:var(--green)}
+.fn-meter i+i{background:var(--red)}
+.fn-empty{text-align:center;color:var(--muted);padding:30px 12px}
+.fn-preview{max-height:28vh;overflow:auto;line-height:1.75;font-size:.85rem}
+.fn-receipt,.fn-preview{border:1px solid var(--line);border-radius:16px;padding:18px;overflow-wrap:anywhere}
+@media(max-width:920px){
+  .fn-two{grid-template-columns:minmax(0,1fr)}
+  .fn-metrics{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .fn-two>aside{grid-template-columns:repeat(2,minmax(0,1fr));align-items:start}
+}
+@media(max-width:600px){
+  .fn-shell{gap:13px}
+  .fn-metrics{gap:8px}
+  .fn-metrics.fn-trio{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .fn-trio .fn-main{grid-column:span 2;display:flex;align-items:center;justify-content:space-between}
+  .fn-metrics small,.fn-metrics .card>span,.fn-balances .fn-between{font-size:.75rem}
+  .fn-metrics .card strong{font-size:1.23rem}
+  .fn-filters{flex-basis:100%}
+  #fn-root .fn-filters :is(input,select){flex-basis:calc(50% - 8px)}
+  #fn-root .fn-line{gap:8px;padding:13px 0;font-size:.88rem}
+  #fn-root .fn-line>svg{display:none}
+  .fn-day,.fn-line small{font-size:.72rem}
+  .fn-two>aside{grid-template-columns:minmax(0,1fr)}
+  #fn-root .fn-between .btn{font-size:.86rem;padding-inline:12px}
+}
+@media print{
+  body:has(.fn-receipt)>*:not(dialog.ca-modal),dialog:has(.fn-receipt) .ca-modaltop,dialog:has(.fn-receipt) form>*:not(.fn-receipt){display:none!important}
+  dialog:has(.fn-receipt){display:block;position:static;overflow:visible;max-height:none;box-shadow:none;border:0;width:100%;max-width:none;transform:none}
+  dialog:has(.fn-receipt)::backdrop{background:none}
+  dialog:has(.fn-receipt),.fn-receipt,.fn-receipt *{color:black!important;background:white!important}
+}
