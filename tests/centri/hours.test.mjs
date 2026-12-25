@@ -14,11 +14,12 @@ const call=(action,fetcher,identity=account)=>platform(new Request('https://exam
 test('Gli orari BGT non leggono né scrivono l’archivio privato o di prova. In uscita solo campo e data.',async()=>{
   for(const field of ['palazzetto','tendone']){
     const result=await call({...request,field,notes:'riservato'},async(url,params)=>{
-      assert.equal(url.href,'https://www.bergamotornei.org/api/bgt/spazi-liberi?availability=2027-01-07&field='+field);
+      const resourceId=field==='palazzetto'?'2dde6968-69ff-4efc-853e-9a58eb25e6ce':'63e4d3bb-b89e-4714-b446-0cc927020553';
+      assert.equal(url.href,'https://prenotazionicomunnuovo.vercel.app/api/availability?resourceId='+resourceId+'&date='+date+'&minutes=60');
       assert.equal(params.method,'GET');assert.equal(params.body,undefined);
       assert.equal(params.credentials,'omit');assert.equal(params.redirect,'error');
       assert.equal(params.headers,undefined);assert.equal(params.cache,'no-store');
-      return Response.json({slots:['22:00–23:00','11:30–12:30','09:00–10:00','11:00–12:00','11:30–12:30'],staff:'riservato'});
+      return Response.json({slots:['22:00–23:00','11:30–12:30','09:00–10:00','11:00–12:00','11:30–12:30','23:00–00:00'].map(t=>({startISO:date+'T'+t.slice(0,5)+':00+01:00',endISO:(t.endsWith('00:00')?'2027-01-08':date)+'T'+t.slice(-5)+':00+01:00'})),staff:'riservato'});
     });
     assert.equal(result.status,200);
     assert.deepEqual(await result.json(),{date,field,checked:'11:00',slots:['11:30–12:30','22:00–23:00']});

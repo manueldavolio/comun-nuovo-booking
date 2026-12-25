@@ -45,6 +45,7 @@ export function generate(h,open){
     if(!date||date<h.today||!data.get('discount')||percent<0||percent>100||!Number.isInteger(percent)){
       box.textContent="Controlla la data e lo sconto.";return;
     }
+    if(h.c.closures?.some(x=>x.from<=date&&date<=x.until)){box.textContent='Centro chiuso in questa data.';return}
     let list=[];
     if(bar){
       const dishes=h.c.food.menu.filter(p=>p.active&&data.getAll('dish').includes(p.id));

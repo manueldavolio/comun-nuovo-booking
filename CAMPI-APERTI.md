@@ -29,6 +29,13 @@ commit;
 5. Il titolare configura visibilità, colore, logo HTTPS e accessi. Gli inviti sono associati all’indirizzo verificato e sono da accettare nel selettore del centro. Comunica il link al collaboratore separatamente. Il responsabile gestisce anche tariffe e importazioni, lo staff usa agenda e cassa. I giocatori vedono le proprie prenotazioni e le fasce occupate degli altri senza i loro recapiti.
 6. Verifica con un secondo account che l’invito valga per una sola sede. Prova revoca, ricerca per ora, prenotazione concorrente, pagamento parziale e ripristino. Le assegnazioni di ruolo sono ricavate dall’archivio a ogni operazione. Nel primo prototipo chi ha un account confermato può creare un proprio centro privato e scegliere di elencarlo. Prevedere verifica dei gestori prima di un lancio pubblico.
 
+## Partite aperte, notifiche e chiusure
+
+- In **Prenotazioni** scegli una tua prenotazione futura confermata e premi **Apri partita**. Indica il numero di persone mancanti e il livello. In **Partite aperte** trovi anche le disponibilità degli altri centri accessibili. Ogni iscritto occupa un posto. Il nome in campo è visibile all’organizzatore. Le quote rimangono invariate.
+- Il server verifica la disponibilità e la revisione del calendario. A capienza raggiunta l’annuncio sparisce dalla ricerca e torna se qualcuno rinuncia. L’organizzatore può chiudere la ricerca, riaprirla o ritirarla senza perdere la prenotazione. Lo spostamento o la disdetta del campo ritirano la ricerca e generano avvisi per gli iscritti.
+- **Campanella → Preferenze notifiche** permette di attivare separatamente gli avvisi del centro, le proprie prenotazioni e le partite per comune e sport. Le preferenze sono personali. Il consenso agli avvisi sul dispositivo è locale e richiede un browser compatibile.
+- **Gestione → Chiusure** permette al titolare o al responsabile di chiudere l’intera sede dal primo all’ultimo giorno inclusi, indicare un motivo visibile ai clienti e verificare gli impegni già registrati prima di confermare. Gli impegni rimangono in agenda. Per eventuali variazioni occorre concordarle con gli interessati. La revoca mantiene le giornate già trascorse. Le chiusure valgono nell’archivio della sede in cui sono state registrate.
+
 ## Uso e limiti
 
 - Le ore sono quelle italiane, con intervalli di mezz’ora dalle 9 alle 23. Le offerte last minute usano il tempo residuo. Un’attesa accettata deve essere confermata entro dieci minuti o, se precedente, entro l’inizio della fascia.

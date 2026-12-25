@@ -142,3 +142,15 @@
   .adm .a-mobile-nav {display:block}
   .adm .a-desktop-nav {display:none}
 }
+.adm .a-closed-banner,.adm .a-check-closed {
+  padding:15px 16px;border-radius:12px;background:color-mix(in srgb,#ed991c 10%,var(--ap));
+  border:1px solid color-mix(in srgb,#ed991c 35%,var(--ap));overflow-wrap:anywhere
+}
+.adm .a-closed-banner p,.adm .a-check-closed p {margin-top:5px;font-size:.94rem}
+.adm .a-check-closed summary {font-weight:710;cursor:pointer;font-size:.96rem}
+.adm .a-check-closed>div {max-height:30vh;overflow-y:auto}
+.adm .a-cell:disabled {background:repeating-linear-gradient(-45deg,transparent 0 7px,var(--light-rule) 7px 9px);cursor:default;pointer-events:none}
+@media (max-width:440px) {
+  .adm.a-form .a-pair:has(input[name=from]) {grid-template-columns:1fr}
+  .adm .a-rangeline .a-btn {min-width:0}
+}

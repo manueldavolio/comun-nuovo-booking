@@ -79,7 +79,9 @@ const teamPanel=(()=>{
       </div></div>`;
   }
   function arrange(t) {
-    const bookings=c.bookings.filter(b=>b.status==="confirmed"&&b.userId===h.u.id&&isFuture(b)&&b.sport===t.sport&&!c.matches.some(m=>m.bookingId===b.id));
+    const bookings=c.bookings.filter(b=>b.status==="confirmed"&&b.userId===h.u.id&&isFuture(b)&&b.sport===t.sport&&
+      !c.closures?.some(x=>x.from<=b.date&&b.date<=x.until)&&!c.matches.some(m=>m.bookingId===b.id)&&
+      !c.games?.some(g=>g.bookingId===b.id));
     if(!bookings.length) return card(`<h3>${e(t.name)}</h3><p>Per convocare la squadra prenota un campo a tuo nome per ${e(t.sport)}.</p>${button("Prenota campo","book")}`);
     const size=/tennis|padel|pickle/i.test(t.sport)?2:/7/.test(t.sport)?7:5;
     return card(`<h3>Convoca · ${e(t.name)}</h3>${form("match",
@@ -109,8 +111,8 @@ const teamPanel=(()=>{
   function attendance(m,p) {
     const title={yes:"Presente",no:"Assente",pending:"In attesa"};
     let actions=badge(title[p.answer],{yes:"tm-positive",no:"tm-negative",pending:"tm-wait"}[p.answer]);
-    if(isFuture(m) && (p.mine || (p.guest && team(p.side)?.captain))) {
-      actions+=form("respond",`<input type="hidden" name="playerId" value="${e(p.id)}"><div class="tm-row">${p.answer!=="yes"?'<button class="tm-button" value="yes">Presente</button>':""}${p.answer!=="no"?'<button class="tm-button tm-secondary" value="no">Assente</button>':""}</div>`,m.id);
+    if(isFuture(m) && !(m.paused && p.answer==="no") && (p.mine || (p.guest && team(p.side)?.captain))) {
+      actions+=form("respond",`<input type="hidden" name="playerId" value="${e(p.id)}"><div class="tm-row">${!m.paused&&p.answer!=="yes"?'<button class="tm-button" value="yes">Presente</button>':""}${p.answer!=="no"?'<button class="tm-button tm-secondary" value="no">Assente</button>':""}</div>`,m.id);
     }
     const goals=m.score?.goals.find(g=>g.id===p.id)?.count||0;
     return person(p,actions,`<small>${e(team(p.side)?.name)}${goals?" · "+goals+" gol":""}${p.id===m.score?.mvp?" · MVP":""}</small>`);
@@ -133,7 +135,7 @@ const teamPanel=(()=>{
       <progress class="tm-progress" max="${m.capacity}" value="${m.booked}"></progress>
       <div>${m.players.filter(p=>p.mine).map(p=>attendance(m,p)).join("")}</div>
       ${m.players.some(p=>!p.mine)?fold("Convocati · "+present+" conferme",m.players.filter(p=>!p.mine).map(p=>attendance(m,p)).join("")):""}
-      ${t.captain&&isFuture(m)?options(m):""}
+      ${m.paused&&isFuture(m)?"<p>Centro chiuso in questa data. Le convocazioni sono sospese.</p>":t.captain&&isFuture(m)?options(m):""}
       ${t.captain&&m.date+m.end<=h.today+h.time?result(m):""}`);
   }
   function mine() {

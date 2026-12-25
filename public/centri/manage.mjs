@@ -93,7 +93,7 @@ function mgPersonal(h) {
         ${me?`<p><b>${e(me.name)}</b> · ${e(me.sport)} · ${e(me.role)} · Livello ${e(me.level)}/5</p>`:'<p>Completa il profilo sportivo per entrare in squadra.</p>'}
         <div class="mg-actions">${b('mine','Prenotazioni','calendar')}${b('sport','Profilo sportivo','user')}</div>
         <p class="muted">${me?.alerts?'Ricevi avvisi in app quando cercano il tuo ruolo.':'Puoi attivare gli avvisi per il tuo ruolo dal profilo sportivo.'}</p>
-        <div class="mg-actions">${b('alerts','Avvisi del centro','bell')}${b('theme','Cambia tema','moon')}</div>
+        <div class="mg-actions">${b('alerts','Avvisi e notifiche','bell')}${b('theme','Cambia tema','moon')}</div>
       </section>
     </div>
     ${h.isStaff?`<section class="mg-box"><div class="mg-spread"><h2>${e(c.name)} · ${h.roles[u.role]}</h2>${mgStaffLinks(h)}</div></section>`:''}`;

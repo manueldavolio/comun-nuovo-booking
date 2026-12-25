@@ -1,4 +1,15 @@
 import {slots,quote} from './quotes.mjs';
+import {gameButton,bindGameButton} from './games.mjs';
+const closure=(c,d)=>c.closures?.find(r=>r.from<=d&&d<=r.until);
+function closedDay(h,r){
+  let next=plus(r.until,1);
+  while(closure(h.c,next))next=plus(closure(h.c,next).until,1);
+  return `<div class="stack gm-closed" role="status">
+    <strong>${h.icon('moon',18)} Centro chiuso fino a ${h.esc(h.date(plus(next,-1)))} compreso</strong>
+    <p>${h.esc(r.reason)}</p>
+    <button class="btn primary" id="after-closure" data-resume="${next}">Vedi gli orari di ${h.esc(h.date(next))}</button>
+  </div>`;
+}
 let day='',sport='',minutes=60,chosen=null,offset=0,expanded=new Set(),period='evening',past=false;
 const plus=(date,n)=>new Date(Date.parse(date)+n*86400000).toISOString().slice(0,10);
 const fmt=(date,opts)=>new Date(date+'T12:00Z').toLocaleDateString('it-IT',{...opts,timeZone:'UTC'});
@@ -67,6 +78,7 @@ export function renderBook(h){
   const sports=activeSports(c);
   if(!day||day<h.today){day=h.time>='22:00'?plus(h.today,1):h.today;offset=0;reset()}
   if(!sports.includes(sport)){sport=sports[0];reset()}
+  const shut=closure(c,day);
   const courts=c.resources.filter(r=>r.active&&r.sports.includes(sport));
   if(chosen){
     const r=courts.find(r=>r.id===chosen.resourceId);
@@ -84,12 +96,12 @@ export function renderBook(h){
       <div class="sport-tabs">${sports.map(s=>`<button data-sport="${esc(s)}" aria-pressed="${sport===s}">${icon(({Calcetto:"ball",Tennis:"tennis",Pilates:"heart",Pickleball:"court",Padel:"court",Evento:"calendar"})[s]||'trophy',22)}${esc(s)}</button>`).join("")}</div>
       ${monthPanel(h)}
       ${h.centers.length>1?'<button class="link ca-compare" id="compare-centers">'+icon('search',17)+' Confronta i centri</button>':''}
-      <div class="spread available"><h2>Orari disponibili</h2>
+      ${shut?closedDay(h,shut):`<div class="spread available"><h2>Orari disponibili</h2>
        <label class="duration">${icon('clock',18)}<select id="duration" aria-label="Durata">${[60,90,120,150,180,240,300,360,420,480,540,600].map(n=>`<option value="${n}" ${minutes===n?'selected':''}>${n} min</option>`).join("")}</select></label>
       </div>
-      ${courts.map(r=>places(h,r)).join("")}
+      ${courts.map(r=>places(h,r)).join("")}`}
     </section>
-    ${recap(h)}</div>
+    ${shut?`<aside class="card stack gm-alt"><h2>Vuoi giocare?</h2><p>Scopri quali partite cercano giocatori o confronta gli orari degli altri centri.</p><button class="btn" data-nav="games">${icon("users",18)} Partite aperte</button>${h.centers.length>1?'<button class="link" data-nav="choose">Cambia centro</button>':''}</aside>`:recap(h)}</div>
     ${chosen?`<div class="mobile-confirm"><span><strong>${esc(field(h,chosen.resourceId).name)}</strong><small>${chosen.start}–${chosen.end}</small></span><button class="btn primary" id="mobile-continue">Prenota · ${eur(chosen.total)}</button></div>`:""}`}`;
 }
 function setDay(h,d,scroll=false){
@@ -100,6 +112,7 @@ function setDay(h,d,scroll=false){
 }
 export function bindBook(h){
   const on=(sel,fn)=>document.querySelectorAll(sel).forEach(b=>b.onclick=()=>fn(b.dataset));
+  on('#after-closure',v=>setDay(h,v.resume,true));
   on('#where',h.choose);on('#empty',()=>h.isStaff?h.go("admin"):h.choose());
   on('[data-sport]',v=>{sport=v.sport;reset();h.render()});
   on('[data-day]',v=>setDay(h,v.day));
@@ -196,13 +209,16 @@ function detail(h,b,just=false){
   if(!b)return;
   const {esc,eur,icon}=h;
   const cancelled=b.status==='cancelled';
+  const shut=closure(h.c,b.date);
   const f=h.modal(just?'Prenotazione confermata':'La tua prenotazione',`${ticket(h,b)}
     <div class="spread"><b>Totale ${eur(b.total)}</b><span>${cancelled?'Annullata':b.total===b.paid?'Pagata':'Da pagare '+eur(b.total-b.paid)}</span></div>
     ${Object.entries(b.extras||{}).filter(([,n])=>n).map(([k,n])=>`<span>${label[k]} × ${n}</span>`).join("")}
     ${cancelled?"":b.shares.map(s=>`<div class="spread share-row"><span>Quota ${s.index} · ${eur(s.amount)}</span><div class="row">${checkoutBtn(h,s)}${!h.isolated&&b.parts>1&&s.paid<s.amount?`<button type="button" data-copy="${esc(s.id)}" class="btn">${icon("share",16)} Link</button>`:""}</div></div>`).join("")}
     ${!cancelled&&b.parts>1&&h.isolated?'<small>Puoi consultare le quote qui. I link per i giocatori sono disponibili nel portale pubblico.</small>':""}
-    ${!cancelled&&h.c.food?.enabled&&b.date>=h.today?`<button type="button" class="btn primary" id="book-table">${icon("coffee",18)} Prenota un tavolo ${h.c.food.discount?" · −"+h.c.food.discount+"%":""}</button>`:""}
-    ${!cancelled?`<button type="button" id="invite-team" class="btn">${icon("users",18)} Organizza la partita</button>`:""}
+    ${shut&&!cancelled?'<small>Il centro è chiuso in questa data. La prenotazione è rimasta in agenda. Per conferma contatta la struttura.</small>':""}
+    ${gameButton(h,b)}
+    ${!cancelled&&!shut&&h.c.food?.enabled&&b.date>=h.today?`<button type="button" class="btn primary" id="book-table">${icon("coffee",18)} Prenota un tavolo ${h.c.food.discount?" · −"+h.c.food.discount+"%":""}</button>`:""}
+    ${!cancelled&&!shut&&!h.c.games?.some(g=>g.mine&&g.bookingId===b.id)?`<button type="button" id="invite-team" class="btn">${icon("users",18)} Organizza la partita</button>`:""}
     ${!b.paid&&!cancelled&&b.date+b.start>h.today+h.time?`<button type="button" class="btn danger" id="cancel-booking">Disdici prenotazione</button>`:""}`);
   f.querySelectorAll("[data-amount]").forEach(el=>payBtn(h,el,{id:b.id,part:+el.dataset.amount}));
   f.querySelectorAll("[data-copy]").forEach(btn=>btn.onclick=async()=>{
@@ -210,6 +226,7 @@ function detail(h,b,just=false){
     try{if(navigator.share)await navigator.share({title:"Quota campo",url:url.href});else{await navigator.clipboard.writeText(url.href);h.toast("Link copiato")}}
     catch(err){if(err.name!=="AbortError")prompt("Copia il link della quota",url.href)}
   });
+  bindGameButton(h,f,b);
   const cancel=f.querySelector('#cancel-booking');
   if(cancel)cancel.onclick=()=>h.modal("Confermi la disdetta?",ticket(h,b)+'<button class="btn danger">Conferma disdetta</button>',async()=>{await h.run({type:'cancel',asPlayer:true,id:b.id});h.go("mine")});
   const table=f.querySelector('#book-table');if(table)table.onclick=()=>{h.foodBookingId=b.id;h.go('food')};

@@ -4,6 +4,7 @@ const mealMinute=t=>Number(t.slice(0,2))*60+Number(t.slice(3));
 const mealTime=n=>String(Math.floor(n/60)).padStart(2,'0')+':'+String(n%60).padStart(2,'0');
 const kitchen=h=>h.isStaff && h.tab==='kitchen';
 const chef=h=>kitchen(h)&&['manager','owner'].includes(h.u.role);
+const mealClosed=(h,date)=>h.c.closures?.some(x=>x.from<=date&&date<=x.until);
 function tableState(h){
   const desk=kitchen(h),key=JSON.stringify([h.c.id,h.u.id,h.tab,h.today]);
   const courts=h.c.bookings.filter(b=>b.status==='confirmed'&&b.date>=h.today&&
@@ -12,14 +13,14 @@ function tableState(h){
   if(h.meal?.key!==key || pre) h.meal={key,date:pre?.date||h.today,bookingId:pre?.id||'',start:pre?.end||'',guests:2,cart:new Map(),panel:desk?'agenda':'menu'};
   if(!desk)h.foodBookingId='';
   const s=h.meal;
-  s.courts=courts.filter(b=>b.date===s.date);
+  s.courts=mealClosed(h,s.date)?[]:courts.filter(b=>b.date===s.date);
   if(!s.courts.some(b=>b.id===s.bookingId)) s.bookingId='';
   s.lines=h.c.food.menu.filter(p=>p.active&&s.cart.get(p.id)>0).map(p=>({...p,qty:s.cart.get(p.id)}));
   return s;
 }
 function available(h,s) {
   const f=h.c.food, result=[];
-  if(!f.days.includes(new Date(s.date+'T12:00Z').getUTCDay())) return result;
+  if(mealClosed(h,s.date)||!f.days.includes(new Date(s.date+'T12:00Z').getUTCDay())) return result;
   const rows=f.occupancy.filter(r=>r.date===s.date);
   for(let m=mealMinute(f.opening);m+f.minutes<=mealMinute(f.closing);m+=30){
     const t=mealTime(m);
@@ -46,6 +47,7 @@ function orderPanel(h,s){
       ${s.courts.map(b=>`<option value="${e(b.id)}" ${s.bookingId===b.id?'selected':''}>${b.start}–${b.end} · ${e(kitchen(h)?b.name:b.sport)}</option>`).join('')}</select></label>`:''}
     ${slot?`<label>Orario di arrivo<select id="meal-start">${slots.map(({t,free})=>`<option ${t===s.start?'selected':''} value="${t}">${t} · ${free} posti liberi</option>`).join('')}</select></label>
     <small class="muted">Tavolo disponibile fino alle ${mealTime(mealMinute(s.start)+f.minutes)}.</small>`:
+    mealClosed(h,s.date)?'<p class="meal-note">Centro chiuso in questa data. Scegli un altro giorno.</p>':
     '<p class="meal-note">Nessun turno disponibile. Cambia data o numero di persone.</p>'}
     ${s.lines.length?s.lines.map(p=>`<div class="spread"><span>${p.qty} × ${e(p.name)}</span><b>${eur(p.price*p.qty)}</b></div>`).join(''):'<p class="muted">Puoi anche prenotare il solo tavolo e ordinare sul posto.</p>'}
     ${discount?`<span class="badge">Sconto partita −${discount}%</span>`:''}

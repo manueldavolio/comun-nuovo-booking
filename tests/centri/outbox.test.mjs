@@ -19,6 +19,14 @@ function make(){
   const book=bookAction(c,u,{...item,type:"book",phone:"3200000000",whatsapp:true,extras:{video:1}},ctx);
   return {c,b:c.bookings[0],book};
 }
+test("Una chiusura blocca gli invii pendenti per la fascia interessata",async()=>{
+  const {c}=make();
+  c.closures=[{from:item.date,until:item.date}];
+  let calls=0;
+  const stats=await deliver(c,ctx,{env,fetcher:async()=>{calls++;return Response.json({})}});
+  assert.equal(calls,0);
+  assert.equal(stats.accepted,0);
+});
 test("Le notifiche WhatsApp hanno due parametri e richiedono consenso attuale e il canale del centro",async()=>{
   const {c,b}=make();
   let requests=0;

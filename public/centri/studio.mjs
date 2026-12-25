@@ -4,7 +4,7 @@ const studioUI=(()=>{
   const kinds={offer:['Campo libero','bolt'],training:['Allenamento','ball'],bar:['Bar e ristorante','coffee'],event:['Evento','calendar'],tournament:['Torneo','trophy']};
   const isAdmin=h=>h.tab==='studio'&&h.isStaff;
   const future=(h,i)=>i.date>h.today||i.date===h.today&&i.start>h.time;
-  const canDesign=(h,i)=>i.status==="draft"||i.status==="live"&&(i.type!=="offer"||i.available&&future(h,i));
+  const canDesign=(h,i)=>!i.paused&&(i.status==="draft"||i.status==="live"&&(i.type!=="offer"||i.available&&future(h,i)));
   const previewLabel=(h,i)=>[h.demo?"Dati di prova":"",i.status==="draft"?"Bozza":""].filter(Boolean).join(" · ");
   const tomorrow=h=>new Date(Date.parse(h.today)+86400000).toISOString().slice(0,10);
   const label=(h,i)=>h.date(i.date)+' · '+i.start+'–'+i.end;
@@ -20,7 +20,7 @@ const studioUI=(()=>{
     const place=[i.field,i.sport].filter(Boolean).join(" · ");
     return `<article class="st-panel st-${i.type}" data-st-id="${esc(i.id)}">
       <div class="st-art"><div class="st-category">${icon(kinds[i.type][1],18)} ${kinds[i.type][0]}</div>
-      <span class="st-status">${active&&!i.available&&!off&&offer?'Occupato':status}</span>
+      <span class="st-status">${i.paused&&active?'Centro chiuso':active&&!i.available&&!off&&offer?'Occupato':status}</span>
       <div class="st-date">${h.date(i.date)}</div><b>${i.start}–${i.end}</b></div>
       <div class="st-body">
         <h2>${esc(i.title)}</h2>${place?`<small>${esc(place)}</small>`:''}
@@ -34,7 +34,7 @@ const studioUI=(()=>{
           i.status!=="closed"&&(!off||!active)?button(h,"edit","Modifica","edit"):button(h,"duplicate","Duplica","plus"),
           canDesign(h,i)?button(h,"design","Crea grafica","sparkles",!active||offer?"primary":""):"",
           i.status!=="closed"?button(h,"close","Chiudi","close"):"",
-          active&&h.propose&&!off&&i.type!=="bar"&&(!offer||i.available)?button(h,"propose","Proponi a BGT","flag"):"",
+          active&&!i.paused&&h.propose&&!off&&i.type!=="bar"&&(!offer||i.available)?button(h,"propose","Proponi a BGT","flag"):"",
         ].join(""):[
           i.mine&&!played&&!off?button(h,"leave","Ritira iscrizione","close"):'',
           !i.mine&&i.available?button(h,offer?"book":"join",offer?"Prenota":t?"Iscrivi squadra":i.type==='bar'?"Aderisci alla promo":"Partecipa",offer?"calendar":"plus","primary"):"",
@@ -46,7 +46,7 @@ const studioUI=(()=>{
   function render(h){
     const admin=isAdmin(h),key=h.c.id+h.tab;
     if(scope!==key){scope=key;filter="all"}
-    const items=(h.c.studio||[]).filter(i=>admin||i.status==='live'&&(i.type==='tournament'||i.mine||future(h,i)&&(i.type!=='offer'||i.available)));
+    const items=(h.c.studio||[]).filter(i=>admin||i.status==='live'&&(i.mine||!i.paused&&(i.type==='tournament'||future(h,i)&&(i.type!=='offer'||i.available))));
     const visible=items.filter(i=>filter==='archive'?i.status==='closed':i.status!=='closed'&&(filter==='all'||i.type===filter||filter==='mine'&&i.mine));
     const filters={all:"Tutte",...Object.fromEntries(Object.entries(kinds).map(([k,v])=>[k,v[0]])),...(admin?{archive:"Archivio"}:h.u.id?{mine:"Le mie iscrizioni"}:{})};
     return `<section class="stack" id="ca-studio">
@@ -92,12 +92,14 @@ const studioUI=(()=>{
       if(!off&&t&&+field("capacity").value<2)field("capacity").value=8;
       f.querySelector("#st-price").textContent=off?"Prezzo campo (€)":t?"Quota squadra (€)":"Quota a persona (€)";
       f.querySelector("#st-places").textContent=t?"Squadre (2–24)":"Posti totali";
-      f.querySelector("#st-hint").textContent=off?"L’offerta vale per l’intera fascia selezionata. Il campo rimane libero fino alla prenotazione.":r&&field("reserve").checked?"Il calendario verrà bloccato solo alla pubblicazione.":"Le quote si raccolgono al centro. La pubblicazione non occupa il campo.";
+      const date=field("date").value,closed=h.c.closures?.some(x=>x.from<=date&&date<=x.until);
+      f.querySelector('[value="live"]').disabled=!!closed;
+      f.querySelector("#st-hint").textContent=closed?"Centro chiuso in questa data. Scegli un altro giorno per pubblicare.":off?"L’offerta vale per l’intera fascia selezionata. Il campo rimane libero fino alla prenotazione.":r&&field("reserve").checked?"Il calendario verrà bloccato solo alla pubblicazione.":"Le quote si raccolgono al centro. La pubblicazione non occupa il campo.";
     };
     refresh();
     if(locked)for(const k of ["category","resourceId","sport","date","start","end","reserve",...(i.count?["price"]:[])])field(k).disabled=true;
     field("category").onchange=()=>{if(field("category").value==="bar")field("resourceId").value="";refresh()};
-    for(const k of ["resourceId","reserve"])field(k).onchange=refresh;
+    for(const k of ["resourceId","reserve","date"])field(k).onchange=refresh;
   }
   function signup(h,i,manual=false){
     if(!h.u.id)return h.login();
@@ -121,7 +123,7 @@ const studioUI=(()=>{
       <div class="spread"><b>${i.count} / ${i.capacity} ${t?'squadre':'iscritti'}</b>
       ${open&&i.available?button(h,"manual","Aggiungi","plus"):''}</div>
       ${!games.length?(i.entries||[]).map(e=>`<div class="spread"><div>${h.esc(e.name)}${admin&&t?`<small>${h.esc(e.contact)}</small>`:''}</div>${open?`<button type="button" class="link" data-st-remove="${h.esc(e.id)}">Rimuovi</button>`:''}</div>`).join(""):''}
-      ${admin&&t&&!games.length&&i.count>=2?button(h,"draw","Crea girone","trophy","primary"):''}
+      ${admin&&t&&!i.paused&&!games.length&&i.count>=2?button(h,"draw","Crea girone","trophy","primary"):''}
       ${admin&&games.length?`<details><summary>Referenti delle squadre</summary>${i.entries.map(e=>`<p><b>${h.esc(e.name)}</b> · ${h.esc(e.contact)}</p>`).join("")}</details>`:''}
       ${games.length?`<table class="st-table"><thead><tr><th>Classifica</th><th>G</th><th>Diff.</th><th>Pt</th></tr></thead><tbody>
       ${i.standings.map(s=>`<tr><td>${h.esc(s.name)}</td><td>${s.played}</td><td>${s.for-s.against}</td><td><b>${s.points}</b></td></tr>`).join("")}
@@ -216,7 +218,7 @@ const studioUI=(()=>{
   }
   async function design(h,i){
     if(!isAdmin(h)||!canDesign(h,i))throw Error("La fascia non è più disponibile.");
-    const center=h.c.id,actor=h.u.id,preview=previewLabel(h,i),checkSlot=i.type==="offer"&&i.status==="live";
+    const center=h.c.id,actor=h.u.id,preview=previewLabel(h,i),checkSlot=i.status==="live";
     const active=()=>isAdmin(h)&&h.c.id===center&&h.u.id===actor;
     const signature=(c,row)=>JSON.stringify([c.name,c.city,c.address,c.color,row.type,row.title,row.description,
       row.date,row.start,row.end,row.resourceId,row.field,row.sport,row.price]);
@@ -228,7 +230,7 @@ const studioUI=(()=>{
       if(!active()||state.center?.id!==center||state.u?.id!==actor||!["owner","manager","staff"].includes(state.u?.role))
         throw Error("Centro o permessi cambiati. Riapri la bacheca.");
       const latest=state.center.studio?.find(row=>row.id===i.id);
-      if(!/^\d{4}-\d{2}-\d{2}$/.test(state.today)||!/^\d{2}:\d{2}$/.test(state.time)||latest?.status!=="live"||latest.available!==true||!future(state,latest))
+      if(!/^\d{4}-\d{2}-\d{2}$/.test(state.today)||!/^\d{2}:\d{2}$/.test(state.time)||latest?.status!=="live"||latest.paused||i.type==="offer"&&(latest.available!==true||!future(state,latest)))
         throw Error("La fascia non è più disponibile. Aggiorna la bacheca.");
       if(signature(state.center,latest)!==original)throw Error("Offerta modificata. Aggiorna la bacheca e ricrea la grafica.");
     }

@@ -1,3 +1,5 @@
+import {renderGames,bindGames} from './games.mjs';
+import {syncAlerts,stopAlerts,openAlerts,alertSettings} from './alerts.mjs';
 import {bindHours,stopHours} from './hours.mjs';
 import {renderNetwork,bindNetwork,partners,launchpad,managerTools,bindManagerTools,propose,publish,portal,pitch} from './network.mjs';
 import {onboard} from './onboard.mjs';
@@ -26,6 +28,7 @@ const isolated=!!document.querySelector("#courts[data-isolated]");
 const office=isolated&&params.get("gestione")==="1";
 const venueKey=office?"ca-office-venue":"ca-venue";
 const h={office,isolated,esc,eur,icon,date,run,go,toast,render,modal,close,login,roles,choose,selectCenter,newCenter,logout,
+  openAlerts:()=>alertSettings(h),alertSettings:()=>alertSettings(h),
   network:a=>api(a),bookOffer:i=>bookOffer(h,i),propose:i=>propose(h,i),publish:(...args)=>publish(h,...args),partners,launchpad,portalUrl,
   overview:async()=>(await api({type:"overview"})).items,
   search:async data=>(await api({...data,type:"search"})).items,
@@ -87,6 +90,7 @@ function login(){
   });
 }
 async function logout(){
+  stopAlerts();
   if(!window.courtsAuth){location.href="/signout-with-chatgpt?return_to=/";return}
   await window.courtsAuth.logout();location.reload();
 }
@@ -104,6 +108,7 @@ async function api(action,id=selected){
 function hydrate(d){
   state=d;current=d.center;version=d.revision;
   Object.assign(h,{centers,c:d.center,u:d.u,isStaff:d.u.role!=="player",today:d.today,time:d.time,ctx:{today:d.today,time:d.time,now:d.now},demo:d.demo,director:d.director,channel:d.channel,online:d.online,whatsapp:d.whatsapp,player:{...d.u,role:'player'}});
+  syncAlerts(h);
 }
 async function run(action){
   if(busy)throw new Error("Operazione in corso, attendi.");
@@ -157,10 +162,7 @@ function choose(){
     box.querySelectorAll("[data-center]").forEach(el=>el.onclick=()=>selectCenter(el.dataset.center,(el.dataset.center===selected||tab==="admin")?tab:"book").catch(e=>toast(e.message)));
   };f.querySelector("input").oninput=update;update();
 }
-function alerts(){
-  modal("Avvisi del centro",current.notifications.slice().reverse().map(n=>`<div class="notice"><b>${esc(n.text)}</b><small>${new Date(n.at).toLocaleString('it-IT',{timeZone:'Europe/Rome',dateStyle:'short',timeStyle:'short'})}</small></div>`).join("")||"Nessun nuovo avviso.");
-  localStorage.setItem("ca-notice-"+selected,current.notifications.at(-1)?.id||"");$(".notification")?.classList.remove("new");
-}
+function alerts(){return openAlerts(h)}
 function render(){
   if(!root||!current)return;
   stopHours();
@@ -174,8 +176,8 @@ function render(){
   const tabs=nav.map(([key,i,label])=>`<button class="${key===(admin?"admin":tab)?"active":""}" data-nav="${key}">${icon(i)}${label}</button>`).join("");
   const theme=document.documentElement.dataset.theme==="dark";
   document.documentElement.style.setProperty("--brand",current.color);
-  const renderers={board:renderStudio,studio:renderStudio,food:renderFood,kitchen:renderFood,finance:renderFinance,network:renderNetwork,bgt:renderNetwork,partner:renderNetwork,book:renderBook,mine:renderMine,admin:renderAdmin,team:renderTeam,account:renderSettings,settings:renderSettings,assistant:renderAssistant,import:renderImport};
-  const unread=current.notifications.length&&current.notifications.at(-1).id!==localStorage.getItem('ca-notice-'+selected);
+  const renderers={games:renderGames,board:renderStudio,studio:renderStudio,food:renderFood,kitchen:renderFood,finance:renderFinance,network:renderNetwork,bgt:renderNetwork,partner:renderNetwork,book:renderBook,mine:renderMine,admin:renderAdmin,team:renderTeam,account:renderSettings,settings:renderSettings,assistant:renderAssistant,import:renderImport};
+  const unread=h.alertUnread;
   root.innerHTML=`<div class="topbar"><div class="top-inner">
     <button class="brand" data-nav="choose" aria-label="Cambia centro">${monogram(current)}<span>${esc(current.name)}</span>${icon("chevronDown",17)}</button>
     <nav class="ca-nav">${tabs}</nav>
@@ -184,7 +186,7 @@ function render(){
     <button class="square notification ${unread?"new":""}" data-nav="alerts" aria-label="Avvisi">${icon("bell")}</button>
     <button class="square profile" data-nav="account" aria-label="Profilo">${icon("user")}</button></div>
     </div></div>
-    <main class="ca-main ${tab==="book"?"booking-main":""}">${admin&&h.isStaff?launchpad(h,true):["food","board","bgt","partner"].includes(tab)?launchpad(h):""}
+    <main class="ca-main ${tab==="book"?"booking-main":""}">${admin&&h.isStaff?launchpad(h,true):["games","food","board","bgt","partner"].includes(tab)?launchpad(h):""}
     ${["settings","studio"].includes(tab)?managerTools(h):""}
     ${renderers[tab](h)}</main>
     <footer class="ca-footer"><div class="nt-partner">${isolated?office?'<a href="/">Torna alla prova</a>':'<a href="/?gestione=1">Gestione privata</a>':''}<button data-nav="partner">Partner · BGT &amp; ASI</button>${!h.isStaff&&h.director?'<button data-nav="network">Direzione rete</button>':''}</div>${h.demo?"Versione di prova · archivio separato · nessun addebito":office?"Gestione privata · archivio separato da Comun Nuovo":"Campi Aperti · Orari italiani"}</footer>
@@ -198,7 +200,7 @@ function render(){
     if(["mine","account"].includes(key)&&!h.u.id)return login();
     go(key);
   });
-  const binds={board:bindStudio,studio:bindStudio,food:bindFood,kitchen:bindFood,finance:bindFinance,network:bindNetwork,bgt:bindNetwork,partner:bindNetwork,book:bindBook,mine:bindMine,admin:bindAdmin,team:bindTeam,settings:bindSettings,account:bindSettings,assistant:bindAssistant,import:bindImport};
+  const binds={games:bindGames,board:bindStudio,studio:bindStudio,food:bindFood,kitchen:bindFood,finance:bindFinance,network:bindNetwork,bgt:bindNetwork,partner:bindNetwork,book:bindBook,mine:bindMine,admin:bindAdmin,team:bindTeam,settings:bindSettings,account:bindSettings,assistant:bindAssistant,import:bindImport};
   bindManagerTools(h);binds[tab](h);
   if(tab==='bgt'&&isolated)bindHours(h);
   const strip=root.querySelector('.nt-links');
@@ -221,7 +223,7 @@ async function init(){
     }
     const wanted=params.get("center")||(d.demo&&params.get('prova')?params.get('prova')+'-'+d.auth.id:localStorage.getItem(venueKey));
     const vista=params.get("vista");
-    await selectCenter(centers.find(x=>x.id===wanted)?.id||centers[0].id,params.has("paid")?"mine":["board","food","bgt","partner","admin","network","studio","finance","kitchen","settings","team","assistant","import",...(d.auth.id?["mine","account"]:[])].includes(vista)?vista:"book");
+    await selectCenter(centers.find(x=>x.id===wanted)?.id||centers[0].id,params.has("paid")?"mine":["games","board","food","bgt","partner","admin","network","studio","finance","kitchen","settings","team","assistant","import",...(d.auth.id?["mine","account"]:[])].includes(vista)?vista:"book");
     if(vista==="board"&&params.get("iniziativa")&&selected===wanted){
       const id=params.get("iniziativa");
       const item=[...root.querySelectorAll("[data-st-id]")].find(el=>el.dataset.stId===id);
@@ -243,4 +245,4 @@ async function init(){
   }
 }
 window.addEventListener("start-centri",init);
-window.addEventListener("stop-centri",()=>{stopHours();clearInterval(interval);controller?.abort();close();document.documentElement.removeAttribute("data-theme")});
+window.addEventListener("stop-centri",()=>{stopAlerts();stopHours();clearInterval(interval);controller?.abort();close();document.documentElement.removeAttribute("data-theme")});

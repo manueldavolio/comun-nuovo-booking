@@ -1,0 +1,31 @@
+#ca-games{gap:20px;overflow-wrap:anywhere}
+#ca-games header small{font-weight:700;color:var(--blue);margin-bottom:5px}
+#ca-games .gm-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(345px,100%),1fr));gap:16px}
+#ca-games .gm-card{display:flex;flex-direction:column;gap:18px;border-top:4px solid var(--blue);scroll-margin-top:12px}
+#ca-games .gm-sport{display:flex;align-items:center;gap:7px;color:var(--blue)}
+#ca-games .gm-date{font-weight:620;color:var(--muted);margin-bottom:3px}
+#ca-games .gm-date:first-letter{text-transform:uppercase}
+#ca-games .gm-card h2{font-size:clamp(1.7rem,2.4vw,2.1rem);letter-spacing:-.055em;font-variant-numeric:tabular-nums}
+#ca-games .gm-muted{background:var(--bg);color:var(--muted)}
+#ca-games .gm-slots{font-size:.92rem;font-weight:650}
+#ca-games .gm-card .row{margin-top:auto}
+#ca-games .gm-card button{flex-grow:1;min-height:44px}
+#ca-games progress{width:100%;height:7px;display:block;margin-top:8px;appearance:none;background:var(--bg);border:0;border-radius:6px;overflow:hidden}
+#ca-games progress::-webkit-progress-bar{background:var(--bg)}
+#ca-games progress::-webkit-progress-value{background:var(--blue)}
+#ca-games progress::-moz-progress-bar{background:var(--blue)}
+#ca-games summary{font-weight:680;cursor:pointer;color:var(--blue)}
+#ca-games ul{margin:.5rem 0 0;padding-left:1.4rem}
+#ca-games-nearby:empty{display:none}
+.ca-modal .gm-summary{display:grid;gap:4px;background:var(--soft);border-radius:14px;padding:14px;overflow-wrap:anywhere}
+@media(max-width:550px){
+ #ca-games header .row{width:100%;gap:8px}
+ #ca-games header button{flex-grow:1;min-height:44px;padding:8px 10px}
+ #ca-games .gm-card{padding:18px;gap:14px}
+}
+
+#courts .gm-closed{padding:18px;border:1px solid var(--line);border-radius:16px;background:var(--soft);margin-top:16px}
+#courts .gm-closed strong{display:flex;align-items:center;gap:8px;font-size:1.07rem}
+#courts .gm-closed button{justify-self:start;white-space:normal;height:auto;min-height:44px}
+#courts .gm-alt{align-self:start}
+#courts .gm-alt p{color:var(--muted)}

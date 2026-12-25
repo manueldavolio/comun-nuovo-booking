@@ -51,6 +51,12 @@ Controlla i conteggi restituiti dal processo pianificato e il campo interno `del
 - `unknown` richiede un controllo presso il fornitore prima di riprovare per evitare doppioni.
 - `failed` richiede la verifica dell'integrazione. La chiamata non riparte automaticamente.
 
+## Avvisi personali
+
+Le azioni `alerts.get`, `alerts.save` e `alerts.read` in `/api/centri` richiedono un account autenticato. Le preferenze e gli identificativi già letti sono salvati in un record separato dal calendario e dal catalogo delle sedi. Il server ricontrolla i ruoli e la visibilità a ogni richiesta. Le partite in zona sono selezionate in base ai comuni scelti e allo sport, senza chiedere la posizione GPS. Le prenotazioni e gli avvisi di gestione coprono fino a sette giorni a partire dall’attivazione. La campanella mantiene anche lo storico del centro.
+
+Il browser controlla gli avvisi in primo piano e al rientro. Le notifiche di sistema sono facoltative e richiedono il consenso sul dispositivo. Non è previsto un servizio push in background a pagina chiusa. I canali esterni restano separati.
+
 ## Calendario BGT
 
 Il titolare o il responsabile può importare dal pannello un CSV UTF-8 separato da virgole o punti e virgola, oppure un array JSON con gli stessi campi. Utilizza un codice gara stabile e univoco fra stagioni e campionati del centro. Indica solo le gare da disputare in questa sede.
@@ -82,9 +88,9 @@ I fornitori accedono con account confermato e aprono **Partner → Proponi un’
 
 Il servizio `GET /api/centri/bgt` restituisce `{"items": [...]}`. Ogni scheda contiene gli identificativi pubblici del centro e dell’iniziativa, il titolo, i dettagli, la sede, il tipo, lo sport, il campo se presente, il prezzo in centesimi e gli orari locali. Sono esclusi dati dei partecipanti e documentazione commerciale. I testi vengono pubblicati come inseriti dai centri dopo approvazione, quindi controllare i contenuti. La vetrina ricontrolla disponibilità, testo approvato, scadenza, blocchi campo e capienza. Un cambio di condizioni richiede una nuova proposta.
 
-Il portale BGT espone [Spazi liberi e allenamenti](https://www.bergamotornei.org/spazi-liberi). Legge le fasce disponibili tramite GET, con orari di Roma e conferma della prenotazione sul portale del centro. Le disponibilità pubbliche di Comun Nuovo restano indipendenti dai dati degli altri centri.
+La sezione [Spazi liberi e allenamenti](https://www.bergamotornei.org/spazi-liberi) è in anteprima per il titolare BGT autenticato. Per gli altri account e gli ospiti compare «Coming soon». Il server verifica il ruolo anche per le richieste di orari e annunci. Le disponibilità pubbliche di Comun Nuovo restano indipendenti dai dati degli altri centri.
 
-Nell’anteprima privata apri **BGT · Spazi liberi** o **Orari reali di Comun Nuovo**. La consultazione mostra i turni pubblici da 60 minuti tra le 09 e le 23 italiane per Palazzetto e Tendone, separati dalle offerte dimostrative. La richiesta invia a BGT il campo e la data. Il sito del centro rimane il punto di conferma. La schermata aggiorna le fasce ogni minuto e distingue un errore di rete da una giornata senza turni.
+Nell’anteprima privata apri **BGT · Spazi liberi** o **Orari reali di Comun Nuovo**. La consultazione mostra i turni pubblici da 60 minuti tra le 09 e le 23 italiane per Palazzetto e Tendone, separati dalle offerte dimostrative. La richiesta invia al calendario pubblico del centro la risorsa, la data e la durata, senza dati dell’account. Il sito del centro rimane il punto di conferma. La schermata aggiorna le fasce ogni minuto e distingue un errore di rete da una giornata senza turni.
 
 Per una sede operativa entra in **Gestione privata** e abilita le proposte a BGT durante la creazione oppure in **Gestione → Portale**. L’agenda è personale e rimane separata da quella del centro di Comun Nuovo. Gli inviti tra account e i link per dividere la quota richiedono la versione multicentro pubblica.
 

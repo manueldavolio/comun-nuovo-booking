@@ -2,7 +2,7 @@
 const adminPanel = (() => {
   let h, c, esc, eur, icon, key, day, view, page, zoom, range, scroll, filter;
   const screens = {
-    calendar: ['Calendario','calendar'], series: ['Abbonamenti','refresh'],
+    calendar: ['Calendario','calendar'], closures: ['Chiusure','moon'], series: ['Abbonamenti','refresh'],
     clients: ['Clienti','users'], cash: ['Cassa','wallet'], reports: ['Report','chart'],
     offers: ['Lista di attesa','bell'], trash: ['Cestino','trash'],
     history: ['Cronologia','history'], settings: ['Campi e tariffe','settings']
@@ -61,6 +61,83 @@ const adminPanel = (() => {
     listen(form.querySelector('.adm'));
     return form;
   }
+  const closed = date => c.closures?.find(r=>r.from<=date&&date<=r.until);
+  const closedDates = r => r.from===r.until ? short(r.from) : short(r.from)+' – '+short(r.until)+' inclusi';
+  function impact(from,until) {
+    const within=x=>x.date>=from&&x.date<=until;
+    const courts=c.bookings.filter(b=>within(b)&&b.status==='confirmed').map(b=>({...b,detail:field(b)+' · '+label(b)}));
+    const tables=(c.food?.reservations||[]).filter(r=>within(r)&&['reserved','seated'].includes(r.status)).map(r=>({...r,detail:'Tavolo · '+r.name}));
+    const promotions=(c.studio||[]).filter(i=>within(i)&&i.status==='live').map(i=>({...i,detail:'Iniziativa · '+i.title}));
+    return sorted([...courts,...tables,...promotions]);
+  }
+  function reviewImpact(rows,preview=false) {
+    if(!rows.length)return preview?note('Nessuna prenotazione o iniziativa nel periodo.'):'';
+    const title=rows.length===1?'1 impegno da verificare':rows.length+' impegni da verificare';
+    return `<details class="a-check-closed" ${preview?'open':''}><summary>${title}</summary>
+      <p>Gli impegni rimangono in agenda. Verifica le prenotazioni e avvisa gli interessati.</p>
+      <div>${rows.map(x=>line(short(x.date)+' · '+x.start+' – '+x.end,x.detail)).join('')}</div></details>`;
+  }
+  function closureBanner(r) {
+    return `<div class="a-split a-closed-banner"><div><strong>Centro chiuso · ${esc(r.reason)}</strong>
+      <p>${closedDates(r)} · Tutti i campi</p></div>
+      ${managers()?btn('nav','Gestisci chiusure','closures','a-slim'):''}</div>`;
+  }
+  function closures() {
+    if(!managers())return '';
+    const list=[...(c.closures||[])].sort((a,b)=>a.from.localeCompare(b.from));
+    const next=list.filter(x=>x.until>=h.today),past=list.filter(x=>x.until<h.today).reverse();
+    return note('Le chiusure valgono tutto il giorno per l’intero centro, anche per i campi aggiunti in seguito. Le prenotazioni già registrate rimangono in agenda.')+
+      (next.length?next.map(r=>card(line(closedDates(r),r.reason,actions(
+        badge(r.from<=h.today?'In corso':'Programmata','a-stop')+
+        btn('day','Calendario',r.from<h.today?h.today:r.from,'a-slim')+btn('reopen','Revoca',r.id,'a-danger a-slim')))+
+        reviewImpact(impact(r.from,r.until)))).join(''):card(empty('Nessuna chiusura in corso o programmata.')))+
+      (past.length?card('<details class="a-check-closed"><summary>Chiusure concluse</summary>'+past.map(r=>line(closedDates(r),r.reason)).join('')+'</details>'):'');
+  }
+  function setClosure(initial={}) {
+    if(!managers())return;
+    const from=initial.from||(day>=h.today?day:h.today);
+    const venue=c;
+    const form=dialog('Nuova chiusura',
+      '<strong>'+esc(c.name)+' · Tutti i campi</strong>'+
+      pair(input('from','Primo giorno',from,'date','required min="'+h.today+'"'),input('until','Ultimo giorno incluso',initial.until||from,'date','required min="'+from+'"'))+
+      input('reason','Motivo visibile ai clienti',initial.reason||'','text','maxlength="100" placeholder="Es. Chiusura natalizia"')+
+      '<small>Lascia vuoto per mostrare “Chiusura del centro”. Entrambe le date sono comprese.</small>'+
+      submit('Controlla il periodo'),d=>{
+        if(h.c!==venue||!managers())throw Error('I dati del centro sono cambiati. Riapri la gestione delle chiusure.');
+        if(d.from<h.today||d.from>d.until)throw Error('Controlla il periodo di chiusura.');
+        const clash=c.closures?.find(r=>r.from<=d.until&&r.until>=d.from);
+        if(clash)throw Error('Chiusura già presente nel periodo '+closedDates(clash)+'. Controlla le date.');
+        const rows=impact(d.from,d.until);
+        const confirm=dialog('Conferma la chiusura',
+          '<strong>'+esc(c.name)+' · Tutti i campi</strong>'+note(closedDates(d)+'<br>'+esc(d.reason.trim()||'Chiusura del centro'))+
+          reviewImpact(rows,true)+
+          (rows.length?'<label class="a-check"><input type="checkbox" required name="checked">Ho verificato gli impegni e li mantengo in agenda.</label>':'')+
+          actions('<button class="a-btn" type="button" data-back>Indietro</button>'+submit('Conferma chiusura')),async()=>{
+            if(h.c!==venue||!managers())throw Error('I dati del centro sono cambiati. Riapri la gestione delle chiusure.');
+            await h.run({type:'closure.add',from:d.from,until:d.until,reason:d.reason.trim(),reviewedCount:rows.length,name:closedDates(d)});
+            h.close();h.toast('Chiusura registrata · '+closedDates(d));
+          });
+        confirm.querySelector('[data-back]').onclick=()=>setClosure(d);
+        return false;
+      });
+    const first=form.elements.namedItem('from'),last=form.elements.namedItem('until');
+    first.onchange=()=>{
+      last.min=first.value||h.today;
+      if(last.value<first.value)last.value=first.value;
+    };
+  }
+  function reopen(id) {
+    const r=c.closures?.find(x=>x.id===id),venue=c;
+    if(!managers()||!r||r.until<h.today)return;
+    const period=closedDates({...r,from:r.from<h.today?h.today:r.from});
+    dialog('Revoca chiusura',note(esc(c.name)+' · '+period+'<br>'+esc(r.reason))+
+      '<p>Gli orari liberi torneranno prenotabili. I blocchi dei singoli campi e gli impegni esistenti rimangono invariati.</p>'+
+      submit('Conferma revoca'),async()=>{
+        if(h.c!==venue||!managers())throw Error('I dati del centro sono cambiati. Riapri la gestione delle chiusure.');
+        await h.run({type:'closure.remove',id,name:period});
+        h.close();h.toast('Chiusura revocata · '+period);
+      });
+  }
   function periodPicker() {
     return `<div class="a-row a-rangeline">
       ${btn('prev','', '', '', 'chevronLeft').replace('type=', 'aria-label="Precedente" type=')}
@@ -70,6 +147,7 @@ const adminPanel = (() => {
     </div>`;
   }
   function grid(rows) {
+    const shut=closed(day);
     const holds=c.waitlist.filter(w=>w.date===day&&w.status==='offered'&&w.expiresAt>h.ctx.now)
       .map(w=>({...w,name:'In opzione',status:'block',hold:true,note:'Lista di attesa'}));
     rows=[...rows,...holds];
@@ -80,11 +158,11 @@ const adminPanel = (() => {
       <div class="a-name">Ora</div>${list.map(r=>`<div class="a-name">${esc(r.name)}</div>`).join('')}
       <div class="a-ruler">${times().map(t=>`<div class="a-hour">${t}</div>`).join('')}<div class="a-hour a-last">23:00</div></div>
       ${list.map(r=>`<div class="a-col">
-        ${times().map(t=>`<button type="button" aria-label="${esc(r.name)} ${t}" data-id="${esc(r.id)}" data-time="${t}" class="a-cell" ${r.active?'data-a="slot"':'disabled'}><span>+</span></button>`).join('')}
+        ${times().map(t=>`<button type="button" aria-label="${esc(r.name)} ${t}" data-id="${esc(r.id)}" data-time="${t}" class="a-cell" ${r.active&&!shut?'data-a="slot"':'disabled'}><span>+</span></button>`).join('')}
         ${rows.filter(b=>b.resourceId===r.id).map(b=>{
           const top=(min(b.start)-540)*step/30;
           const height=duration(b)*step/30;
-          return `<button type="button" data-a="${b.hold?'nav':'info'}" data-id="${b.hold?'offers':esc(b.id)}" draggable="${b.status==='confirmed'}"
+          return `<button type="button" data-a="${b.hold?'nav':'info'}" data-id="${b.hold?'offers':esc(b.id)}" draggable="${!shut&&b.status==='confirmed'}"
             class="a-event ${cls(b)} ${height<59?'a-short':''}" style="top:${top+3}px;height:${height-6}px"
             title="${esc([label(b),b.start+'–'+b.end,state(b),b.note].filter(Boolean).join(' · '))}">
             <span>${b.start} – ${b.end}</span><strong>${esc(label(b))}</strong>
@@ -102,12 +180,14 @@ const adminPanel = (() => {
     const real=rows.filter(b=>b.status==='confirmed');
     const pending=c.series.filter(s=>s.status==='pending').length;
     return `<div class="a-split">${periodPicker()}${tabs('view',{day:'Giorno',week:'Settimana',agenda:'Agenda'},view)}</div>
+      ${!week&&closed(day)?closureBanner(closed(day)):''}
+      ${!week&&closed(day)&&real.length?note('La giornata contiene impegni precedenti alla chiusura. Controllali in agenda.'):''}
       ${pending?note(btn('nav','Richieste di abbonamento · '+pending,'series','a-slim','refresh')):''}
       ${stats([['Prenotazioni',real.length],['Ore prenotate',hours(sum(real,duration))],['Incassato',eur(sum(real,b=>b.paid))],['Da incassare',eur(sum(real,due))]])}
       ${week?`<div class="a-week">${arr(7,i=>{
         const date=plus(start,i), group=rows.filter(b=>b.date===date);
         return `<button type="button" class="a-card" data-a="day" data-id="${date}"><strong>${fmt(date,{weekday:'short',day:'numeric',month:'short'})}</strong>
-        <small>${group.length} impegni</small>${group.map(b=>`<span class="a-pill ${cls(b)}">${b.start} · ${esc(field(b))}<br>${esc(label(b))}</span>`).join('')}</button>`;
+        ${closed(date)?badge('Chiuso · '+closed(date).reason,'a-stop'):''}<small>${group.length} impegni</small>${group.map(b=>`<span class="a-pill ${cls(b)}">${b.start} · ${esc(field(b))}<br>${esc(label(b))}</span>`).join('')}</button>`;
       }).join('')}</div>`:view==='agenda'?card(rows.map(bookingLine).join('')||empty('Nessun impegno in questa giornata.')):grid(rows)}
       <p class="a-sub">Orari italiani · 09:00 – 23:00. Seleziona un impegno per modificarlo o spostarlo.</p>`;
   }
@@ -168,12 +248,14 @@ const adminPanel = (() => {
     const real=all.filter(b=>b.status==='confirmed');
     const ids=new Set(c.bookings.filter(b=>!filter||b.resourceId===filter).map(b=>b.id));
     const paid=sum(c.payments.filter(p=>p.date>=a&&p.date<z&&ids.has(p.bookingId)),p=>p.amount);
+    const openDays=days-arr(days,i=>plus(a,i)).filter(closed).length;
     const fields=c.resources.filter(r=>(!filter||filter===r.id)&&(r.active||all.some(b=>b.resourceId===r.id))).map(r=>{
       const rows=real.filter(b=>b.resourceId===r.id);
-      const blocked=sum(all.filter(b=>b.status==='block'&&b.resourceId===r.id),duration);
+      const blocked=sum(all.filter(b=>b.status==='block'&&b.resourceId===r.id&&!closed(b.date)),duration);
       const mins=sum(rows,duration);
-      const capacity=days*840-blocked;
-      return {field:r.name,n:rows.length,h:hours(mins),pct:capacity?Math.round(mins/capacity*100):0,value:sum(rows,b=>b.total)};
+      const capacity=openDays*840-blocked;
+      const used=sum(rows.filter(b=>!closed(b.date)),duration);
+      return {field:r.name,n:rows.length,h:hours(mins),pct:capacity?Math.round(used/capacity*100):0,value:sum(rows,b=>b.total)};
     });
     return {a,z,real,paid,fields};
   }
@@ -186,7 +268,7 @@ const adminPanel = (() => {
       ${btn('csv','Report Comune · CSV','','a-cta','download')}</div></div>
       ${stats([['Prenotazioni',real.length],['Ore utilizzate',hours(sum(real,duration))],['Valore',eur(sum(real,b=>b.total))],['Incassi nel periodo',eur(paid)]])}
       <div class="a-pair a-mobilefull">
-        ${card('<h3>Occupazione per campo</h3><small>Ore prenotate sulle ore disponibili, esclusi i blocchi.</small><br><br>'+fields.map(f=>
+        ${card('<h3>Occupazione per campo</h3><small>La percentuale esclude blocchi e giorni di chiusura.</small><br><br>'+fields.map(f=>
           `<div class="a-split"><strong>${esc(f.field)}</strong><small>${f.h} ore · ${f.pct}%</small></div><div class="a-track"><i style="width:${Math.min(100,f.pct)}%"></i></div>`).join(''))}
         ${card('<h3>Valore prenotazioni</h3><small>Totali registrati, a prescindere dal pagamento.</small><br><br>'+fields.map(f=>
           `<div class="a-split"><strong>${esc(f.field)}</strong><small>${f.n} prenotazioni · ${eur(f.value)}</small></div><div class="a-track"><i style="width:${100*f.value/Math.max(1,...fields.map(x=>x.value))}%;background:var(--green)"></i></div>`).join(''))}
@@ -395,6 +477,13 @@ const adminPanel = (() => {
       }
       const clash=live().find(x=>x.id!==b?.id&&x.date===a.date&&x.resourceId===a.resourceId&&x.start<a.end&&x.end>a.start);
       const n=form.querySelector('[data-conflict]');
+      const shut=closed(a.date);
+      if(shut){
+        n.hidden=false;
+        n.innerHTML=note('Centro chiuso · '+esc(shut.reason))+(multi?note('Questa data sarà esclusa dalla serie.'):'');
+        form.querySelector('button[type=submit]').disabled=!multi;
+        return;
+      }
       n.hidden=!clash;
       if(clash){
         const alt=h.slots({...a,minutes:duration(a)}).sort((x,y)=>Math.abs(min(x)-min(a.start))-Math.abs(min(y)-min(a.start))).slice(0,3);
@@ -469,7 +558,7 @@ const adminPanel = (() => {
   function history() {
     return card(c.audit.map(x=>line(x.action+' · '+x.actor,x.detail||'',esc(stamp(x.at)))).join('')||empty('Nessuna modifica registrata.'));
   }
-  const pages={calendar,cash,series:seriesList,settings,reports,clients,offers,trash,history};
+  const pages={calendar,closures,cash,series:seriesList,settings,reports,clients,offers,trash,history};
   function render(host) {
     h=host; c=h.c; esc=h.esc; eur=h.eur; icon=h.icon;
     if(!h.isStaff)return '';
@@ -478,14 +567,14 @@ const adminPanel = (() => {
       key=ctx;day=h.today;page='calendar';zoom=44;filter='';range='month';scroll=null;
       view=matchMedia('(max-width: 700px)').matches?'agenda':'day';
     }
-    const nav=Object.entries(screens).filter(([id])=>id!=='settings'||managers());
+    const nav=Object.entries(screens).filter(([id])=>!['settings','closures'].includes(id)||managers());
     const links=btn('go','Assistente','assistant','a-slim','sparkles')+
       (managers()?btn('go','Importa BGT','import','a-slim','download'):'')+
       btn('go',h.u.role==='owner'?'Accessi':'Centro','settings','a-slim','shield');
     return `<section class="adm a-stack" id="a-office">
       <div class="a-mobile-nav"><select class="a-input" data-a-page aria-label="Sezione gestionale">${nav.map(([id,[t]])=>opt(id,t,page)).join('')}</select></div>
       <nav class="a-tools a-desktop-nav" aria-label="Gestione campi">${nav.map(([id,[t,s]])=>btn('nav',t,id,'a-tab '+(page===id?'a-on':''),s)).join('')}</nav>
-      <div class="a-split"><h2 class="a-h">${screens[page][0]}</h2>${page==='calendar'?btn('new','Prenotazione','','a-cta','plus'):page==='series'?btn('newSeries','Abbonamento','','a-cta','plus'):''}</div>
+      <div class="a-split"><h2 class="a-h">${screens[page][0]}</h2>${page==='calendar'?(closed(day)&&view!=='week'?badge('Chiuso','a-stop'):btn('new','Prenotazione','','a-cta','plus')):page==='closures'?btn('newClosure','Nuova chiusura','','a-cta','plus'):page==='series'?btn('newSeries','Abbonamento','','a-cta','plus'):''}</div>
       ${pages[page]()}
       <div class="a-row">${links}</div></section>`;
   }
@@ -505,7 +594,9 @@ const adminPanel = (() => {
       case 'today':day=h.today;scroll=null;break;
       case 'view':view=id;scroll=null;break;
       case 'range':range=id;break;
-      case 'day':day=id;view=matchMedia('(max-width: 700px)').matches?'agenda':'day';scroll=null;break;
+      case 'newClosure':return setClosure();
+      case 'reopen':return reopen(id);
+      case 'day':page='calendar';day=id;view=matchMedia('(max-width: 700px)').matches?'agenda':'day';scroll=null;break;
       case 'zoom':{
         const n=Math.max(32,Math.min(68,zoom+Number(id)));
         if(scroll)scroll.top=scroll.top*n/zoom;

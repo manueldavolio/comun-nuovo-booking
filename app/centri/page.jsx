@@ -41,6 +41,7 @@ export default function Courts(){
     <meta name="mobile-web-app-capable" content="yes"/>
     <link rel="stylesheet" href="/centri/base.css"/>
     <link rel="stylesheet" href="/centri/admin.css"/>
+    <link rel="stylesheet" href="/centri/games.css"/>
     <link rel="stylesheet" href="/centri/team.css"/>
     <link rel="stylesheet" href="/centri/manage.css"/>
     <link rel="stylesheet" href="/centri/network.css"/>
