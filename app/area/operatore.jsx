@@ -1,0 +1,340 @@
+"use client";
+
+import {useCallback,useEffect,useRef,useState} from "react";
+import {logout,loginPage} from "../gioca/account";
+import {brand} from "../gioca/brand.mjs";
+import {icons} from "../../public/centri/icons.mjs";
+import "./operatore.css";
+
+const euro=new Intl.NumberFormat("it-IT",{style:"currency",currency:"EUR",minimumFractionDigits:0});
+const money=cents=>euro.format(cents/100);
+const dateText=date=>new Date(date+"T12:00Z").toLocaleDateString("it-IT",{weekday:"short",day:"numeric",month:"short",year:"numeric",timeZone:"Europe/Rome"});
+const move=(date,n)=>new Date(Date.parse(date)+n*86400000).toISOString().slice(0,10);
+const minute=t=>Number(t.slice(0,2))*60+Number(t.slice(3,5));
+const hour=n=>String(Math.floor(n/60)).padStart(2,"0")+":"+(n%60?"30":"00");
+const times=Array.from({length:29},(_,i)=>hour(540+i*30));
+const due=b=>Math.max(0,b.total-b.paid);
+const span=b=>b.start+"–"+b.end;
+const isBooking=b=>b.status==="confirmed"&&!!b.id;
+const centerId="comun-nuovo";
+function Icon({name,size=18}){
+  return <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" dangerouslySetInnerHTML={{__html:icons[name]}}/>;
+}
+function Sheet({title,children,close,busy}){
+  const dialog=useRef(null);
+  useEffect(()=>{
+    const d=dialog.current;
+    d.showModal();
+    return ()=>d.close();
+  },[]);
+  return <dialog ref={dialog} aria-labelledby="op-title" onCancel={e=>{e.preventDefault();if(!busy)close()}}>
+    <div className="op-row op-sheet-head">
+      <h2 id="op-title">{title}</h2>
+      <button type="button" className="op-square" aria-label="Chiudi" onClick={close} disabled={busy}><Icon name="close"/></button>
+    </div>
+    {children}
+  </dialog>;
+}
+function Customer({booking:b}){
+  return <>
+    <strong>{b.name}</strong>
+    {b.phone&&<a href={"tel:"+b.phone.replace(/[^\d+]/g,"")}><Icon name="phone" size={15}/>{b.phone}</a>}
+  </>;
+}
+function Agenda({fields,items,inspect}){
+  if(!items.length)return <p className="op-empty">Nessun impegno in questa fascia.</p>;
+  return <div className="op-list">{items.map((b,i)=>{
+    const real=isBooking(b);
+    return <article className={"op-entry"+(real?"":" op-block")} key={b.id||i}>
+      <div>
+        <div className="op-hour">{span(b)}</div>
+        <div className="op-field">{fields.find(f=>f.id===b.resourceId)?.name}{b.sport&&" · "+b.sport}</div>
+      </div>
+      {real?<>
+        <div className="op-customer"><Customer booking={b}/></div>
+        <div className="op-price">
+          <strong>{money(b.total)}</strong>
+          {due(b)>0
+            ? <>{b.paid>0&&<small>Restano {money(due(b))}</small>}<button type="button" className="op-soft" aria-label={"Segna pagato · "+b.name+" · "+span(b)+" · "+money(due(b))} onClick={()=>inspect(b)}>Segna pagato</button></>
+            : <span className="op-paid"><Icon name="check" size={15}/>Pagato</span>}
+        </div>
+      </>:<span>Non disponibile</span>}
+    </article>;
+  })}</div>;
+}
+
+function Grid({fields,items,morning,create,inspect,closed}){
+  const first=morning?540:960;
+  const slots=times.filter(t=>minute(t)>=first&&t<"23:00");
+  return <div className="op-grid-scroll" role="region" aria-label="Calendario dei campi" tabIndex={0}>
+    <div className="op-grid" style={{gridTemplateColumns:"54px repeat("+fields.length+", minmax(152px, 1fr))"}}>
+      <div className="op-axis"><strong>Ora</strong>{slots.map(t=><span key={t}>{t}</span>)}</div>
+      {fields.map(f=>{
+        const entries=items.filter(b=>b.resourceId===f.id);
+        return <div className="op-column" key={f.id}>
+          <strong title={f.name}>{f.name}</strong>
+          <div className="op-track">
+            {slots.map(t=>{
+              const available=!closed&&f.sports.length>0&&t<="22:00"&&!entries.some(b=>minute(b.start)<minute(t)+60&&b.end>t);
+              return <div className="op-cell" key={t}>{available&&<button type="button" onClick={()=>create(f,t)} aria-label={"Prenota "+f.name+" alle "+t}><Icon name="plus" size={16}/></button>}</div>;
+            })}
+            {entries.map((b,i)=>{
+              const top=Math.max(first,minute(b.start)),bottom=Math.min(1380,minute(b.end));
+              if(bottom<=top)return null;
+              const real=isBooking(b), position={top:(top-first)*2+"px",height:(bottom-top)*2+"px"};
+              return real?<button type="button" key={b.id} className={"op-slot"+(due(b)?"":" op-settled")} style={position} onClick={()=>inspect(b)}>
+                <span>{span(b)}</span><strong>{b.name}</strong><span>{due(b)?"Da pagare "+money(due(b)):"Pagato"}</span>
+              </button>:<div key={i} style={position} className="op-slot op-block"><span>{span(b)}</span>Non disponibile</div>;
+            })}
+          </div>
+        </div>;
+      })}
+    </div>
+  </div>;
+}
+function BookingForm({day,initial,busy,run,error,clear}){
+  const [draft,setDraft]=useState(initial);
+  const [quote,setQuote]=useState(null);
+  const field=day.resources.find(f=>f.id===draft.resourceId);
+  const ends=times.filter(t=>minute(t)-minute(draft.start)>=60&&minute(t)-minute(draft.start)<=600);
+  function edit(changes){clear();setDraft({...draft,...changes})}
+  async function submit(e){
+    e.preventDefault();
+    if(busy)return;
+    const {resourceId,sport,start,end,name,phone}=draft;
+    const slot={date:day.date,resourceId,sport,start,end};
+    if(quote){
+      await run({type:"book",...slot,name:name.trim(),phone:phone.trim(),expectedTotal:quote.total},quote.revision);
+      return;
+    }
+    const result=await run({type:"quote",...slot},day.revision);
+    if(result)setQuote(result);
+  }
+  return <form onSubmit={submit}>
+    <p className="op-date-title">{dateText(day.date)}</p>
+    {quote?<div className="op-summary">
+      <strong>{field.name} · {draft.sport}</strong>
+      <span>{span(draft)}</span>
+      <div className="op-customer"><Customer booking={draft}/></div>
+      <div className="op-row"><span>Prezzo</span><strong>{money(quote.total)}</strong></div>
+    </div>:<fieldset disabled={busy}>
+      <label>Campo<select value={draft.resourceId} onChange={e=>{
+        const next=day.resources.find(f=>f.id===e.target.value);
+        edit({resourceId:next.id,sport:next.sports[0]});
+      }}>{day.resources.filter(f=>f.sports.length).map(f=><option key={f.id} value={f.id}>{f.name}</option>)}</select></label>
+      <label>Sport<select value={draft.sport} onChange={e=>edit({sport:e.target.value})}>{field.sports.map(s=><option key={s}>{s}</option>)}</select></label>
+      <div className="op-times">
+        <label>Inizio<select value={draft.start} onChange={e=>{
+          const start=e.target.value;
+          const duration=minute(draft.end)-minute(draft.start);
+          edit({start,end:hour(Math.min(1380,minute(start)+duration))});
+        }}>{times.slice(0,-2).map(t=><option key={t}>{t}</option>)}</select></label>
+        <label>Fine<select value={draft.end} onChange={e=>edit({end:e.target.value})}>{ends.map(t=><option key={t}>{t}</option>)}</select></label>
+      </div>
+      <label>Nome e cognome<input autoComplete="off" maxLength={70} required pattern=".*\S.*" value={draft.name} onChange={e=>edit({name:e.target.value})}/></label>
+      <label>Telefono <small>(facoltativo)</small><input type="tel" autoComplete="off" maxLength={30} value={draft.phone} onChange={e=>edit({phone:e.target.value})}/></label>
+    </fieldset>}
+    {error&&<p role="alert">{error}</p>}
+    <button className="op-primary" type="submit" disabled={busy}>{busy?"Attendi…":quote?"Conferma prenotazione":"Calcola prezzo"}</button>
+    {quote&&<button type="button" onClick={()=>{clear();setQuote(null)}} disabled={busy}>Modifica i dati</button>}
+  </form>;
+}
+function PaymentForm({day,booking:b,busy,run,error,clear}){
+  const [method,setMethod]=useState("");
+  const remaining=due(b);
+  return <form onSubmit={e=>{
+    e.preventDefault();
+    if(!busy&&remaining&&method)run({type:"pay",date:day.date,id:b.id,method,expectedDue:remaining},day.revision);
+  }}>
+    <p className="op-date-title">{dateText(day.date)}</p>
+    <div className="op-summary">
+      <strong>{day.resources.find(f=>f.id===b.resourceId)?.name} · {b.sport}</strong><span>{span(b)}</span>
+      <div className="op-customer"><Customer booking={b}/></div>
+      <div className="op-row"><span>Prezzo</span><strong>{money(b.total)}</strong></div>
+      {b.paid>0&&<div className="op-row"><span>Già pagato</span><strong>{money(b.paid)}</strong></div>}
+      {remaining>0?<div className="op-row"><span>Da pagare</span><strong>{money(remaining)}</strong></div>:<span className="op-paid">Pagato</span>}
+    </div>
+    {remaining>0&&<>
+      {b.needsCheck&&<p className="op-closed" role="note"><strong>Prenotazione dal vecchio gestionale.</strong> Prima di incassare, verifica che il cliente non abbia già pagato.</p>}
+      <fieldset disabled={busy}>
+        <legend>Come hai ricevuto il pagamento?</legend>
+        <div className="op-times">{[["cash","Contanti"],["card","POS"]].map(([value,label])=>
+          <button type="button" aria-pressed={method===value} className="op-method" key={value} onClick={()=>{clear();setMethod(value)}}>{label}</button>)}</div>
+      </fieldset>
+      <p className="op-note">Conferma solo dopo aver ricevuto il pagamento al centro.</p>
+      {error&&<p role="alert">{error}</p>}
+      <button className="op-primary" type="submit" disabled={busy||!method}>{busy?"Attendi…":"Conferma incasso di "+money(remaining)}</button>
+    </>}
+  </form>;
+}
+
+export default function Operatore({account}){
+  const [day,setDay]=useState(null);
+  const [filter,setFilter]=useState("");
+  const [grid,setGrid]=useState(false);
+  const [morning,setMorning]=useState(false);
+  const [busy,setBusy]=useState(false);
+  const [sheet,setSheet]=useState(null);
+  const [error,setError]=useState("");
+  const [notice,setNotice]=useState("");
+  const [revoked,setRevoked]=useState(false);
+  const current=useRef(null),open=useRef(false),active=useRef(null);
+  function close(){
+    open.current=false;setSheet(null);setError("");
+  }
+  function show(data){
+    if(active.current&&!active.current.silent)return;
+    active.current?.abort();active.current=null;
+    open.current=true;setNotice("");setError("");setSheet(data);
+  }
+  const run=useCallback(async function send(action,revision,silent=false){
+    if(active.current||silent&&open.current)return;
+    const task=new AbortController();
+    task.silent=silent;
+    active.current=task;
+    if(!silent){setBusy(true);setError("");setNotice("")}
+    const timer=setTimeout(()=>task.abort(),18000);
+    let status=0;
+    try{
+      const response=await fetch("/api/portale/area",{
+        method:"POST",credentials:"same-origin",cache:"no-store",signal:task.signal,
+        headers:{"Content-Type":"application/json","X-Tap-Profile":account.id},
+        body:JSON.stringify({workspace:"operator",centerId,revision,action})
+      });
+      if(active.current!==task)return;
+      status=response.status;
+      if(status===401||status===403){
+        current.current=null;setDay(null);close();setRevoked(true);setNotice("");
+        if(status===401)loginPage();
+        return;
+      }
+      const result=await response.json().catch(()=>null);
+      if(active.current!==task)return;
+      if(status===400&&action.type==="day"&&action.date){
+        // The venue's local date may have rolled over while the desk was open.
+        active.current=null;
+        setDay(null);
+        return await send({type:"day"});
+      }
+      if(status===409){
+        close();setDay(null);
+        active.current=null;
+        const fresh=await send({type:"day",date:action.date});
+        if(fresh)setError("Il calendario è cambiato. Controlla la giornata aggiornata e ripeti l’operazione.");
+        return;
+      }
+      if(!response.ok||result?.error)throw Error(result?.error||"Operazione non riuscita.");
+      if(!Number.isInteger(result?.revision)||action.type==="quote"&&(!Number.isSafeInteger(result.total)||result.total<0))throw Error("Risposta non valida. Ricarica la giornata.");
+      if(action.type==="quote")return result;
+      if(!result.date||!Array.isArray(result.resources)||!Array.isArray(result.bookings))throw Error("Giornata non disponibile.");
+      current.current=result.date;setDay(result);
+      setFilter(value=>result.resources.some(f=>f.id===value)?value:"");
+      if(action.type==="book"||action.type==="pay"){
+        close();
+        if(action.type==="book"){
+          setFilter(action.resourceId);
+          if(action.start<"16:00")setMorning(true);
+        }
+        setNotice(action.type==="book"?"Prenotazione confermata.":"Pagamento registrato.");
+      }else if(!silent)setError("");
+      return result;
+    }catch(e){
+      if(active.current!==task)return;
+      if((!status||status>=500||status===200)&&["book","pay"].includes(action.type)){
+        close();setDay(null);
+        setError("Non è stato possibile verificare l’esito. Ricarica la giornata e controlla la prenotazione prima di riprovare.");
+      }else setError(status?e.message:"Connessione non disponibile. Riprova tra poco.");
+    }finally{
+      clearTimeout(timer);
+      if(active.current===task){active.current=null;setBusy(false)}
+    }
+  },[account.id]);
+  useEffect(()=>{
+    document.title="Agenda operatore · "+brand.name;
+    function refresh(){
+      if(!document.hidden&&!open.current&&current.current)run({type:"day",date:current.current},undefined,true);
+    }
+    run({type:"day"});
+    const interval=setInterval(refresh,30000);
+    window.addEventListener("focus",refresh);
+    document.addEventListener("visibilitychange",refresh);
+    return ()=>{
+      clearInterval(interval);
+      window.removeEventListener("focus",refresh);
+      document.removeEventListener("visibilitychange",refresh);
+      active.current?.abort();active.current=null;
+    };
+  },[run]);
+  const last=day&&move(day.today,365);
+  const fields=day?.resources.filter(f=>!filter||f.id===filter)||[];
+  const items=day?.bookings.filter(b=>!filter||b.resourceId===filter).sort((a,b)=>a.start.localeCompare(b.start))||[];
+  const early=items.filter(b=>b.end<="16:00");
+  const late=items.filter(b=>b.end>"16:00");
+  const disabled=busy||!!day?.closure||!fields.some(f=>f.sports.length);
+  function create(f=fields.find(f=>f.sports.length),start="16:00"){
+    if(disabled||!f)return;
+    show({initial:{resourceId:f.id,sport:f.sports[0],start,end:hour(minute(start)+60),name:"",phone:""}});
+  }
+  function inspect(b){show({booking:b})}
+  function select(date){
+    if(!date||!day||date<day.today||date>last||busy)return;
+    if(active.current?.silent){active.current.abort();active.current=null}
+    run({type:"day",date});
+  }
+  const formProps={day,busy,run,error,clear:()=>setError("")};
+  const logo=<><img src={brand.mark} width="32" alt=""/><span>{brand.name}</span></>;
+  return <div className="op">
+    <header><div className="op-wrap op-row">
+      {account.desk?<div className="op-logo">{logo}</div>:<a className="op-logo" href="/" aria-label={brand.name+" home"}>{logo}</a>}
+      <nav>{!account.desk&&<a href="/area?vista=centri">Centri</a>}
+        <button type="button" onClick={()=>logout().catch(e=>setError(e.message))}><Icon name="logout" size={16}/>Esci</button>
+      </nav>
+    </div></header>
+    <main className="op-wrap" aria-busy={busy&&!sheet}>
+      <div className="op-heading">
+        <div><p className="op-tag">Area operatore</p><h1>{day?.name||"Agenda"}</h1></div>
+        {day&&<button type="button" className="op-primary" disabled={disabled} onClick={()=>create()}><Icon name="plus"/>Nuova prenotazione</button>}
+      </div>
+      {revoked?<p role="alert">Non hai più accesso a questa agenda. Torna ai centri per verificare le tue autorizzazioni.</p>:<>
+        {!sheet&&error&&<div role="alert">{error}<button type="button" disabled={busy} onClick={()=>run({type:"day",date:current.current||undefined})}>Ricarica la giornata</button></div>}
+        {notice&&<p className="op-notice" role="status"><Icon name="check"/>{notice}</p>}
+        {!day&&!error&&<p role="status">Caricamento dell’agenda…</p>}
+        {day&&<>
+          <div className="op-toolbar">
+            <div className="op-date">
+              <button type="button" className="op-square" aria-label="Giorno precedente" disabled={busy||day.date<=day.today} onClick={()=>select(move(day.date,-1))}><Icon name="chevronLeft"/></button>
+              <label><Icon name="calendar"/><span aria-live="polite">{dateText(day.date)}</span>
+                <input type="date" aria-label="Data dell’agenda" value={day.date} disabled={busy} min={day.today} max={last} onChange={e=>select(e.target.value)} onClick={e=>{try{e.currentTarget.showPicker?.()}catch{}}}/>
+              </label>
+              <button type="button" className="op-square" aria-label="Giorno successivo" disabled={busy||day.date>=last} onClick={()=>select(move(day.date,1))}><Icon name="chevronRight"/></button>
+              <button type="button" disabled={busy} onClick={()=>select(day.today)}>Oggi</button>
+            </div>
+            <div className="op-switch" role="group" aria-label="Vista">
+              <button type="button" aria-pressed={!grid} onClick={()=>setGrid(false)}><Icon name="list"/>Agenda</button>
+              <button type="button" aria-pressed={grid} onClick={()=>setGrid(true)}><Icon name="calendar"/>Giornata</button>
+              <button type="button" className="op-square" aria-label="Aggiorna giornata" disabled={busy} onClick={()=>select(day.date)}><Icon name="refresh"/></button>
+            </div>
+          </div>
+          <div className="op-chips" role="group" aria-label="Filtra per campo">
+            <button type="button" aria-pressed={!filter} onClick={()=>setFilter("")}>Tutti i campi</button>
+            {day.resources.map(f=><button type="button" key={f.id} aria-pressed={filter===f.id} onClick={()=>setFilter(f.id)}>{f.name}</button>)}
+          </div>
+          {day.closure&&<p className="op-closed"><strong>Centro chiuso</strong> · {day.closure}</p>}
+          <button type="button" className="op-morning" aria-expanded={morning} onClick={()=>setMorning(!morning)}>
+            <Icon name="sun"/><strong>Mattina</strong> 09:00–16:00
+            <Icon name={morning?"minus":"plus"}/>
+          </button>
+          {grid&&fields.length?<Grid {...{fields,items,morning,create,inspect}} closed={!!day.closure||busy}/>:<>
+            {morning&&<Agenda fields={fields} items={early} inspect={inspect}/>}
+            <h2 className="op-late">Dalle 16:00 alle 23:00</h2>
+            <Agenda fields={fields} items={late} inspect={inspect}/>
+          </>}
+        </>}
+      </>}
+    </main>
+    {sheet&&day&&<Sheet title={sheet.booking?(due(sheet.booking)?"Segna pagato":"Prenotazione"):"Nuova prenotazione"} close={close} busy={busy}>
+      {sheet.booking?<PaymentForm {...formProps} booking={sheet.booking}/>:<BookingForm {...formProps} initial={sheet.initial}/>}
+    </Sheet>}
+  </div>;
+}
+

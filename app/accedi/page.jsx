@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { observeAccount, enter, signIn, sendCode, confirmCode, logout } from "../gioca/account";
+import { observeAccount, enter, signIn, sendCode, confirmCode, logout, operatorAgenda } from "../gioca/account";
 import { brand } from "../gioca/brand.mjs";
 import "./accesso.css";
 
@@ -43,6 +43,7 @@ export default function Accesso() {
   const signup = mode === "registrati";
   const needsCode = signup || mode === "recupero";
   const director = account?.role === "admin";
+  const operator = !director && account?.operatorOnly === true;
   const title = account ? (newCenter ? "Registra il tuo centro" : "Il tuo account")
     : verify ? (signup ? "Completa la registrazione" : "Scegli una nuova password")
     : signup && newCenter ? "Registra il tuo centro" : headings[mode];
@@ -52,11 +53,13 @@ export default function Accesso() {
     const selected = query.get("modo");
     const creating = query.get("centro") === "nuovo";
     setNewCenter(creating);
-    const initial = creating || query.get("vista") === "centri" || selected === "gestore" ? "gestore" : "giocatore";
+    const initial = creating || ["centri","operatore"].includes(query.get("vista")) || selected === "gestore" ? "gestore" : "giocatore";
     setMode(Object.hasOwn(headings, selected) ? selected : initial);
     setReturnMode(initial);
     return observeAccount(value => {
-      if (!submitting.current) setAccount(value);
+      if (submitting.current) return;
+      setAccount(value);
+      if (value?.desk === true) location.replace(operatorAgenda);
     });
   }, []);
 
@@ -73,7 +76,13 @@ export default function Accesso() {
       url.searchParams.delete("centro");
       setNewCenter(false);
     }
-    if (next === "giocatore") url.searchParams.delete("modo");
+    if (next === "giocatore") {
+      url.searchParams.delete("modo");
+      if (["centri","operatore"].includes(url.searchParams.get("vista"))) {
+        url.searchParams.delete("vista");
+        url.searchParams.delete("center");
+      }
+    }
     else url.searchParams.set("modo", next);
     history.replaceState(history.state, "", url);
     setMode(next);
@@ -111,7 +120,8 @@ export default function Accesso() {
     }
   }
 
-  const action = account ? (newCenter ? "Inserisci i dati del centro" : "Continua")
+  if(account?.desk===true)return <div className="ta"><main><section><a href={operatorAgenda}>Apri agenda</a></section></main></div>;
+  const action = account ? (operator && manager ? "Apri agenda" : newCenter ? "Inserisci i dati del centro" : "Continua")
     : manager ? (newCenter ? "Accedi e registra il centro" : "Entra nel gestionale") : !needsCode ? "Accedi" :
     !verify ? "Invia codice" : signup ? "Crea account" : "Salva la nuova password";
 
@@ -131,7 +141,7 @@ export default function Accesso() {
           </div>}
           <h1 id="ta-title" ref={heading} tabIndex={-1}>{title}</h1>
           {account ? <p>Hai effettuato l’accesso{account.name && <> come <strong>{account.name}</strong></>}.{newCenter && " Puoi usare questo account per registrare il centro."}</p>
-            : manager ? <p>{newCenter ? "Usa il tuo account Tap&Play per registrare la struttura." : "Usa la tua email e la tua password Tap&Play per gestire i centri a cui hai accesso."}</p>
+            : manager ? <p>{newCenter ? "Usa il tuo account Tap&Play per registrare la struttura." : "Inserisci l’email e la password del tuo account gestore o operatore."}</p>
             : verify ? <p role="status">Inserisci il codice ricevuto su <strong>{email}</strong> per verificare il tuo account.</p>
             : signup && newCenter ? <p>Verifica la tua email con un codice. Dopo aver creato il tuo account potrai inserire i dati del centro.</p>
             : needsCode ? <p>Ti invieremo un codice via email per verificare il tuo account.</p>
@@ -158,9 +168,9 @@ export default function Accesso() {
               <button className="ta-submit" type="submit">{busy ? "Attendi…" : action}</button>
               {account ? <>
                 <nav className="ta-links" aria-label="Aree personali">
-                  <a href="/area?vista=centri">{director ? "Direzione Tap&Play" : account.managed ? "Gestisci i tuoi centri" : "Area gestore"}</a>
+                  {operator ? !manager && <a href={operatorAgenda}>Agenda operatore</a> : <a href="/area?vista=centri">{director ? "Direzione Tap&Play" : account.managed ? "Gestisci i tuoi centri" : "Area gestore"}</a>}
                   <a href="/area?vista=mine">Le mie prenotazioni</a>
-                  {!newCenter && <a href="/accedi?modo=registrati&centro=nuovo">Registra il tuo centro</a>}
+                  {!newCenter && !operator && <a href="/accedi?modo=registrati&centro=nuovo">Registra il tuo centro</a>}
                 </nav>
                 <button type="submit" value="logout">Esci</button>
               </>

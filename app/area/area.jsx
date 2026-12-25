@@ -1,13 +1,15 @@
 "use client";
 
 import {useEffect,useState} from "react";
-import {session,loginPage,logout} from "../gioca/account";
+import {session,loginPage,logout,operatorAgenda} from "../gioca/account";
 import Centri from "./centri";
+import Operatore from "./operatore";
 import "./area.css";
 
 const styles=["base","admin","games","team","manage","network","onboard","food","studio","finance"];
 export default function Area(){
   const [dashboard,setDashboard]=useState(null);
+  const [operator,setOperator]=useState(null);
   const [failed,setFailed]=useState(false);
   useEffect(()=>{
     let active=true;
@@ -16,13 +18,15 @@ export default function Area(){
       window.dispatchEvent(new Event("stop-centri"));
       delete window.courtsAuth;
     }
-    function onStorage(e){
-      if(e.key==="tap-session-changed"){
-        reset();
-        location.reload();
-      }
+    function reload(){
+      active=false;
+      reset();
+      setOperator(null);
+      setDashboard(null);
+      location.reload();
     }
-    function onShow(e){if(e.persisted&&new URLSearchParams(location.search).get("vista")==="centri")location.reload()}
+    function onStorage(e){if(e.key==="tap-session-changed")reload()}
+    function onShow(e){if(e.persisted)reload()}
     window.addEventListener("pageshow",onShow);
     window.addEventListener("storage",onStorage);
     session().then(account=>{
@@ -31,8 +35,16 @@ export default function Area(){
       const params=new URLSearchParams(location.search);
       const view=params.get("vista");
       const staff=["admin","settings","finance","kitchen","assistant","studio","import","staff-profile"].includes(view);
+      const personalOperator=account.role!=="admin"&&account.operatorOnly===true;
+      if(account.desk===true||personalOperator&&(staff||!view||view==="operatore")||
+        view==="operatore"&&params.get("center")==="comun-nuovo"&&(account.managed||account.role==="admin")){
+        if(location.pathname+location.search+location.hash!==operatorAgenda)
+          history.replaceState(history.state,"",operatorAgenda);
+        setOperator(account);
+        return;
+      }
       const initialNew=params.get("centro")==="nuovo";
-      if(initialNew||view==="centri"||(!view&&account.managed)||(staff&&(!account.managed||!params.has("center")))){
+      if(initialNew||view==="centri"||view==="operatore"||(!view&&account.managed)||(staff&&(!account.managed||!params.has("center")))){
         setDashboard({account,initialNew});
         return;
       }
@@ -52,6 +64,7 @@ export default function Area(){
       reset();
     };
   },[]);
+  if(operator)return <Operatore account={operator}/>;
   if(dashboard)return <Centri {...dashboard}/>;
   return <>
     {styles.map(style=><link key={style} rel="stylesheet" href={"/centri/"+style+".css"}/>)}

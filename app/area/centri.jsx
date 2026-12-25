@@ -6,9 +6,9 @@ import {brand} from "../gioca/brand.mjs";
 import {icons} from "../../public/centri/icons.mjs";
 import "./centri.css";
 
-const roles={owner:"Titolare",manager:"Responsabile",staff:"Staff",admin:"Super Admin",player:"Giocatore"};
+const roles={owner:"Titolare",manager:"Responsabile",staff:"Staff",operator:"Operatore",admin:"Super Admin",player:"Giocatore"};
 const states={pending:"In verifica",approved:"Approvato",rejected:"Da correggere",suspended:"Sospeso"};
-const actions={approved:"Approva",rejected:"Rifiuta",suspended:"Sospendi",resubmit:"Invia di nuovo",commission:"Modifica commissione"};
+const actions={approved:"Approva",rejected:"Rifiuta",suspended:"Sospendi",resubmit:"Invia di nuovo",commission:"Modifica commissione",operators:"Operatori"};
 const sports=["Calcetto","Calcio a 7","Calcio","Padel","Tennis","Pickleball","Basket","Pallavolo","Beach volley","Badminton"];
 const currency=new Intl.NumberFormat("it-IT",{style:"currency",currency:"EUR",minimumFractionDigits:0});
 const money=n=>currency.format((n??0)/100);
@@ -109,27 +109,134 @@ function Fields({fields,onChange}){
   </>;
 }
 
-function ActionDialog({action,close,save}){
+function Operators({item,selected,select,deskAction,onDesk}){
+  if(deskAction)return <div className="tc-stack">
+    <h3>{deskAction==="desk.disable"?"Disattivare l’account del bar?":"Rigenerare la password del bar?"}</h3>
+    <p>{item.desk.email}</p>
+    <p>La conferma scollega tutti i dispositivi del bar. La password attuale smetterà di funzionare.</p>
+  </div>;
+  if(selected)return <div className="tc-stack">
+    <h3>Revocare l’accesso a {selected.name}?</h3>
+    <p>{selected.email}</p>
+    <p>L’operatore perderà l’accesso all’agenda di {item.name}. Le prenotazioni resteranno valide.</p>
+  </div>;
+  return <>
+    <div><h3>{item.name}</h3>
+      <p>Gli operatori possono inserire prenotazioni e segnarle come pagate. La contabilità rimane riservata alla direzione.</p>
+    </div>
+    {item.desk&&<section className="tc-desk tc-stack">
+      <div>
+        <div className="tc-spread"><h3>Account del bar</h3>
+          <span className={"tc-state "+(item.desk.active?"live":"")}>{item.desk.active?"Attivo":"Inattivo"}</span>
+        </div>
+        <strong>{item.desk.email}</strong>
+      </div>
+      <p>Usa questa email in <a href="/accedi?modo=gestore">Accesso gestore</a> sul dispositivo del bar. La cronologia mostrerà il nome del bar. Per distinguere i dipendenti, usa gli accessi personali.</p>
+      <div className="tc-row">
+        <button type="button" className="tc-button" onClick={()=>onDesk("desk.rotate")}>{item.desk.active?"Rigenera password":"Genera password"}</button>
+        {item.desk.active&&<button type="button" className="tc-link tc-red" onClick={()=>onDesk("desk.disable")}>Disattiva</button>}
+      </div>
+    </section>}
+    <div className="tc-roster">
+      <h3>Accessi personali</h3>
+      {item.operators?.length?item.operators.map(row=><div key={row.id} className="tc-spread">
+        <div><strong>{row.name}</strong><p>{row.email}</p>
+          <span className={"tc-state "+(row.active?"live":"pending")}>{row.active?"Abilitato":"In attesa di registrazione"}</span>
+        </div>
+        <button type="button" className="tc-link tc-red" onClick={()=>select(row)}>Revoca</button>
+      </div>):<p>Nessun operatore aggiunto.</p>}
+    </div>
+    <div><h3>Nuovo operatore</h3>
+      <p>Ogni dipendente usa il proprio account su tapandplay.it. Se deve registrarsi, usa l’email indicata qui. Poi sceglie <strong>Accesso gestore</strong>.</p>
+    </div>
+    <div className="tc-pair">
+      <label>Nome e cognome<input name="name" autoComplete="off" required maxLength={70}/></label>
+      <label>Email personale<input type="email" name="email" autoComplete="off" required maxLength={254}/></label>
+    </div>
+    <p>Avvisa tu il dipendente. Il portale non invia inviti automatici e non serve condividere password.</p>
+  </>;
+}
+
+function ActionDialog({action,close,save,reload}){
   const {type,item}=action,creating=type==="apply",commission=type==="commission";
   const reason=type==="rejected"||type==="suspended";
+  const operators=type==="operators";
+  const [selected,setSelected]=useState(null);
   const ref=useRef(null),lock=useRef(false);
+  const secret=useRef(null);
+  const [deskAction,setDeskAction]=useState(null);
+  const [revealed,setRevealed]=useState(false),[copied,setCopied]=useState(false);
   const [fields,setFields]=useState([blankField()]);
   const [busy,setBusy]=useState(false),[error,setError]=useState("");
+  const select=row=>{setSelected(row);setDeskAction(null);setError("");ref.current?.scrollTo(0,0)};
+  function dismiss(){
+    if(lock.current)return;
+    if(secret.current)secret.current.textContent="";
+    close();
+    if(revealed)reload();
+  }
   useEffect(()=>{
     const dialog=ref.current;
+    const box=secret.current;
+    const clear=()=>{if(box)box.textContent=""};
+    window.addEventListener("pagehide",clear);
     dialog.showModal();
-    return ()=>dialog.close();
+    return ()=>{clear();window.removeEventListener("pagehide",clear);dialog.close()};
   },[]);
+  async function copy(){
+    if(!secret.current?.textContent)return;
+    try{
+      await navigator.clipboard.writeText(secret.current.textContent);
+      setError("");
+      setCopied(true);
+    }catch{setError("Seleziona e copia la password manualmente.")}
+  }
+  async function onDesk(type,confirmed=false){
+    if(lock.current||revealed||!item?.desk)return;
+    setError("");
+    if(item.desk.active&&!confirmed){
+      setDeskAction(type);
+      ref.current?.scrollTo(0,0);
+      return;
+    }
+    lock.current=true;
+    setBusy(true);
+    try{
+      const result=await save({type,id:item.id,version:item.desk.version});
+      if(type==="desk.rotate"&&secret.current){
+        if(!result?.password)throw Error("Password non disponibile. Ricarica l’elenco e riprova.");
+        secret.current.textContent=result.password;
+        setRevealed(true);
+        ref.current?.scrollTo(0,0);
+      }
+    }catch(err){
+      setError(err.message);
+    }finally{
+      lock.current=false;
+      setBusy(false);
+    }
+  }
   async function submit(event){
     event.preventDefault();
-    if(lock.current)return;
+    if(lock.current||revealed)return;
+    if(deskAction)return onDesk(deskAction,true);
     const form=new FormData(event.currentTarget);
     lock.current=true;
     setError("");
     setBusy(true);
     try{
       const payload=creating?application(form,fields):{type,id:item.id,revision:item.revision};
-      if(commission){
+      if(operators){
+        if(selected){
+          payload.type="operator.remove";
+          payload.operatorId=selected.id;
+        }else{
+          payload.type="operator.add";
+          payload.name=String(form.get("name")||"").trim();
+          payload.email=String(form.get("email")||"").trim().toLowerCase();
+          if(!payload.name||!payload.email)throw Error("Inserisci nome ed email dell’operatore.");
+        }
+      }else if(commission){
         payload.commissionBps=scaled(form.get("rate"),100);
         if(payload.commissionBps===null)throw Error("Inserisci una percentuale tra 0 e 100, con al massimo due decimali.");
       }else if(!creating&&type!=="resubmit"){
@@ -150,14 +257,21 @@ function ActionDialog({action,close,save}){
     resubmit:"Hai completato le modifiche richieste? La direzione verificherà di nuovo il centro.",
     commission:"La percentuale serve per le stime. Il salvataggio non comporta addebiti."
   };
-  return <dialog ref={ref} className="tc-panel" aria-labelledby="tc-title" onCancel={e=>{e.preventDefault();if(!lock.current)close()}}>
+  return <dialog ref={ref} className="tc-panel" aria-labelledby="tc-title" onCancel={e=>{e.preventDefault();dismiss()}}>
     <form onSubmit={submit}>
       <div className="tc-spread tc-panel-head">
         <h2 id="tc-title">{creating?"Registra un centro":actions[type]}</h2>
-        <button type="button" className="tc-remove" disabled={busy} onClick={close} aria-label="Chiudi"><Icon name="close" size={21}/></button>
+        <button type="button" className="tc-remove" disabled={busy} onClick={dismiss} aria-label="Chiudi"><Icon name="close" size={21}/></button>
       </div>
       <fieldset disabled={busy} className="tc-stack">
-        {creating?<Fields fields={fields} onChange={setFields}/>:<>
+        {operators&&item.desk&&<div className="tc-stack tc-desk-result" hidden={!revealed}>
+          <h3>Password del bar generata</h3>
+          <p>Usa <strong>{item.desk.email}</strong> in <a href="/accedi?modo=gestore" target="_blank" rel="noopener noreferrer">Accesso gestore</a> sul dispositivo del bar.</p>
+          <p>Conserva la password in un posto sicuro. La vedrai solo in questa finestra.</p>
+          <code ref={secret} dir="ltr"/>
+          <button type="button" onClick={copy} className="tc-button" aria-live="polite">{copied?"Password copiata":"Copia password"}</button>
+        </div>}
+        {revealed?null:operators?<Operators item={item} selected={selected} select={select} deskAction={deskAction} onDesk={onDesk}/>:creating?<Fields fields={fields} onChange={setFields}/>:<>
           <div><h3>{item.name}</h3><p>{item.address} · {item.city}</p></div>
           <p>{description[type]}</p>
           {commission&&<label>Commissione (%)<input name="rate" inputMode="decimal" required maxLength={6} defaultValue={percent(item.commissionBps)}/></label>}
@@ -167,10 +281,10 @@ function ActionDialog({action,close,save}){
       <div className="tc-panel-end">
         {error&&<p role="alert">{error}</p>}
         <div className="tc-row">
-          <button type="button" className="tc-button tc-secondary" disabled={busy} onClick={close}>Annulla</button>
-          <button type="submit" className={"tc-button"+(reason?" tc-danger":"")} disabled={busy}>
-            {busy?"Invio…":creating?"Invia richiesta":commission?"Conferma percentuale":type==="resubmit"?actions[type]:"Conferma"}
-          </button>
+          <button type="button" className="tc-button tc-secondary" disabled={busy} onClick={!revealed&&(selected||deskAction)?()=>select(null):dismiss}>{revealed?"Fine":"Annulla"}</button>
+          {!revealed&&<button type="submit" className={"tc-button"+(reason||selected||deskAction==="desk.disable"?" tc-danger":"")} disabled={busy}>
+            {busy?"Invio…":deskAction==="desk.rotate"?"Conferma rigenerazione":deskAction==="desk.disable"?"Conferma disattivazione":selected?"Conferma revoca":operators?"Aggiungi operatore":creating?"Invia richiesta":commission?"Conferma percentuale":type==="resubmit"?actions[type]:"Conferma"}
+          </button>}
         </div>
       </div>
     </form>
@@ -179,6 +293,11 @@ function ActionDialog({action,close,save}){
 
 function Venue({item,admin,open}){
   const {id,name,city,address,status,fields=[],listed,stats}=item;
+  if(item.role==="operator")return <article className="tc-card tc-stack">
+    <div><span className="tc-state">Operatore</span></div>
+    <h2>{name}</h2>
+    <a className="tc-button" href={href("operatore",id)}><Icon name="calendar"/>Apri agenda</a>
+  </article>;
   const approved=status==="approved";
   const manage=admin||["owner","manager"].includes(item.role);
   return <article className="tc-card tc-stack">
@@ -201,6 +320,10 @@ function Venue({item,admin,open}){
       <a className="tc-button" href={href("admin",id)}><Icon name="calendar"/>Apri agenda</a>
       {manage&&<a className="tc-button tc-secondary" href={href("settings",id)}><Icon name="settings"/>Modifica campi</a>}
     </div>
+    {admin&&id==="comun-nuovo"&&<div className="tc-row tc-controls">
+      <button className="tc-button tc-secondary" onClick={()=>open("operators",item)}><Icon name="users"/>Operatori</button>
+      <a className="tc-link" href={href("operatore",id)}>Apri come operatore<Icon name="arrow" size={16}/></a>
+    </div>}
     {admin?<div className="tc-management">
       {status!=="approved"&&<button className="tc-link" onClick={()=>open("approved",item)}><Icon name="check"/>{status==="suspended"?"Riattiva":"Approva"}</button>}
       {status==="pending"&&<button className="tc-link tc-red" onClick={()=>open("rejected",item)}>Rifiuta</button>}
@@ -216,6 +339,20 @@ function Summary({stats}){
 }
 
 export default function Centri({account,initialNew=false}){
+  if(account.desk===true)return <div className="tc">
+    <div className="tc-night"><header className="tc-wrap tc-spread">
+      <div className="tc-mark"><img src={brand.mark} width="36" alt=""/><span>{brand.name}</span></div>
+      <button onClick={()=>logout().catch(()=>location.reload())}>Esci</button>
+    </header></div>
+    <main className="tc-wrap"><article className="tc-card tc-stack">
+      <h2>Account del bar</h2>
+      <a className="tc-button" href={href("operatore","comun-nuovo")}><Icon name="calendar"/>Apri agenda</a>
+    </article></main>
+  </div>;
+  return <Directory account={account} initialNew={initialNew}/>;
+}
+
+function Directory({account,initialNew}){
   const admin=account.role==="admin";
   const [data,setData]=useState(null),[error,setError]=useState(""),[message,setMessage]=useState("");
   const [action,setAction]=useState(initialNew?{type:"apply"}:null);
@@ -251,14 +388,16 @@ export default function Centri({account,initialNew=false}){
     setAction({type,item});
   }
   async function save(payload){
-    await request(account.id,payload);
+    const response=await request(account.id,payload);
+    if(payload.type==="desk.rotate")return response;
     close();
     change("centers");
-    setMessage(payload.type==="apply"?"Richiesta inviata. Il centro è in attesa di verifica.":payload.type==="resubmit"?"Richiesta inviata di nuovo.":payload.type==="commission"?"Commissione aggiornata. Nessun addebito effettuato.":"Stato del centro aggiornato.");
+    setMessage(payload.type==="desk.disable"?"Account del bar disattivato.":payload.type==="operator.add"?"Operatore aggiunto. Ricordagli di usare la stessa email per accedere.":payload.type==="operator.remove"?"Accesso operatore revocato.":payload.type==="apply"?"Richiesta inviata. Il centro è in attesa di verifica.":payload.type==="resubmit"?"Richiesta inviata di nuovo.":payload.type==="commission"?"Commissione aggiornata. Nessun addebito effettuato.":"Stato del centro aggiornato.");
     reload();
     window.scrollTo(0,0);
   }
   const items=data?.items||[],users=data?.users||[];
+  const operatorOnly=!admin&&(items.length?items.every(item=>item.role==="operator"):account.role==="operator");
   const showingUsers=admin&&tab==="users";
   const text=norm(query);
   const visible=(showingUsers?users:items).filter(row=>{
@@ -274,10 +413,10 @@ export default function Centri({account,initialNew=false}){
           <button onClick={()=>logout().catch(err=>setError(err.message))}>Esci</button></nav>
       </header>
       <div className="tc-wrap tc-head tc-spread">
-        <div><span className="tc-kicker"><Icon name={admin?"shield":"court"}/>{admin?"Super Admin":"Area gestore"}</span>
+        <div><span className="tc-kicker"><Icon name={admin?"shield":"court"}/>{admin?"Super Admin":operatorOnly?"Area operatore":"Area gestore"}</span>
           <h1>{admin?"Direzione Tap&Play":"I miei centri"}</h1>
         </div>
-        <button className="tc-button tc-lime" onClick={()=>open("apply")}><Icon name="plus"/>Registra un centro</button>
+        {data&&!operatorOnly&&<button className="tc-button tc-lime" onClick={()=>open("apply")}><Icon name="plus"/>Registra un centro</button>}
       </div>
     </div>
     <main className="tc-wrap">
@@ -290,7 +429,7 @@ export default function Centri({account,initialNew=false}){
           <button aria-pressed={!showingUsers} onClick={()=>change("centers")}>Centri ({items.length})</button>
           <button aria-pressed={showingUsers} onClick={()=>change("users")}>Utenti ({users.length})</button>
         </nav>}
-        {(admin||items.length>1)&&<div className="tc-tools">
+        {(admin||items.length>1&&!operatorOnly)&&<div className="tc-tools">
           <label className="tc-find"><Icon name="search"/><input type="search" value={query} onChange={e=>setQuery(e.target.value)}
             aria-label={showingUsers?"Cerca un utente":"Cerca un centro"} placeholder={showingUsers?"Nome o email":"Nome o comune"}/></label>
           {!showingUsers&&<select aria-label="Stato del centro" value={filter} onChange={e=>setFilter(e.target.value)}>
@@ -301,7 +440,8 @@ export default function Centri({account,initialNew=false}){
           <div><strong>{row.name||"Utente Tap&Play"}</strong><p>{row.email}</p></div><div><b>{roles[row.role]||"Giocatore"}</b>
             <p>{row.centers===1?"1 centro":row.centers+" centri"}</p></div>
         </article>)}</section>:<div className="tc-grid">{visible.map(item=><Venue item={item} admin={admin} key={item.id} open={open}/>)}</div>}
-        {!visible.length&&<div className="tc-card tc-empty">
+        {!visible.length&&operatorOnly&&<p>Nessuna agenda disponibile.</p>}
+        {!visible.length&&!operatorOnly&&<div className="tc-card tc-empty">
           <Icon name={items.length||showingUsers?"search":"court"} size={34}/>
           <h2>{!showingUsers&&!items.length?"Registra il tuo primo centro":"Nessun risultato"}</h2>
           <p>{!showingUsers&&!items.length?"Inserisci i campi e le tariffe per aprire la tua agenda. Potrai gestire più centri con lo stesso account.":"Prova a cambiare i filtri di ricerca."}</p>
@@ -309,6 +449,6 @@ export default function Centri({account,initialNew=false}){
         </div>}
       </>}
     </main>
-    {action&&<ActionDialog action={action} close={close} save={save}/>}
+    {action&&data&&!operatorOnly&&<ActionDialog action={action} close={close} save={save} reload={reload}/>}
   </div>;
 }

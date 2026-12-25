@@ -1,6 +1,8 @@
 "use client";
 
 const sessionEvent="tap-session-changed";
+export const operatorAgenda="/area?vista=operatore&center=comun-nuovo";
+const managedViews=["admin","settings","finance","kitchen","assistant","studio","import","staff-profile","operatore"];
 async function request(action,data={}){
   let response;
   try{
@@ -56,7 +58,7 @@ function destination(path){
 }
 export function loginPage(){
   const url=destination("/accedi");
-  if(["centri","admin","settings","finance","kitchen","assistant","studio","import"].includes(url.searchParams.get("vista")))
+  if(url.searchParams.get("vista")==="centri"||managedViews.includes(url.searchParams.get("vista")))
     url.searchParams.set("modo","gestore");
   location.replace(url.href);
 }
@@ -66,9 +68,12 @@ export function enter(account){
   const url=destination("/area");
   const mode=new URLSearchParams(location.search).get("modo");
   const requested=url.searchParams.get("vista");
+  const operator=account.role!=="admin"&&account.operatorOnly===true;
+  if(account.desk===true||operator&&(mode==="gestore"||requested==="operatore"||requested==="centri"))
+    return location.replace(operatorAgenda);
   if(url.searchParams.get("centro")==="nuovo")url.search="?vista=centri&centro=nuovo";
-  else if(mode==="gestore"&&!(url.searchParams.has("center")&&["admin","settings","finance","kitchen","assistant","studio","import"].includes(requested)))
+  else if(mode==="gestore"&&!(url.searchParams.has("center")&&managedViews.includes(requested)))
     url.search="?vista=centri";
-  else if(!requested)url.searchParams.set("vista",account.managed||account.role==="admin"?"centri":"mine");
+  else if(!requested)url.searchParams.set("vista",!operator&&(account.managed||account.role==="admin")?"centri":"mine");
   location.replace(url.href);
 }
