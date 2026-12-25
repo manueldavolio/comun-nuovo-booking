@@ -11,31 +11,38 @@ function LoginInner() {
 
   const [password, setPassword] = useState("");
   const [msg, setMsg] = useState("");
+  const [busy, setBusy] = useState(false);
 
-  async function submit() {
+  async function submit(event: React.FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (busy) return;
+    setBusy(true);
     setMsg("");
-
-    const r = await fetch("/api/admin/login", {
-      method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-      },
-      body: JSON.stringify({ password }),
-    });
-
-    const j = await r.json();
-
-    if (!r.ok) {
-      setMsg(j.error || "Errore login");
-      return;
+    try {
+      const r = await fetch("/api/admin/login", {
+        method: "POST",
+        credentials: "same-origin",
+        cache: "no-store",
+        headers: {"Content-Type": "application/json"},
+        body: JSON.stringify({ password }),
+      });
+      const j = await r.json();
+      if (!r.ok) {
+        setMsg(j.error || "Errore di accesso");
+        return;
+      }
+      const inApp = window.location.pathname === "/centri/gestore/login";
+      window.location.replace(inApp ? "/centri/gestore" : next);
+    } catch {
+      setMsg("Accesso non riuscito. Controlla la connessione e riprova.");
+    } finally {
+      setBusy(false);
     }
-
-    window.location.href = next;
   }
 
   return (
     <div style={{ padding: 16, display: "flex", justifyContent: "center" }}>
-      <div
+      <form method="post" onSubmit={submit}
         style={{
           width: 420,
           maxWidth: "100%",
@@ -57,6 +64,8 @@ function LoginInner() {
           </div>
           <input
             type="password"
+            autoComplete="current-password"
+            required
             value={password}
             onChange={(e) => setPassword(e.target.value)}
             style={{
@@ -70,7 +79,7 @@ function LoginInner() {
         </label>
 
         {msg && (
-          <div
+          <div role="alert"
             style={{
               marginTop: 12,
               padding: 10,
@@ -84,7 +93,8 @@ function LoginInner() {
         )}
 
         <button
-          onClick={submit}
+          type="submit"
+          disabled={busy}
           style={{
             marginTop: 14,
             padding: "12px 14px",
@@ -97,9 +107,15 @@ function LoginInner() {
             width: "100%",
           }}
         >
-          Entra
+          {busy ? "Accesso in corso…" : "Entra"}
         </button>
-      </div>
+        <a href="/centri/apri?vista=book" style={{
+          display: "block", textAlign: "center", padding: "14px 6px",
+          marginTop: 6, color: "#1359bd", textDecoration: "underline"
+        }}>
+          Vai al portale come ospite
+        </a>
+      </form>
     </div>
   );
 }

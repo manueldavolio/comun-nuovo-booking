@@ -27,7 +27,11 @@ let root,noticeTimer,tab="book",current=null,state,centers=[],version,selected="
 const isolated=!!document.querySelector("#courts[data-isolated]");
 const office=isolated&&params.get("gestione")==="1";
 const venueKey=office?"ca-office-venue":"ca-venue";
-const publicEntry="/centri/apri",adminEntry="/admin/campi",adminLogin="/admin/login?next=/admin/campi";
+const publicEntry="/centri/apri",guestEntry=publicEntry+"?vista=book";
+const installed=location.pathname==="/centri/gestore" || navigator.standalone===true ||
+  window.matchMedia?.("(display-mode: standalone), (display-mode: fullscreen)")?.matches;
+const adminEntry=installed?"/centri/gestore":"/admin/campi";
+const adminLogin=installed?"/centri/gestore/login":"/admin/login?next=/admin/campi";
 const publicViews=['book','games','mine','team','board','food','account'];
 const staffViews=['admin','studio','finance','kitchen','settings','assistant','import','account'];
 const guestMessage="Prenotazioni e notifiche restano visibili su questo dispositivo finché non esci o cancelli i dati del browser.";
@@ -40,7 +44,8 @@ const h={office,isolated,esc,eur,icon,date,run,go,toast,render,modal,close,login
 function portalUrl(vista){
   if(h.single){
     const url=new URL(publicEntry,location.origin);
-    if(publicViews.includes(vista)&&vista!=='book')url.searchParams.set('vista',vista);
+    // Sharing a booking page explicitly requests the public portal, even on a staff device.
+    url.searchParams.set('vista',publicViews.includes(vista)?vista:'book');
     return url.href;
   }
   const u=new URL(location.pathname,location.origin);
@@ -148,7 +153,7 @@ async function endSession(){
     localStorage.setItem(h.staff?'ca-staff-exit':'ca-player-exit',String(Date.now()));
   }catch{}
   stop();
-  location.replace(h.staff?adminLogin:publicEntry);
+  location.replace(h.staff?adminLogin:guestEntry);
 }
 async function api(action,id=selected){
   if(h.single&&(action.type.startsWith('net.')||['newCenter','invite','accept'].includes(action.type)))throw new Error('Funzione non disponibile per questo centro.');
@@ -316,7 +321,7 @@ function render(){
   document.documentElement.style.setProperty("--brand",current.color);
   const renderers={games:renderGames,board:renderStudio,studio:renderStudio,food:renderFood,kitchen:renderFood,finance:renderFinance,network:renderNetwork,bgt:renderNetwork,partner:renderNetwork,book:renderBook,mine:renderMine,admin:renderAdmin,team:renderTeam,account:renderSettings,settings:renderSettings,assistant:renderAssistant,import:renderImport};
   const unread=h.alertUnread;
-  const switchPortal=h.staff?`<a class="ca-access" href="${publicEntry}">${icon('external',16)}Portale</a>`:
+  const switchPortal=h.staff?`<a class="ca-access" href="${guestEntry}">${icon('external',16)}Portale</a>`:
     `<a class="ca-access" href="${adminEntry}">${icon('shield',16)}Gestore</a>`;
   root.innerHTML=`<div class="topbar"><div class="top-inner">
     <button class="brand" data-nav="${h.single?h.staff?'admin':'book':'choose'}" aria-label="${h.single?h.staff?'Agenda del centro':'Prenota un campo':'Cambia centro'}">${monogram(current)}<span>${esc(current.name)}</span>${h.single?'':icon("chevronDown",17)}</button>
@@ -356,7 +361,7 @@ async function init(){
   root=$("#courts");if(!root)return;
   h.single=window.courtsAuth?.single===true;
   h.staff=h.single&&window.courtsAuth.staff===true;
-  h.url=h.single?publicEntry:location.pathname;
+  h.url=h.single?guestEntry:location.pathname;
   h.propose=h.single?undefined:i=>propose(h,i);
   params=new URLSearchParams(location.search);
   if("serviceWorker" in navigator){
@@ -370,7 +375,7 @@ async function init(){
     if(h.single){
       window.addEventListener('storage',event=>{
         if(event.key!==(h.staff?'ca-staff-exit':'ca-player-exit'))return;
-        stop();location.replace(h.staff?adminLogin:publicEntry);
+        stop();location.replace(h.staff?adminLogin:guestEntry);
       },{signal});
     }
     const d=await api({type:"list"});centers=d.centers;state=d;Object.assign(h,{u:d.auth,today:d.today,demo:d.demo,director:d.director});
@@ -402,10 +407,14 @@ async function init(){
     if(signal.aborted)return;
     interval=setInterval(()=>reload().catch(()=>{}),30000);
     window.addEventListener("focus",()=>reload().catch(()=>{}),{signal});
+    if(h.staff)document.addEventListener('visibilitychange',()=>{
+      // The OS may resume a suspended app in a form that skips normal agenda refreshes.
+      if(!document.hidden)void api({type:"list"}).catch(()=>{});
+    },{signal});
     
   }catch(e){
     if(signal.aborted)return;
-    root.innerHTML=`<main class="ca-main card stack"><h1>Campi Aperti</h1><p>${esc(e.message)}</p><button class="btn" id="retry">Ricarica</button>${h.single?`<a href="${h.staff?publicEntry:adminEntry}">${h.staff?'Portale giocatori':'Accesso gestore'}</a>`:''}</main>`;
+    root.innerHTML=`<main class="ca-main card stack"><h1>Campi Aperti</h1><p>${esc(e.message)}</p><button class="btn" id="retry">Ricarica</button>${h.single?`<a href="${h.staff?guestEntry:adminEntry}">${h.staff?'Portale giocatori':'Accesso gestore'}</a>`:''}</main>`;
     $("#retry").onclick=init;console.error(e);
   }
 }

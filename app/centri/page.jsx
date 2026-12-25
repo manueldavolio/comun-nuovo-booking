@@ -25,7 +25,7 @@ function accounts() {
 }
 
 function portalSession() {
-  const staff=location.pathname.startsWith('/admin/');
+  const staff=location.pathname.startsWith('/admin/') || location.pathname==='/centri/gestore';
   const account=staff?null:accounts();
   return {
     single:true,staff,
@@ -36,7 +36,7 @@ function portalSession() {
       const response=await fetch(staff?'/api/admin/logout':'/api/centri/esci',{
         method:'POST',credentials:'same-origin',cache:'no-store'
       });
-      if(!response.ok && !(staff && response.status===401)){
+      if(!response.ok){
         throw new Error('Impossibile chiudere la sessione. Riprova.');
       }
       if(account)await account.logout();
