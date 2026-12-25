@@ -1,3 +1,4 @@
+import { managementMailbox } from "@/lib/portale/management-mailbox.mjs";
 import { createHash, createHmac, randomInt, randomUUID, timingSafeEqual } from "node:crypto";
 import { NextRequest, NextResponse } from "next/server";
 import { Resend } from "resend";
@@ -56,9 +57,10 @@ export async function POST(req:NextRequest) {
         Number(expiry)<=now || Number(expiry)>now+lifetime || !/^[a-f0-9]{64}$/.test(signature))) return await denied();
 
     const admin = await recipient();
+    const destination = managementMailbox(admin.user_id,admin.email,"admin");
     // Bound to both the current password and the current super administrator.
     const proof = (id:string,deadline:string,code:string) => createHmac("sha256",secret)
-      .update(JSON.stringify(["cn-confirm-v2",id,deadline,admin.user_id,admin.email,adminPassword,code])).digest();
+      .update(JSON.stringify(["cn-confirm-v2",id,deadline,admin.user_id,admin.email,destination,adminPassword,code])).digest();
     if (!verify) {
       const from = process.env.RESEND_FROM_EMAIL || process.env.RECEIPT_FROM_EMAIL || process.env.BOOKING_EMAIL_FROM;
       const key = process.env.RESEND_API_KEY;
@@ -68,7 +70,7 @@ export async function POST(req:NextRequest) {
       const code = randomInt(100000000).toString().padStart(8,"0");
       const mac = proof(id,deadline,code).toString("hex");
       const sent = await new Resend(key).emails.send({
-        from, to:[admin.email], subject:"Verifica accesso gestore · Comun Nuovo",
+        from, to:[destination], subject:"Verifica accesso gestore · Comun Nuovo",
         text:"Codice per l’accesso gestore di Comun Nuovo\n\n"+code+
           "\n\nÈ valido per 5 minuti e può essere usato una sola volta. Non condividerlo. Se non hai chiesto l’accesso, avvisa subito la direzione."
       });

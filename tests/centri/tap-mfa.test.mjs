@@ -9,7 +9,7 @@ function fixture({admin=true,manager=false,enrolled=false,forced=false}={}){
   const user={id:randomUUID(),email:"staff@example.invalid",email_confirmed_at:"2026-12-25T10:00:00Z",factors:[]};
   const verified={id:randomUUID(),factor_type:"totp",status:"verified"};
   const env={TAP_MFA_SECRET:randomUUID(),TAP_MFA_REQUIRE_TOTP:forced?"1":"0"};
-  let pin=null,mail,sessionId=randomUUID(),current,calls=0,passwordChanges=0;
+  let pin=null,mail,destination,sessionId=randomUUID(),current,calls=0,passwordChanges=0;
   if(enrolled){user.factors=[verified];pin=verified.id}
   const token=(aal)=>"test."+Buffer.from(JSON.stringify({sub:user.id,session_id:sessionId,aal})).toString("base64url")+".stub";
   const issue=aal=>current={access_token:token(aal),refresh_token:randomUUID(),expires_in:3600,user};
@@ -40,7 +40,7 @@ function fixture({admin=true,manager=false,enrolled=false,forced=false}={}){
     describe:async account=>({...account,role:admin?"admin":"player",managed:admin||manager}),
     getUser:async value=>value===current?.access_token?{data:{user}}:{error:{status:401}},
     mfa:factorService({env,trusted:async()=>pin,remember:async(id,factor)=>{assert.equal(id,user.id);pin=factor},
-      send:async(email,code)=>{assert.equal(email,user.email);mail=code;return true}}),
+      send:async(email,code)=>{destination=email;mail=code;return true}}),
     checkSession:async()=>null,audit:async(_,account,event,ok,details)=>events.push({event,ok,details}),
     endpoint:async()=>{calls++;return Response.json({ok:true})}
   };
@@ -58,7 +58,7 @@ function fixture({admin=true,manager=false,enrolled=false,forced=false}={}){
     }
     return {status:res.status,...await res.json()};
   }
-  return {send,services,user,events,cookies,env,mail:()=>mail,calls:()=>calls,pin:()=>pin,changes:()=>passwordChanges,
+  return {send,services,user,events,cookies,env,mail:()=>mail,destination:()=>destination,calls:()=>calls,pin:()=>pin,changes:()=>passwordChanges,
     login:()=>send({action:"login",email:user.email,password:"test-only"}),
     area:(section="area")=>send({type:"list",centerId:"comun-nuovo",action:{type:"book"}},section),
     newSession:()=>{sessionId=randomUUID();cookies["__Host-tp_access"]=issue("aal2").access_token}
@@ -142,4 +142,39 @@ test("MFA · recupero password con fattore abbinato richiede anche il codice del
   assert.equal((await t.send({...body,totp:"023456"})).account.role,"admin");
   assert.equal(t.changes(),1);
   assert.equal((await t.area("security")).status,200);
+});
+
+test("MFA · consegna riservata solo all'amministratore configurato e nessun dato esposto",async()=>{
+  const t=fixture(),to="director@example.invalid";
+  const config={uid:t.user.id,login:t.user.email,to};
+  t.env.VERCEL_ENV="production";
+  t.env.TAP_ADMIN_OTP_ROUTE=JSON.stringify(config);
+  await t.login();
+  const result=await t.send({action:"mfa.send",to:"other@example.invalid"});
+  assert.equal(result.mfa.securityMailbox,true);
+  assert.equal(t.destination(),to);
+  assert.ok(!JSON.stringify([t.cookies,t.events,result]).includes(to));
+  t.env.TAP_ADMIN_OTP_ROUTE=JSON.stringify({...config,to:"new@example.invalid"});
+  assert.equal((await t.send({action:"mfa.enroll",code:t.mail()})).status,400);
+  await t.send({action:"mfa.send"});
+  assert.equal((await t.send({action:"mfa.enroll",code:t.mail()})).mfa.step,"pair");
+  assert.equal((await t.send({action:"mfa.verify",code:"023456"})).account.email,t.user.email);
+  assert.equal((await t.area("security")).status,200);
+});
+test("MFA · isolamento per ruolo, identità, indirizzo di accesso e ambiente",async()=>{
+  for(const scope of ["manager","other","preview","login","malformed","default"]){
+    const t=fixture({admin:scope!=="manager",manager:true});
+    t.env.VERCEL_ENV=scope==="preview"?"preview":"production";
+    if(scope!=="default")t.env.TAP_ADMIN_OTP_ROUTE=JSON.stringify({
+      uid:scope==="other"?randomUUID():t.user.id,login:scope==="login"?"changed@example.invalid":t.user.email,
+      to:scope==="malformed"?"a@example.invalid,b@example.invalid":"security@example.invalid"
+    });
+    await t.login();
+    const res=await t.send({action:"mfa.send"});
+    if(["malformed","login"].includes(scope)){
+      assert.equal(res.status,503);assert.equal(t.destination(),undefined);
+    }else{
+      assert.equal(res.mfa.step,"code");assert.equal(t.destination(),t.user.email);
+    }
+  }
 });

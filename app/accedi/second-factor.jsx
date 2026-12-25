@@ -47,8 +47,8 @@ export default function SecondFactor({initial}){
   }
   return <div className="ta-mfa">
     <h1 id="ta-title" tabIndex={-1} ref={heading}>{titles[step]}</h1>
-    {step==="mail"&&<p>Prima di entrare nella gestione conferma la tua identità. Invieremo un codice al tuo indirizzo verificato.</p>}
-    {email&&<p role="status">Il codice di 8 cifre è valido per 5 minuti in questo browser. Non comunicarlo a nessuno.</p>}
+    {step==="mail"&&<p>Prima di entrare nella gestione conferma la tua identità. Invieremo un codice alla casella di sicurezza del tuo profilo.</p>}
+    {email&&<p role="status">{state.securityMailbox?"Controlla la casella di sicurezza della direzione. ":""}Il codice di 8 cifre è valido per 5 minuti in questo browser. Non comunicarlo a nessuno.</p>}
     {pair&&<>
       <p>Apri la tua app di autenticazione, ad esempio Google Authenticator o Microsoft Authenticator. Aggiungi un account e inquadra il codice QR.</p>
       {state.qr&&<img className="ta-qr" width="216" height="216" alt="Codice QR per abbinare Tap&Play" src={state.qr}/>}

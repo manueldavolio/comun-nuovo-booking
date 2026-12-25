@@ -45,7 +45,7 @@ function setup(){
     },
     resend:{Resend:class {
       emails={send:async ({to,text})=>{
-        assert.deepEqual(to,[state.recipient.email]);
+        assert.deepEqual(to,[state.expectedMailbox||state.recipient.email]);
         state.mails++;
         state.code=text.match(/\b\d{8}\b/)[0];
         return state.failDelivery?{error:{}}:{data:{id:"sent"}};
@@ -77,6 +77,7 @@ function setup(){
     });
     return mod.exports;
   }
+  mocks["@/lib/portale/management-mailbox.mjs"]=load("lib/portale/management-mailbox.mjs");
   const session=mocks["@/lib/admin-session"]=load("lib/admin-session.ts");
   const login=load("app/api/admin/login/route.ts").POST;
   const logout=load("app/api/admin/logout/route.js").POST;
@@ -91,7 +92,7 @@ function setup(){
     return c.name+"="+c.value;
   };
   const verify=(cookie,code=state.code)=>login(request({code},cookie));
-  return {state,session,login,logout,send,begin,verify};
+  return {env,state,session,login,logout,send,begin,verify};
 }
 
 test("Gestore storico · conferma email solo dopo password, controllo origine e limite condiviso",async()=>{
@@ -161,4 +162,17 @@ test("Gestore storico · scadenza a quattro ore e controllo locale prima del reg
   state.advance=14401000;
   assert.equal(await session.validAdminSession(token),false);
   assert.equal(state.checks,1);
+});
+
+test("Gestore storico · il codice usa la casella riservata e scade al cambio di destinazione",async()=>{
+  const {env,state,begin,verify}=setup();
+  const configure=to=>{
+    state.expectedMailbox=to;
+    env.TAP_ADMIN_OTP_ROUTE=JSON.stringify({uid:state.recipient.user_id,login:state.recipient.email,to});
+  };
+  configure("security@example.invalid");
+  const challenge=await begin();
+  configure("updated@example.invalid");
+  assert.equal((await verify(challenge)).status,401);
+  assert.equal((await verify(await begin())).status,200);
 });
