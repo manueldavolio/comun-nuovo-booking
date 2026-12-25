@@ -142,3 +142,26 @@ test("Cambio e disattivazione dell’accesso al banco spettano alla sola direzio
     assert.deepEqual(calls.splice(0),[[admin.id,type],[admin.id,type]]);
   }
 });
+
+test("Il banco scade dopo cinque minuti di inattività anche quando l’agenda si aggiorna",async()=>{
+  const {deskService}=await import("../../lib/portale/desk.mjs");
+  const {deskIdleMs}=await import("../../public/centri/desk-time.mjs");
+  const d={id:"test",login:email,version:2,secret_hash:"ok"};
+  const time=Date.now();
+  const s={desk_id:d.id,version:2,last_active_at:new Date(time-120000).toISOString(),expires_at:new Date(time+3600000).toISOString()};
+  const client={from(name){
+    return {eq(){return this},gt(){return this},select(){return this},async maybeSingle(){return {data:name==="tp_operator_sessions"?s:d}},
+      update(change){return {eq(){return this},gt(){return this},async select(){Object.assign(s,change);return {data:[s]}}}}};
+  }};
+  const service=deskService(client),token="a".repeat(64),initial=s.last_active_at;
+  assert.equal((await service.resolve(token)).desk,true);
+  assert.equal(s.last_active_at,initial);
+  assert.equal((await service.resolve(token,true)).desk,true);
+  assert.notEqual(s.last_active_at,initial);
+  s.last_active_at=new Date(time-deskIdleMs-1000).toISOString();
+  assert.equal(await service.resolve(token),null);
+  assert.equal(await service.resolve(token,true),null);
+  s.last_active_at=new Date(time).toISOString();
+  s.expires_at=new Date(time-10).toISOString();
+  assert.equal(await service.resolve(token,true),null);
+});

@@ -10,6 +10,8 @@ function LoginInner() {
   const next = /^\/admin\/[a-zA-Z0-9_/-]+$/.test(target) && target !== "/admin/login" ? target : "/admin/campi";
 
   const [password, setPassword] = useState("");
+  const [challenge, setChallenge] = useState(false);
+  const [code, setCode] = useState("");
   const [msg, setMsg] = useState("");
   const [busy, setBusy] = useState(false);
 
@@ -24,11 +26,21 @@ function LoginInner() {
         credentials: "same-origin",
         cache: "no-store",
         headers: {"Content-Type": "application/json"},
-        body: JSON.stringify({ password }),
+        body: JSON.stringify(challenge ? {code} : {password}),
       });
       const j = await r.json();
       if (!r.ok) {
         setMsg(j.error || "Errore di accesso");
+        return;
+      }
+      if (j.challenge === true) {
+        setPassword("");
+        setCode("");
+        setChallenge(true);
+        return;
+      }
+      if (!j.ok) {
+        setMsg("Accesso non confermato. Riprova.");
         return;
       }
       const inApp = window.location.pathname === "/centri/gestore/login";
@@ -55,14 +67,31 @@ function LoginInner() {
         <h1 style={{ fontSize: 22, fontWeight: 950 }}>Accesso gestore</h1>
 
         <div style={{ marginTop: 6, opacity: 0.75, fontSize: 13 }}>
-          Accesso riservato al gestore.
+          {challenge
+            ? "Abbiamo inviato alla direzione un codice di 8 cifre. Inseriscilo qui entro 5 minuti."
+            : "Inserisci la password. Per completare l’accesso servirà il codice inviato alla direzione."}
         </div>
 
-        <label style={{ display: "block", marginTop: 14 }}>
+        {challenge ? <label style={{ display: "block", marginTop: 14 }}>
+          <div style={{ fontWeight: 900, fontSize: 13 }}>Codice ricevuto</div>
+          <input
+            key="code"
+            type="text"
+            inputMode="numeric"
+            autoComplete="one-time-code"
+            pattern="[0-9]{8}"
+            required
+            autoFocus
+            value={code}
+            onChange={(e) => setCode(e.target.value.replace(/[^0-9]/g, "").slice(0,8))}
+            style={{width:"100%",padding:10,borderRadius:10,border:"1px solid #ddd",marginTop:6,letterSpacing:3,fontSize:18}}
+          />
+        </label> : <label style={{ display: "block", marginTop: 14 }}>
           <div style={{ fontWeight: 900, fontSize: 12, opacity: 0.7 }}>
             Password
           </div>
           <input
+            key="password"
             type="password"
             autoComplete="current-password"
             required
@@ -76,7 +105,7 @@ function LoginInner() {
               marginTop: 6,
             }}
           />
-        </label>
+        </label>}
 
         {msg && (
           <div role="alert"
@@ -107,8 +136,13 @@ function LoginInner() {
             width: "100%",
           }}
         >
-          {busy ? "Accesso in corso…" : "Entra"}
+          {busy ? "Attendi…" : challenge ? "Verifica ed entra" : "Invia codice"}
         </button>
+        {challenge && <button type="button" disabled={busy}
+          style={{marginTop:12,padding:10,width:"100%",background:"none",border:"none",color:"#1359bd",textDecoration:"underline",cursor:"pointer"}}
+          onClick={()=>{setChallenge(false);setCode("");setMsg("")}}>
+          Torna alla password per un nuovo codice
+        </button>}
         <a href="/centri/apri?vista=book" style={{
           display: "block", textAlign: "center", padding: "14px 6px",
           marginTop: 6, color: "#1359bd", textDecoration: "underline"

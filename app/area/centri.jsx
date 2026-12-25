@@ -6,6 +6,7 @@ import {brand} from "../gioca/brand.mjs";
 import {icons} from "../../public/centri/icons.mjs";
 import Calendar,{initialCalendar,calendarPayload} from "./orari";
 import "./centri.css";
+import Security from "./sicurezza";
 
 const roles={owner:"Titolare",manager:"Responsabile",staff:"Staff",operator:"Operatore",admin:"Super Admin",player:"Giocatore"};
 const states={pending:"In verifica",approved:"Approvato",rejected:"Da correggere",suspended:"Sospeso"};
@@ -400,6 +401,8 @@ export default function Centri({account,initialNew=false}){
       <a className="tc-button" href={href("operatore","comun-nuovo")}><Icon name="calendar"/>Apri agenda</a>
     </article></main>
   </div>;
+  if(account.role==="admin"&&typeof window!=="undefined"&&new URLSearchParams(location.search).get("sicurezza")==="1")
+    return <Security account={account} Icon={Icon}/>;
   return <Directory account={account} initialNew={initialNew}/>;
 }
 
@@ -489,7 +492,10 @@ function Directory({account,initialNew}){
         <div><span className="tc-kicker"><Icon name={admin?"shield":"court"}/>{admin?"Super Admin":operatorOnly?"Area operatore":"Area gestore"}</span>
           <h1>{admin?"Direzione Tap&Play":"I miei centri"}</h1>
         </div>
-        {data&&!operatorOnly&&<button className="tc-button tc-lime" onClick={()=>open("apply")}><Icon name="plus"/>Registra un centro</button>}
+        <div className="tc-row ts-actions">
+          {admin&&<a className="tc-button ts-security-link" href="/area?vista=centri&sicurezza=1"><Icon name="shield"/>Sicurezza</a>}
+          {data&&!operatorOnly&&<button className="tc-button tc-lime" onClick={()=>open("apply")}><Icon name="plus"/>Registra un centro</button>}
+        </div>
       </div>
     </div>
     <main className="tc-wrap">

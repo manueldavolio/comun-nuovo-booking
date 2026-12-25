@@ -238,3 +238,6 @@ body:has(.op dialog[open]){overflow:hidden}
  .op-table .op-heading,.op-table .op-toolbar,.op-table .op-closed,.op-table .op-morning{margin-bottom:5px}
  .op-table .op-fit :is(.op-axis span,.op-cell){flex-basis:24px}
 }
+.op .op-reveal{min-height:36px;font-size:14px;padding:5px 9px;color:var(--blue)}
+.op .op-lock-note{font-size:13px;color:var(--muted);margin:18px auto 0}
+.op .op-lock{max-width:440px;display:grid;gap:16px;padding-top:15vh}

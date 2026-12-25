@@ -1,5 +1,6 @@
 "use client";
 import {useEffect,useRef,useState} from "react";
+import {ErasureRequest,ErasureEvidence} from "./cancellazione";
 import {observeAccount} from "../gioca/account";
 
 const kinds={help:"Assistenza sul portale",privacy:"Diritti sui dati personali",delete:"Cancellazione dell’account"};
@@ -39,9 +40,8 @@ function Requests({account}){
     {admin&&<p>{x.account?.name} · {x.account?.email}</p>}
     {x.body&&<p>{x.body}</p>}
     {x.reply&&<p><b>Direzione</b> {x.reply}</p>}
-    {admin?<form onSubmit={e=>{e.preventDefault();send({id:x.id,type:"resolved",from:x.state,reply:e.currentTarget.elements.namedItem("reply").value},"Risposta salvata e visibile al richiedente.")}}>
+    {admin&&x.kind==="delete"?<ErasureRequest item={x} busy={busy} send={send}/>:admin?<form onSubmit={e=>{e.preventDefault();send({id:x.id,type:"resolved",from:x.state,reply:e.currentTarget.elements.namedItem("reply").value},"Risposta salvata e visibile al richiedente.")}}>
       {x.state==="open"&&<button type="button" className="ti-text" disabled={busy} onClick={()=>send({id:x.id,type:"review",from:x.state},"Richiesta presa in carico.")}>Prendi in carico</button>}
-      {x.kind==="delete"&&<small>Gestisci la verifica e l’eliminazione separatamente. La risposta chiude solo la richiesta.</small>}
       <label>Risposta visibile nella pagina di assistenza<textarea name="reply" required rows={2} maxLength={1000}/></label>
       <button disabled={busy}>Rispondi e chiudi</button>
     </form>:pending(x)&&<button type="button" className="ti-text" disabled={busy} onClick={()=>send({type:"withdraw",from:x.state,id:x.id},"Richiesta ritirata.")}>Ritira richiesta</button>}
@@ -53,6 +53,7 @@ function Requests({account}){
       {data.queue.map(x=>card(x,true))}
       {!data.queue.length&&<p>Nessuna richiesta aperta.</p>}
     </details>}
+    <ErasureEvidence evidence={data?.evidence} busy={busy} send={send}/>
     {data&&<form onSubmit={e=>{
       e.preventDefault();
       const f=new FormData(e.currentTarget);
@@ -63,7 +64,7 @@ function Requests({account}){
       </select></label>
       {waiting?<p>Hai una richiesta in corso. Trovi lo stato qui sotto.</p>:<fieldset disabled={busy} key={kind}>
         <label>Messaggio {kind==="delete"&&"(facoltativo)"}<textarea name="body" maxLength={1000} rows={3} required={kind!=="delete"} placeholder="Non inserire password, codici o dati sensibili."/></label>
-        {kind==="delete"&&<><p>La direzione verificherà la richiesta. L’account resta attivo durante la verifica. Le prenotazioni in programma restano valide e vanno disdette separatamente.</p>
+        {kind==="delete"&&<><p>La direzione verificherà la richiesta e ti contatterà prima della cancellazione. L’account resta attivo durante la verifica. Le prenotazioni in programma restano valide e vanno disdette separatamente.</p>
           <label className="ti-check"><input type="checkbox" name="confirm" required/>Chiedo la cancellazione del mio account Tap&amp;Play.</label></>}
         <button type="submit">{kind==="delete"?"Richiedi cancellazione":"Invia richiesta"}</button>
       </fieldset>}

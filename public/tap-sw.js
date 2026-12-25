@@ -41,16 +41,17 @@ self.addEventListener("push",event=>event.waitUntil((async()=>{
   if(!sub)return;
   const hash=await crypto.subtle.digest("SHA-256",new TextEncoder().encode(sub.endpoint));
   if(Array.from(new Uint8Array(hash),n=>n.toString(16).padStart(2,"0")).join("")!==item.device)return;
-  const body=item.kind==="test"?"Gli avvisi su questo dispositivo funzionano.":item.kind==="games"?"Ci sono partite aperte nella tua zona.":
+  const body=item.kind==="security"?"Apri la sezione Sicurezza di Tap&Play.":item.kind==="test"?"Gli avvisi su questo dispositivo funzionano.":item.kind==="games"?"Ci sono partite aperte nella tua zona.":
     item.kind==="staff"?"Hai un aggiornamento dal centro sportivo.":"Hai un nuovo avviso su Tap&Play.";
   const view=["mine","admin","games","board"].includes(item.view)?item.view:"mine";
   await self.registration.showNotification("Tap&Play",{body,tag:item.tag,icon:"/gioca/icon-192.png",
-    data:{view,center:item.center}});
+    data:{view,center:item.center,security:item.kind==="security"}});
 })()));
 self.addEventListener("notificationclick",event=>{
   event.notification.close();
   const {center,view}=event.notification.data||{};
   const url=new URL("/area",self.location.origin);
+  if(event.notification.data?.security===true){event.waitUntil(self.clients.openWindow(new URL("/area?vista=centri&sicurezza=1",self.location.origin).href));return;}
   if(["mine","admin","games","board"].includes(view))url.searchParams.set("vista",view);
   if(/^(?:comun-nuovo|tp-venue-[a-f0-9-]{36})$/i.test(center))url.searchParams.set("center",center);
   event.waitUntil(self.clients.openWindow(url.href));

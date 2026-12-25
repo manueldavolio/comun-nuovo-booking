@@ -6,6 +6,7 @@ import {brand} from "../gioca/brand.mjs";
 import {icons} from "../../public/centri/icons.mjs";
 import {dayWindows,scheduled} from "../../public/centri/schedule.mjs";
 import {hoursLabel} from "../../public/centri/cancellation.mjs";
+import {deskIdleMs} from "../../public/centri/desk-time.mjs";
 import "./operatore.css";
 
 const euro=new Intl.NumberFormat("it-IT",{style:"currency",currency:"EUR",minimumFractionDigits:0});
@@ -53,7 +54,9 @@ function Agenda({fields,items,inspect}){
         <div className="op-field">{fields.find(f=>f.id===b.resourceId)?.name}{b.sport&&" · "+b.sport}</div>
       </div>
       {real?<>
-        <div className="op-customer"><Customer booking={b}/></div>
+        <div className="op-customer"><strong>{b.name}</strong>
+          {b.hasPhone&&<button type="button" className="op-reveal" onClick={()=>inspect(b)}>Dettagli</button>}
+        </div>
         <div className="op-price">
           <strong>{money(b.total)}</strong>
           {due(b)>0
@@ -157,6 +160,25 @@ function BookingForm({day,initial,busy,run,error,clear}){
     {quote&&<button type="button" onClick={()=>{clear();setQuote(null)}} disabled={busy}>Modifica i dati</button>}
   </form>;
 }
+function Contact({day,booking,busy,run}){
+  const [phone,setPhone]=useState("");
+  useEffect(()=>{
+    if(!phone)return;
+    const hide=()=>setPhone("");
+    const timer=setTimeout(hide,30000);
+    document.addEventListener("visibilitychange",hide);
+    return ()=>{clearTimeout(timer);document.removeEventListener("visibilitychange",hide)};
+  },[phone]);
+  if(!booking.hasPhone)return null;
+  if(phone)return <div className="op-row">
+    <a href={"tel:"+phone.replace(/[^\d+]/g,"")}><Icon name="phone" size={15}/>{phone}</a>
+    <button className="op-reveal" type="button" onClick={()=>setPhone("")}>Nascondi</button>
+  </div>;
+  return <button type="button" className="op-reveal" disabled={busy} onClick={async()=>{
+    const result=await run({type:"contact",id:booking.id,date:day.date},day.revision);
+    if(!document.hidden&&typeof result?.phone==="string")setPhone(result.phone);
+  }}><Icon name="phone" size={15}/>Mostra telefono</button>;
+}
 function PaymentForm({day,booking:b,busy,run,error,clear}){
   const [method,setMethod]=useState("");
   const remaining=due(b);
@@ -167,11 +189,14 @@ function PaymentForm({day,booking:b,busy,run,error,clear}){
     <p className="op-date-title">{dateText(day.date)}</p>
     <div className="op-summary">
       <strong>{day.resources.find(f=>f.id===b.resourceId)?.name} · {b.sport}</strong><span>{span(b)}</span>
-      <div className="op-customer"><Customer booking={b}/></div>
+      <div className="op-customer"><strong>{b.name}</strong>
+        <Contact day={day} booking={b} busy={busy} run={run}/>
+      </div>
       <div className="op-row"><span>Prezzo</span><strong>{money(b.total)}</strong></div>
       {b.paid>0&&<div className="op-row"><span>Già pagato</span><strong>{money(b.paid)}</strong></div>}
       {remaining>0?<div className="op-row"><span>Da pagare</span><strong>{money(remaining)}</strong></div>:<span className="op-paid">Pagato</span>}
     </div>
+    {error&&<p role="alert">{error}</p>}
     {remaining>0&&<>
       {b.needsCheck&&<p className="op-closed" role="note"><strong>Prenotazione dal vecchio gestionale.</strong> Prima di incassare, verifica che il cliente non abbia già pagato.</p>}
       <fieldset disabled={busy}>
@@ -180,7 +205,6 @@ function PaymentForm({day,booking:b,busy,run,error,clear}){
           <button type="button" aria-pressed={method===value} className="op-method" key={value} onClick={()=>{clear();setMethod(value)}}>{label}</button>)}</div>
       </fieldset>
       <p className="op-note">Conferma solo dopo aver ricevuto il pagamento al centro.</p>
-      {error&&<p role="alert">{error}</p>}
       <button className="op-primary" type="submit" disabled={busy||!method}>{busy?"Attendi…":"Conferma incasso di "+money(remaining)}</button>
     </>}
   </form>;
@@ -198,6 +222,41 @@ export default function Operatore({account,centerId}){
   const [notice,setNotice]=useState("");
   const [revoked,setRevoked]=useState(false);
   const current=useRef(null),open=useRef(false),active=useRef(null);
+  const [locked,setLocked]=useState(false);
+  const desk=useRef({locked:false,activity:0,reported:0});
+  useEffect(()=>{
+    if(!account.desk)return;
+    const state=desk.current;
+    let timer,lastInput=Date.now();
+    function check(event){
+      if(state.locked)return;
+      const now=Date.now();
+      if(now-lastInput>=deskIdleMs){
+        state.locked=true;
+        active.current?.abort();active.current=null;
+        current.current=null;open.current=false;
+        setDay(null);setSheet(null);setLocked(true);setError("");setNotice("");
+        // Remove the sensitive UI even when the network is down.
+        logout().catch(()=>setError("Riconnettiti per completare l’uscita."));
+        return;
+      }
+      if(event?.isTrusted&&["keydown","pointerdown","wheel","touchstart"].includes(event.type)){
+        lastInput=now;
+        state.activity=now;
+      }
+      clearTimeout(timer);
+      timer=setTimeout(check,deskIdleMs-(now-lastInput));
+    }
+    const events=["keydown","pointerdown","wheel","touchstart","visibilitychange"];
+    for(const name of events)document.addEventListener(name,check,{capture:true,passive:true});
+    window.addEventListener("pageshow",check);
+    check();
+    return ()=>{
+      clearTimeout(timer);
+      for(const name of events)document.removeEventListener(name,check,true);
+      window.removeEventListener("pageshow",check);
+    };
+  },[account.desk]);
   function close(){
     open.current=false;setSheet(null);setError("");
   }
@@ -207,6 +266,7 @@ export default function Operatore({account,centerId}){
     open.current=true;setNotice("");setError("");setSheet(data);
   }
   const run=useCallback(async function send(action,revision,silent=false){
+    if(desk.current.locked)return;
     if(!silent&&active.current?.silent){active.current.abort();active.current=null}
     if(active.current)return;
     const task=new AbortController();
@@ -216,13 +276,16 @@ export default function Operatore({account,centerId}){
     const timer=setTimeout(()=>task.abort(),18000);
     let status=0;
     try{
+      const activity=desk.current.activity;
+      const touch=account.desk&&activity>desk.current.reported;
       const response=await fetch("/api/portale/area",{
         method:"POST",credentials:"same-origin",cache:"no-store",signal:task.signal,
-        headers:{"Content-Type":"application/json","X-Tap-Profile":account.id},
+        headers:{"Content-Type":"application/json","X-Tap-Profile":account.id,...(touch?{"X-Tap-Active":"1"}:{})},
         body:JSON.stringify({workspace:"operator",centerId,revision,action})
       });
       if(active.current!==task)return;
       status=response.status;
+      if(touch&&response.ok)desk.current.reported=activity;
       if(status===401||status===403){
         current.current=null;setDay(null);close();setRevoked(true);setNotice("");
         if(status===401)loginPage();
@@ -248,7 +311,7 @@ export default function Operatore({account,centerId}){
       }
       if(!response.ok||result?.error)throw Error(result?.error||"Operazione non riuscita.");
       if(!Number.isInteger(result?.revision)||action.type==="quote"&&(!Number.isSafeInteger(result.total)||result.total<0))throw Error("Risposta non valida. Ricarica la giornata.");
-      if(action.type==="quote")return result;
+      if(action.type==="quote"||action.type==="contact")return result;
       if(!result.date||!Array.isArray(result.resources)||!Array.isArray(result.bookings))throw Error("Giornata non disponibile.");
       current.current=result.date;setDay(result);
       setFilter(value=>result.resources.some(f=>f.id===value)?value:"");
@@ -271,7 +334,7 @@ export default function Operatore({account,centerId}){
       clearTimeout(timer);
       if(active.current===task){active.current=null;setBusy(false)}
     }
-  },[account.id,centerId]);
+  },[account.id,account.desk,centerId]);
   useEffect(()=>{
     document.title="Agenda operatore · "+brand.name;
     function refresh(){
@@ -312,6 +375,11 @@ export default function Operatore({account,centerId}){
   }
   const formProps={day,busy,run,error,clear:()=>setError("")};
   const logo=<><img src={brand.mark} width="32" alt=""/><span>{brand.name}</span></>;
+  if(locked)return <div className="op"><main className="op-wrap op-lock">
+    <h1>Postazione bloccata</h1>
+    <p>La sessione al banco è scaduta per inattività.</p>
+    {error&&<><p role="alert">{error}</p><button type="button" onClick={()=>logout().catch(e=>setError(e.message))}>Completa l’uscita</button></>}
+  </main></div>;
   return <div className={grid?"op op-table":"op"}>
     <header><div className="op-wrap op-row">
       {account.desk?<div className="op-logo">{logo}</div>:<a className="op-logo" href="/" aria-label={brand.name+" home"}>{logo}</a>}
@@ -377,6 +445,7 @@ export default function Operatore({account,centerId}){
           </>}
         </>}
       </>}
+      {account.desk&&<p className="op-lock-note">La postazione si blocca dopo {deskIdleMs/60000} minuti di inattività. Se ti allontani, premi Esci.</p>}
     </main>
     {sheet&&day&&<Sheet title={sheet.booking?(due(sheet.booking)?"Segna pagato":"Prenotazione"):"Nuova prenotazione"} close={close} busy={busy}>
       {sheet.booking?<PaymentForm {...formProps} booking={sheet.booking}/>:<BookingForm {...formProps} initial={sheet.initial}/>}

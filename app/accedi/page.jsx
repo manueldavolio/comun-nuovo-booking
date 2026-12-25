@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import { observeAccount, enter, signIn, sendCode, confirmCode, logout, operatorAgenda } from "../gioca/account";
 import { brand } from "../gioca/brand.mjs";
+import SecondFactor from "./second-factor";
 import "./accesso.css";
 
 const headings = {
@@ -44,7 +45,7 @@ export default function Accesso() {
   const needsCode = signup || mode === "recupero";
   const director = account?.role === "admin";
   const operator = !director && account?.operatorOnly === true;
-  const title = account ? (newCenter ? "Registra il tuo centro" : "Il tuo account")
+  const title = account?.mfa ? "Verifica dell’accesso" : account ? (newCenter ? "Registra il tuo centro" : "Il tuo account")
     : verify ? (signup ? "Completa la registrazione" : "Scegli una nuova password")
     : signup && newCenter ? "Registra il tuo centro" : headings[mode];
 
@@ -60,7 +61,7 @@ export default function Accesso() {
       if (submitting.current) return;
       setAccount(value);
       if (value?.desk === true) location.replace(operatorAgenda);
-    });
+    },true);
   }, []);
 
   useEffect(() => {
@@ -90,6 +91,11 @@ export default function Accesso() {
     setError("");
   }
 
+  function complete(value){
+    if(value?.mfa)return setAccount(value);
+    return enter(value);
+  }
+
   async function submit(event) {
     event.preventDefault();
     if (submitting.current) return;
@@ -103,14 +109,14 @@ export default function Accesso() {
         else await enter(account);
       } else if (verify) {
         const name = signup ? data.get("name").trim() : "";
-        await enter(await confirmCode(email, data.get("code"), data.get("password"), name));
+        await complete(await confirmCode(email, data.get("code"), data.get("password"), name, data.get("totp")));
       } else if (needsCode) {
         const address = data.get("email").trim();
         await sendCode(address);
         setEmail(address);
         setVerify(true);
       } else {
-        await enter(await signIn(data.get("email").trim(), data.get("password")));
+        await complete(await signIn(data.get("email").trim(), data.get("password")));
       }
     } catch (reason) {
       setError(reason.message || "Operazione non riuscita. Riprova tra poco.");
@@ -134,7 +140,7 @@ export default function Accesso() {
     </header>
     <main>
       <section aria-labelledby="ta-title">
-        {account === undefined ? <p role="status">Verifica della sessione…</p> : <>
+        {account === undefined ? <p role="status">Verifica della sessione…</p> : account?.mfa ? <SecondFactor key={account.mfa.step} initial={account.mfa}/> : <>
           {!account && !needsCode && <div className="ta-modes" role="group" aria-label="Tipo di accesso">
             <button type="button" aria-pressed={!manager} disabled={busy} onClick={() => change("giocatore")}>Giocatore</button>
             <button type="button" aria-pressed={manager} disabled={busy} onClick={() => change("gestore")}>Accesso gestore</button>
@@ -159,6 +165,11 @@ export default function Accesso() {
                   <input name="code" type="text" inputMode="numeric" autoComplete="one-time-code" required
                     pattern="[0-9]{6,10}" minLength={6} maxLength={10} placeholder="Da 6 a 10 cifre"/>
                 </label>
+                {mode==="recupero"&&<label>Codice dell’app di autenticazione
+                  <input name="totp" type="text" inputMode="numeric" autoComplete="off"
+                    pattern="[0-9]{6}" maxLength={6} placeholder="6 cifre"/>
+                  <small>Solo se hai già abbinato l’app a Tap&amp;Play.</small>
+                </label>}
                 {signup && <label>Nome e cognome
                   <input name="name" autoComplete="name" required maxLength={70} pattern=".*\S.*"/>
                 </label>}
@@ -169,6 +180,7 @@ export default function Accesso() {
               {error && <p role="alert">{error}</p>}
               <button className="ta-submit" type="submit">{busy ? "Attendi…" : action}</button>
               {account ? <>
+                {account.mfaPending&&<a className="ta-center" href="/accedi?modo=gestore&sicurezza=1">Configura l’app di autenticazione</a>}
                 <nav className="ta-links" aria-label="Aree personali">
                   {operator ? !manager && <a href={operatorAgenda}>Agenda operatore</a> : <a href="/area?vista=centri">{director ? "Direzione Tap&Play" : account.managed ? "Gestisci i tuoi centri" : "Area gestore"}</a>}
                   <a href="/area?vista=mine">Le mie prenotazioni</a>

@@ -1,3 +1,5 @@
+import {dailyBackup} from "@/lib/portale/backup.mjs";
+import {retry,raise} from "@/lib/portale/security.mjs";
 import {timingSafeEqual} from "node:crypto";
 import {supabase} from "@/lib/supabase";
 import {postgresStore} from "@/lib/centri/postgres.mjs";
@@ -13,7 +15,9 @@ export async function GET(request){
   if(!key||process.env.VERCEL_ENV!=="production"||got.length!==expected.length||!timingSafeEqual(got,expected))
     return new Response(null,{status:401});
   try{
-    const summary=await sweep(supabase,postgresStore(supabase,true));
+    const [summary,copy]=await Promise.all([sweep(supabase,postgresStore(supabase,true)),dailyBackup(supabase)]);
+    if(["failed","unconfigured"].includes(copy.status))await raise("backup","external");
+    await retry();
     if(summary.errors||summary.failed)console.warn("Avvisi da riprovare",summary.errors,summary.failed);
     return new Response(null,{status:204,headers:{"Cache-Control":"no-store"}});
   }catch{

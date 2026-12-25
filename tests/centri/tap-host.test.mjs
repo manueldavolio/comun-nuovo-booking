@@ -44,7 +44,7 @@ test("Tap&Play consente accesso e area soltanto tramite i POST interni",async()=
     assert.match(res.headers.get("cache-control"),/no-store/);
     assert.equal(res.headers.get("x-frame-options"),"DENY");
   }
-  for(const path of ["/api/portale/accesso","/api/portale/area","/api/portale/centri","/api/portale/push","/api/portale/assistenza"]){
+  for(const path of ["/api/portale/accesso","/api/portale/area","/api/portale/centri","/api/portale/push","/api/portale/sicurezza","/api/portale/assistenza"]){
     assert.equal((await middleware(req(tap,path,"POST"))).status,403);
     const post=req(tap,path,"POST");
     post.headers.set("origin","https://tapandplay.it");

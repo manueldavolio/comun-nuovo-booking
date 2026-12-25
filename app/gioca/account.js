@@ -14,7 +14,7 @@ async function request(action,data={}){
   const result=await response.json().catch(()=>null);
   if(!response.ok||!result)throw Error(result?.error||"Accesso non disponibile. Riprova tra poco.");
   if(["logout","login","confirm"].includes(action))await releaseNotifications();
-  return result.account||null;
+  return result.mfa?{mfa:result.mfa}:result.account||null;
 }
 async function releaseNotifications(){
   // The server already revoked this browser, including when a shared phone changes users.
@@ -25,12 +25,13 @@ async function releaseNotifications(){
     if(sub)await Promise.race([sub.unsubscribe(),new Promise(resolve=>setTimeout(resolve,1500))]);
   }catch{/* Il dispositivo potrebbe essere offline o non supportare Web Push. */}
 }
-export function observeAccount(callback){
+export function observeAccount(callback,login=false){
   let active=true,revision=0;
   async function check(){
     const id=++revision;
-    const account=await request("session").catch(()=>null);
-    if(active&&id===revision)callback(account);
+    const setup=login&&new URLSearchParams(location.search).get("sicurezza")==="1";
+    const account=await request("session",setup?{setup}:{}).catch(()=>null);
+    if(active&&id===revision)callback(account?.mfa&&!login?null:account);
   }
   const onStorage=e=>{if(e.key===sessionEvent)check()};
   const onShow=e=>{if(e.persisted)check()};
@@ -45,8 +46,9 @@ export function observeAccount(callback){
 }
 export const signIn=(email,password)=>request("login",{email,password});
 export const sendCode=email=>request("send",{email});
-export const confirmCode=(email,code,password,name)=>request("confirm",{email,code,password,name});
+export const confirmCode=(email,code,password,name,totp)=>request("confirm",{email,code,password,name,totp});
 export const session=()=>request("session");
+export const factorStep=(step,code)=>request("mfa."+step,{code});
 function notify(){
   try{
     sessionStorage.removeItem("ca-share");
@@ -61,7 +63,7 @@ export async function logout(){
 function destination(path){
   const from=new URLSearchParams(location.search);
   const target=new URL(path,location.origin);
-  for(const key of ["vista","centro","orari","pannello","da","campo","sport","data","ora","durata","center","partita","quota","iniziativa"]){
+  for(const key of ["vista","sicurezza","centro","orari","pannello","da","campo","sport","data","ora","durata","center","partita","quota","iniziativa"]){
     if(from.getAll(key).length===1)target.searchParams.set(key,from.get(key));
   }
   return target;
@@ -70,6 +72,7 @@ export function loginPage(){
   const url=destination("/accedi");
   if(url.searchParams.get("vista")==="centri"||managedViews.includes(url.searchParams.get("vista")))
     url.searchParams.set("modo","gestore");
+  if(new URLSearchParams(location.search).get("sicurezza")==="1"&&url.searchParams.get("vista")==="centri")url.searchParams.set("sicurezza","1");
   location.replace(url.href);
 }
 export function enter(account){
@@ -87,5 +90,6 @@ export function enter(account){
   else if(mode==="gestore"&&!(url.searchParams.has("center")&&managedViews.includes(requested)))
     url.search="?vista=centri";
   else if(!requested)url.searchParams.set("vista",!operator&&(account.managed||account.role==="admin")?"centri":"mine");
+  if(new URLSearchParams(location.search).get("sicurezza")==="1"&&url.searchParams.get("vista")==="centri")url.searchParams.set("sicurezza","1");
   location.replace(url.href);
 }

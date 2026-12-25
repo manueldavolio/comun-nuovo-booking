@@ -61,23 +61,16 @@ function customerHtml(params: BookingEmailParams) {
 }
 
 function adminHtml(params: BookingEmailParams) {
-  const total = formatEuro(params.totalCents);
-  const siteUrl = process.env.NEXT_PUBLIC_SITE_URL || process.env.NEXT_PUBLIC_BASE_URL || "";
-  const adminLink =
-    params.bookingId && siteUrl
-      ? `<p><a href="${siteUrl}/admin/calendario">Apri calendario admin</a></p>`
-      : "";
-
+  const siteUrl=process.env.NEXT_PUBLIC_SITE_URL||process.env.NEXT_PUBLIC_BASE_URL||"";
+  const agenda=/^https:\/\/[a-z0-9.-]+\/?$/i.test(siteUrl)&&!/^https:\/\/(www\.)?tapandplay\.it\/?$/i.test(siteUrl)
+    ? siteUrl.replace(/\/$/,"")+"/admin/calendario"
+    : "https://tapandplay.it/area?vista=admin&amp;center=comun-nuovo";
   return `
     <h2>Nuova prenotazione</h2>
-    <p><b>Nome:</b> ${params.customerName}</p>
-    <p><b>Email:</b> ${params.customerEmail}</p>
-    <p><b>Telefono:</b> ${params.userPhone?.trim() || "-"}</p>
-    <p><b>Spazio:</b> ${params.fieldName}</p>
-    <p><b>Orario:</b> ${params.timeLabel}</p>
-    ${total ? `<p><b>Importo:</b> ${total}</p>` : ""}
-    ${params.bookingId ? `<p><b>ID:</b> ${params.bookingId}</p>` : ""}
-    ${adminLink}
+    <p><b>Spazio</b> ${params.fieldName}</p>
+    <p><b>Orario</b> ${params.timeLabel}</p>
+    <p>Accedi all’agenda riservata per consultare i dettagli.</p>
+    <p><a href="${agenda}">Apri l’agenda</a></p>
   `;
 }
 
@@ -106,23 +99,23 @@ export async function sendBookingConfirmationEmails(
       html: customerHtml(printable(params)),
     });
     if (customerResult.error) {
-      console.error("Errore email conferma cliente:", customerResult.error);
+      console.error("Errore email conferma cliente.");
     }
-  } catch (e) {
-    console.error("Errore invio email conferma cliente:", e);
+  } catch {
+    console.error("Errore invio email conferma cliente.");
   }
 
   try {
     const adminResult = await resend.emails.send({
       from: bookingFromAddress(),
       to: adminNotificationEmail(),
-      subject: `Nuova prenotazione: ${params.customerName} – ${subjectBase}`,
+      subject: `Nuova prenotazione: ${subjectBase}`,
       html: adminHtml(printable(params)),
     });
     if (adminResult.error) {
-      console.error("Errore email notifica admin:", adminResult.error);
+      console.error("Errore email notifica admin.");
     }
-  } catch (e) {
-    console.error("Errore invio email notifica admin:", e);
+  } catch {
+    console.error("Errore invio email notifica admin.");
   }
 }

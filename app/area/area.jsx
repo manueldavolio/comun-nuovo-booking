@@ -32,7 +32,7 @@ export default function Area(){
     window.addEventListener("storage",onStorage);
     session().then(account=>{
       if(!active)return;
-      if(!account)return loginPage();
+      if(!account||account.mfa)return loginPage();
       const params=new URLSearchParams(location.search);
       const view=params.get("vista");
       const staff=["admin","settings","finance","kitchen","assistant","studio","import","staff-profile"].includes(view);

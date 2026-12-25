@@ -272,7 +272,14 @@ test("L’agenda espone soltanto la giornata richiesta e i dati utili al banco",
   assert.deepEqual(result.bookings.map(b=>b.id).sort(),[booked,block].sort());
   const current=result.bookings.find(b=>b.id===booked);
   assert.equal(current.name,client.name);
-  assert.equal(current.phone,"0001112222");
+  assert.equal(current.hasPhone,true);
+  hidden(result,"0001112222",'"phone"');
+  const contact={type:"contact",id:booked,date:today};
+  assert.deepEqual(await ok(run(contact)),{phone:"0001112222",revision:result.revision});
+  for(const id of [block,old,cancelled,future])await deny(run({...contact,id}));
+  await deny(run(contact,client));
+  await deny(run(contact,op,{centerId:other}));
+  await deny(run(contact,op,{revision:0}));
   assert.equal(current.total,6000);
   assert.equal(current.paid,0);
   assert.equal(result.bookings.find(b=>b.id===block).status,"block");
