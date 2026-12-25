@@ -1,3 +1,4 @@
+import {maintainClub} from "@/lib/portale/club.mjs";
 import {dailyBackup} from "@/lib/portale/backup.mjs";
 import {retry,raise} from "@/lib/portale/security.mjs";
 import {timingSafeEqual} from "node:crypto";
@@ -18,6 +19,9 @@ export async function GET(request){
     const [summary,copy]=await Promise.all([sweep(supabase,postgresStore(supabase,true)),dailyBackup(supabase)]);
     if(["failed","unconfigured"].includes(copy.status))await raise("backup","external");
     await retry();
+    if(process.env.TAP_CLUB==="enabled"){
+      try{await maintainClub(supabase,postgresStore(supabase,true))}catch{console.warn("Pulizia Club da riprovare")}
+    }
     if(summary.errors||summary.failed)console.warn("Avvisi da riprovare",summary.errors,summary.failed);
     return new Response(null,{status:204,headers:{"Cache-Control":"no-store"}});
   }catch{

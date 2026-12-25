@@ -36,7 +36,7 @@ export async function middleware(req: NextRequest) {
   const host = (req.headers.get("host") || req.nextUrl.hostname).toLowerCase().split(":")[0].replace(/\.$/,"");
   if (host === "tapandplay.it" || host === "www.tapandplay.it") {
     if (host === "tapandplay.it" && req.method === "POST" &&
-        ["/api/portale/accesso","/api/portale/area","/api/portale/centri","/api/portale/push","/api/portale/sicurezza","/api/portale/assistenza"].includes(pathname)) {
+        ["/api/portale/accesso","/api/portale/area","/api/portale/centri","/api/portale/push","/api/portale/sicurezza","/api/portale/assistenza","/api/portale/club"].includes(pathname)) {
       if (req.headers.get("origin") !== "https://tapandplay.it" || req.headers.get("sec-fetch-site") === "cross-site")
         return new NextResponse(null, {status:403});
       return privateResponse(NextResponse.next());

@@ -493,6 +493,7 @@ function Directory({account,initialNew}){
           <h1>{admin?"Direzione Tap&Play":"I miei centri"}</h1>
         </div>
         <div className="tc-row ts-actions">
+          {!operatorOnly&&<a className="tc-button ts-security-link" href="/area?vista=club&pannello=studio">Assistente e Club</a>}
           {admin&&<a className="tc-button ts-security-link" href="/area?vista=centri&sicurezza=1"><Icon name="shield"/>Sicurezza</a>}
           {data&&!operatorOnly&&<button className="tc-button tc-lime" onClick={()=>open("apply")}><Icon name="plus"/>Registra un centro</button>}
         </div>

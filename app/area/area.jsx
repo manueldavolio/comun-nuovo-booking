@@ -2,14 +2,17 @@
 
 import {useEffect,useState} from "react";
 import {session,loginPage,logout,operatorAgenda} from "../gioca/account";
+import dynamic from "next/dynamic";
 import Centri from "./centri";
 import Operatore from "./operatore";
 import {localClub,venueId} from "../../lib/portale/venues.mjs";
 import "./area.css";
 
+const Club=dynamic(()=>import("./club"),{loading:()=> <p role="status">Apro il Club…</p>});
 const styles=["base","admin","games","team","manage","network","onboard","food","studio","finance"];
 export default function Area(){
   const [dashboard,setDashboard]=useState(null);
+  const [club,setClub]=useState(null);
   const [operator,setOperator]=useState(null);
   const [failed,setFailed]=useState(false);
   useEffect(()=>{
@@ -24,6 +27,7 @@ export default function Area(){
       reset();
       setOperator(null);
       setDashboard(null);
+      setClub(null);
       location.reload();
     }
     function onStorage(e){if(e.key==="tap-session-changed")reload()}
@@ -47,6 +51,7 @@ export default function Area(){
         setOperator({account,centerId});
         return;
       }
+      if(view==="club"&&!account.desk){setClub(account);return}
       const initialNew=params.get("centro")==="nuovo";
       if(initialNew||view==="centri"||view==="operatore"||(!view&&account.managed)||(staff&&(personalOperator||!account.managed||!params.has("center")))){
         setDashboard({account,initialNew});
@@ -68,6 +73,7 @@ export default function Area(){
       reset();
     };
   },[]);
+  if(club)return <Club account={club}/>;
   if(operator)return <Operatore {...operator}/>;
   if(dashboard)return <Centri {...dashboard}/>;
   return <>

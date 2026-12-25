@@ -321,7 +321,7 @@ function singleControls(){
     if(tap&&brand)brand.textContent="Tap&Play";
     const card=root.querySelector('[data-mg="new"]')?.closest('.mg-box');
     if(tap&&card){
-      card.innerHTML=`<h2>Area gestore</h2><p class="muted">Usa il tuo account per passare dalla tua attività personale ai centri che gestisci.</p>
+      card.innerHTML=`<h2>Tap&amp;Play Club</h2><div class="mg-actions"><a class="btn primary" href="/area?vista=club">Squadre, SOS e premi</a></div><h2>Area gestore</h2><p class="muted">Usa il tuo account per passare dalla tua attività personale ai centri che gestisci.</p>
         <div class="mg-actions"><a class="btn primary" href="/area?vista=centri">${window.courtsAuth.director?'Direzione Tap&amp;Play':'I miei centri'}</a>
         <a class="btn" href="/area?vista=centri&amp;centro=nuovo">Registra un centro</a>
         <button class="btn" data-nav="alertPrefs">Preferenze notifiche</button></div>`;

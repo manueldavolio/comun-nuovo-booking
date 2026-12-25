@@ -205,6 +205,7 @@ export default function Portal({initial,preview}) {
     <a href="#cerca" onClick={()=>setMenu(false)}>Trova un campo</a>
     <a href="#partite" onClick={()=>setMenu(false)}>Partite aperte</a>
     {account&&mobile?null:account&&!manager?<a href={site("centri")}>Area gestore</a>:<button onClick={showHost}>Per i centri</button>}
+    {mobile&&!preview&&!account?.desk&&<a href="/area?vista=club" onClick={()=>setMenu(false)}>Tap&amp;Play Club</a>}
     {preview&&<a href="/gioca/area">Area personale</a>}
   </>;
   return <div id="inizio" className="tp">
@@ -228,6 +229,10 @@ export default function Portal({initial,preview}) {
           {preview&&<span className="tp-pre"><i/>Anteprima privata</span>}
           <h1>Il tuo campo,<br/><em>a un tap.</em></h1>
           <p>Prenota un campo o unisciti a una partita vicino a te.</p>
+          {!preview&&!account?.desk&&<div className="tp-play-now">
+            <a href="/area?vista=club"><Icon name="bolt"/>Tap&amp;Play Club</a>
+            <a href="/area?vista=club&pannello=stasera">Stasera gioco</a>
+          </div>}
           {preview&&<div className="tp-play-now"><a href="/gioca/area?vista=stasera"><Icon name="bolt"/>Stasera gioco</a><a href="/gioca/area?vista=lastminute"><Icon name="flame"/>Last Minute</a></div>}
         </div>
       </div>
