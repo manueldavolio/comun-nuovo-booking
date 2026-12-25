@@ -24,6 +24,9 @@ const adminPanel = (() => {
   const duration = b => min(b.end)-min(b.start);
   const sum = (list,fn) => list.reduce((s,b)=>s+(fn(b)||0),0);
   const due = b => b.total-b.paid;
+  const verify = b => b.originTable==='bookings'&&due(b)>0;
+  const balanceLabel = rows => rows.some(verify)?' da verificare':' dovuti';
+  const verifyNote = 'Prenotazione importata. Prima di incassare verifica i pagamenti già ricevuti nel vecchio gestionale.';
   const hours = mins => +(mins/60).toFixed(2);
   const res = id => c.resources.find(r=>r.id===id);
   const managers = () => ['owner','manager'].includes(h.u.role);
@@ -34,7 +37,7 @@ const adminPanel = (() => {
   const sorted = rows => [...rows].sort((a,b)=>(a.date+a.start).localeCompare(b.date+b.start));
   const label = b => b.name || b.note || 'Blocco';
   const cls = b => b.status==='block'?'a-stop':due(b)>0?'a-open':'a-paid';
-  const state = b => b.status==='block'?'Blocco':due(b)>0?'Da pagare':'Pagata';
+  const state = b => b.status==='block'?'Blocco':verify(b)?'Da verificare':due(b)>0?'Da pagare':'Pagata';
   const decimal = val => ((val||0)/100).toFixed(2);
   const cents = val => Math.round(Number(String(val).replace(',','.'))*100);
   const empty = text => '<div class="a-blank">'+text+'</div>';
@@ -53,7 +56,7 @@ const adminPanel = (() => {
   const line = (main,sub,end='',lead='') => `<div class="a-line">${lead}<div class="a-grow"><strong>${esc(main)}</strong><div class="a-sub">${esc(sub)}</div></div>${end}</div>`;
   const card = body => '<section class="a-card">'+body+'</section>';
   const bookingLine = b => line(label(b),field(b)+' · '+(b.sport || b.note || state(b)),
-    badge(b.status==='block'?'Blocco':due(b)?eur(due(b))+' dovuti':'Pagata',cls(b))+btn('info','Apri',b.id,'a-slim'),
+    badge(b.status==='block'?'Blocco':due(b)?eur(due(b))+balanceLabel([b]):'Pagata',cls(b))+btn('info','Apri',b.id,'a-slim'),
     `<span class="a-time">${short(b.date)}<br>${b.start} – ${b.end}</span>`);
   const actions = (body) => '<div class="a-row">'+body+'</div>';
   function dialog(title,body,save) {
@@ -170,7 +173,7 @@ const adminPanel = (() => {
         }).join('')}
         ${day===h.today&&clock>=0&&clock<840?`<div class="a-now" style="top:${clock*step/30}px"></div>`:''}
       </div>`).join('')}</div></div>
-      <div class="a-split">${actions(badge('Pagata','a-paid')+badge('Da pagare','a-open')+badge('Blocco','a-stop'))}
+      <div class="a-split">${actions(badge('Pagata','a-paid')+badge(rows.some(verify)?'Saldo da verificare':'Da pagare','a-open')+badge('Blocco','a-stop'))}
       ${actions(btn('zoom','−','-4','a-slim')+'<small>'+Math.round(step/44*100)+'%</small>'+btn('zoom','+','4','a-slim'))}</div>`;
   }
   function calendar() {
@@ -183,7 +186,7 @@ const adminPanel = (() => {
       ${!week&&closed(day)?closureBanner(closed(day)):''}
       ${!week&&closed(day)&&real.length?note('La giornata contiene impegni precedenti alla chiusura. Controllali in agenda.'):''}
       ${pending?note(btn('nav','Richieste di abbonamento · '+pending,'series','a-slim','refresh')):''}
-      ${stats([['Prenotazioni',real.length],['Ore prenotate',hours(sum(real,duration))],['Incassato',eur(sum(real,b=>b.paid))],['Da incassare',eur(sum(real,due))]])}
+      ${stats([['Prenotazioni',real.length],['Ore prenotate',hours(sum(real,duration))],['Incassato',eur(sum(real,b=>b.paid))],[real.some(verify)?'Saldo da verificare':'Da incassare',eur(sum(real,due))]])}
       ${week?`<div class="a-week">${arr(7,i=>{
         const date=plus(start,i), group=rows.filter(b=>b.date===date);
         return `<button type="button" class="a-card" data-a="day" data-id="${date}"><strong>${fmt(date,{weekday:'short',day:'numeric',month:'short'})}</strong>
@@ -201,7 +204,7 @@ const adminPanel = (() => {
         const summary=`${field(s)} · ${s.start} – ${s.end} · ${short(s.date)} – ${short(s.until)} · ogni ${s.interval||7} giorni`;
         const controls=i===0?btn('review','Verifica',s.id,'a-cta a-slim')+btn('reject','Rifiuta',s.id,'a-slim'):
           i===1?btn('dates','Date · '+dates.length,s.id,'a-slim')+btn('pause','Sospendi',s.id,'a-slim')+btn('resume','Riprendi',s.id,'a-slim')+btn('renew','Rinnova',s.id,'a-slim'):'';
-        return line(s.name,summary,actions((open.length?badge(eur(sum(open,due))+' dovuti','a-open'):'')+controls));
+        return line(s.name,summary,actions((open.length?badge(eur(sum(open,due))+balanceLabel(open),'a-open'):'')+controls));
       }).join(''));
     }).join('');
     return all||card(empty('Crea un abbonamento o attendi una richiesta dei giocatori.'));
@@ -221,18 +224,20 @@ const adminPanel = (() => {
       ${card(groups.map((rows,i)=>{
         const b=rows.at(-1), debt=sum(rows,due);
         return line(b.name,[b.phone,rows.length+' prenotazioni',b.userId?(c.points[b.userId]||0)+' punti':''].filter(Boolean).join(' · '),
-          badge(debt?eur(debt)+' dovuti':'Saldato',debt?'a-open':'a-paid')+btn('client','Storico',i,'a-slim'));
+          badge(debt?eur(debt)+balanceLabel(rows):'Saldato',debt?'a-open':'a-paid')+btn('client','Storico',i,'a-slim'));
       }).join('')||empty('I clienti compaiono dopo la prima prenotazione.'))}`;
   }
   function cash() {
     const unclosed=c.payments.filter(p=>!p.closingId);
     const amounts=Object.keys(labels).map(k=>[labels[k],eur(sum(unclosed.filter(p=>p.method===k),p=>p.amount))]);
-    const unpaid=sorted(c.bookings.filter(b=>b.status==='confirmed'&&due(b)>0&&b.date<=day));
+    const pending=sorted(c.bookings.filter(b=>b.status==='confirmed'&&due(b)>0&&b.date<=day));
+    const unpaid=pending.filter(b=>!verify(b)),historical=pending.filter(verify);
     const paid=c.payments.filter(p=>p.date===day);
     return `<div class="a-split"><h3>Turno aperto</h3>${btn('close','Chiudi cassa','','a-cta','wallet')}</div>
       ${stats([...amounts,['Totale turno',eur(sum(unclosed,p=>p.amount))]])}
       ${periodPicker()}
       ${card('<h3>Da incassare fino al '+short(day)+' · '+eur(sum(unpaid,due))+'</h3>'+(unpaid.map(bookingLine).join('')||empty('Nessuna quota in sospeso.')))}
+      ${historical.length?card('<details><summary>Importi storici da verificare · '+historical.length+' prenotazioni</summary><p>I pagamenti effettuati prima del passaggio potrebbero non risultare nello storico.</p>'+historical.map(bookingLine).join('')+'</details>'):''}
       ${card('<h3>Movimenti del giorno · '+eur(sum(paid,p=>p.amount))+'</h3>'+(paid.map(p=>line(booking(p.bookingId)?.name||'Pagamento',stamp(p.at)+' · '+labels[p.method],eur(p.amount))).join('')||empty('Nessun movimento.')))}
       ${card('<h3>Chiusure precedenti</h3>'+([...c.closings].reverse().map(x=>line(stamp(x.at)+' · '+x.actor,
         `Contanti ${eur(x.cash)} · Carta ${eur(x.card)} · Online ${eur(x.online)} · Contati ${eur(x.counted)} · ${x.note||''}`,
@@ -347,7 +352,7 @@ const adminPanel = (() => {
     const amount=!stopped&&due(b)>0;
     const shares=(b.shares||[]).filter(s=>s.paid<s.amount);
     const form=dialog(stopped?'Blocco campo':'Prenotazione',
-      summary(b)+(text?`<p>${text}</p>`:'')+
+      summary(b)+(verify(b)?note(verifyNote):'')+(text?`<p>${text}</p>`:'')+
       (stopped?'':stats([['Totale',eur(b.total)],['Incassato',eur(b.paid)],['Residuo',eur(due(b))]]))+
       actions(btn('move','Modifica',b.id,'','edit')+(b.paid?'':btn('cancel',stopped?'Rimuovi blocco':'Disdici',b.id,'a-danger','trash'))+(stopped?'':btn('receipt','Ricevuta',b.id,'','download')))+
       (payments.length?'<div>'+payments.map(p=>line(stamp(p.at),labels[p.method]+(p.part?' · Quota '+p.part:''),eur(p.amount))).join('')+'</div>':'')+
@@ -408,7 +413,9 @@ const adminPanel = (() => {
     if(!block&&start==='22:30'&&!moving) return editBooking(null,r.id,start,'block');
     const date=b?.date||day,mins=moving?duration(b):start==='22:30'?30:60;
     const courts=active().map(x=>opt(x.id,x.name,r.id)).join('');
-    const dropdowns=pair(choices('resourceId','Campo',courts),block?input('date','Data',date,'date','required'):choices('sport','Sport',r.sports.map(s=>opt(s,s,b?.sport)).join('')))+
+    const unspecified=(b?.originTable==='bookings'||b?.inheritedSport)&&b.sport==='Non indicato';
+    const sportOptions=(court,selected)=>[...new Set([...(unspecified?[b.sport]:[]),...court.sports])].map(s=>opt(s,s,selected)).join('');
+    const dropdowns=pair(choices('resourceId','Campo',courts),block?input('date','Data',date,'date','required'):choices('sport','Sport',sportOptions(r,b?.sport)))+
       (block?'':input('date','Data',date,'date','required'))+
       pair(choices('start','Inizio',times().filter(t=>block||t<='22:00').map(t=>opt(t,t,start)).join('')),
            choices('end','Fine',''));
@@ -418,14 +425,14 @@ const adminPanel = (() => {
       const t=extras[k]+' · '+eur(c.settings[k]);
       return k==='pizza'||k==='drink'?input(k,t,0,'number','min="0" max="100"'):check(k,t);
     }).join('');
-    let custom=!!b?.custom||!!b?.paid,changed=false;
+    let custom=!!b?.custom||!!b?.paid||b?.originTable==='bookings',changed=false;
     const form=dialog(moving?'Modifica prenotazione':block?'Blocco campo':multi?'Abbonamento':'Nuova prenotazione',controls+dropdowns+
       (multi?pair(input('until','Fino al',plus(date,28),'date','required'),choices('interval','Frequenza',opt('7','Ogni settimana')+opt('14','Ogni 2 settimane'))):'')+
       (b?.seriesId?choices('scope','Applica a',opt('single','Questa data')+opt('future','Questa e tutte le seguenti')):'')+
       (moving?'':block?input('note','Motivo blocco','','text','required maxlength="100"'):
         pair(input('name','Cliente','','text','required maxlength="100" list="a-names"'),input('phone','Telefono','','tel','maxlength="30"'))+
         '<datalist id="a-names">'+clientGroups().map(rows=>opt(rows.at(-1).name,rows.at(-1).phone||rows.at(-1).name)).join('')+'</datalist>'+
-        (h.whatsapp?check('whatsapp','Conferma e promemoria WhatsApp autorizzati'):'')+
+        (h.whatsapp&&(!h.single||!multi)?check('whatsapp',h.single?'Conferma via WhatsApp autorizzata':'Conferma e promemoria WhatsApp autorizzati'):'')+
         '<details><summary>Servizi e quote</summary><div class="a-stack">'+services+input('parts','Numero di quote',1,'number','min="1" max="30"')+'</div></details>')+
       (block?'':`<div class="a-note a-stack"><span data-estimate></span>${b?.paid?'':money('total','Prezzo finale',b?.total||0)}
        ${b?.paid?'':btn('standard','Usa tariffa calcolata','','a-slim')}</div>`+
@@ -463,7 +470,12 @@ const adminPanel = (() => {
     const update=()=>{
       const a=read();
       if(!a.date||!a.end)return;
-      if(!block) {
+      const unknown=unspecified&&a.sport===b.sport;
+      const standard=form.querySelector('[data-a=standard]');
+      if(standard)standard.disabled=!!unknown;
+      if(unknown){
+        form.querySelector('[data-estimate]').textContent='Sport non indicato. Prezzo importato · '+eur(b.total);
+      }else if(!block) {
         let q;
         try{q=h.quote({...a,total:undefined,extras:moving?b.extras:a.extras})}
         catch(error){
@@ -496,7 +508,7 @@ const adminPanel = (() => {
       if(e.target===f.total&&f.total){custom=true;changed=true}
       if(e.target===f.resourceId){
         const r=res(f.resourceId.value);
-        if(f.sport)f.sport.innerHTML=r.sports.map(s=>opt(s,s,f.sport.value)).join('');
+        if(f.sport)f.sport.innerHTML=sportOptions(r,f.sport.value);
       }
       if(e.target===f.start)ends(mins);
       update();
@@ -523,11 +535,12 @@ const adminPanel = (() => {
   function ledger(rows) {
     const open=rows.filter(b=>due(b)>0);
     const details=rows.map(b=>open.includes(b)?
-      `<label class="a-check a-line"><input type="checkbox" name="dates" value="${esc(b.id)}" ${b.date.slice(0,7)===day.slice(0,7)?'checked':''}>
+      `<label class="a-check a-line"><input type="checkbox" name="dates" value="${esc(b.id)}" ${!verify(b)&&b.date.slice(0,7)===day.slice(0,7)?'checked':''}>
       <span class="a-grow">${short(b.date)} · ${b.start} – ${b.end}<br>${esc(field(b))}</span>${eur(due(b))}${btn('info','Apri',b.id,'a-slim')}</label>`:
       bookingLine(b)).join('');
     const form=dialog('Storico e saldo',
-      (open.length?'<p class="a-sub">Seleziona le date da saldare insieme. È preselezionato il mese '+esc(fmt(day,{month:'long',year:'numeric'}))+'.</p>':'')+
+      (open.some(verify)?note('Verifica i pagamenti già ricevuti. Le date importate non sono preselezionate.'):'')+
+      (open.length?'<p class="a-sub">Seleziona le date da saldare insieme. Mese di riferimento · '+esc(fmt(day,{month:'long',year:'numeric'}))+'.</p>':'')+
       '<div>'+(details||empty('Nessuna data attiva.'))+'</div>'+
       (open.length?'<div data-batch></div>'+method()+submit('Incassa date selezionate'):''),
       async d=>{

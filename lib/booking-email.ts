@@ -39,6 +39,14 @@ function formatEuro(cents: number | null | undefined) {
   return `${(cents / 100).toFixed(2)} €`;
 }
 
+function printable(input: BookingEmailParams) {
+  function escape(value: string) {
+    return value.replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;").replaceAll('"',"&quot;").replaceAll("'", "&#39;");
+  }
+  return {...input,customerName:escape(input.customerName),customerEmail:escape(input.customerEmail),
+    fieldName:escape(input.fieldName),userPhone:escape(input.userPhone||""),timeLabel:escape(input.timeLabel)};
+}
+
 function customerHtml(params: BookingEmailParams) {
   const total = formatEuro(params.totalCents);
   return `
@@ -95,7 +103,7 @@ export async function sendBookingConfirmationEmails(
       from: bookingFromAddress(),
       to,
       subject: `Conferma prenotazione: ${subjectBase}`,
-      html: customerHtml(params),
+      html: customerHtml(printable(params)),
     });
     if (customerResult.error) {
       console.error("Errore email conferma cliente:", customerResult.error);
@@ -109,7 +117,7 @@ export async function sendBookingConfirmationEmails(
       from: bookingFromAddress(),
       to: adminNotificationEmail(),
       subject: `Nuova prenotazione: ${params.customerName} – ${subjectBase}`,
-      html: adminHtml(params),
+      html: adminHtml(printable(params)),
     });
     if (adminResult.error) {
       console.error("Errore email notifica admin:", adminResult.error);

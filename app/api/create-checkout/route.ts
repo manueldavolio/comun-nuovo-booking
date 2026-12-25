@@ -1,8 +1,8 @@
 import { NextResponse } from "next/server";
 import { isValidEmail, normalizeEmail } from "@/lib/booking-email";
+import { cnSelection } from "@/lib/cn-availability";
 import { calcTotalCents } from "@/lib/pricing";
 import { supabase } from "@/lib/supabase";
-import { stripe } from "@/lib/stripe";
 
 type Body = {
   resourceId: string;
@@ -35,16 +35,19 @@ export async function POST(req: Request) {
     return NextResponse.json({ error: "Invalid body" }, { status: 400 });
   }
 
-  const { data: resRow, error: rErr } = await supabase
-    .from("resources")
-    .select("id,name,is_public,is_active")
-    .eq("id", body.resourceId)
-    .single();
+  if (process.env.CN_ONLINE_PAYMENTS !== "enabled" || !process.env.STRIPE_SECRET_KEY?.trim() || !process.env.STRIPE_WEBHOOK_SECRET?.trim()) {
+    return NextResponse.json({ error: "Pagamento online non disponibile." }, { status: 503 });
+  }
+  const { stripe } = await import("@/lib/stripe");
+  const selected = await cnSelection({ ...body, minutes: Number(body.minutes) }).catch(() => undefined);
+  if (selected === undefined) {
+    return NextResponse.json({ error: "Calendario temporaneamente non disponibile." }, { status: 503 });
+  }
+  if (!selected) {
+    return NextResponse.json({ error: "Orario non più disponibile. Scegline un altro." }, { status: 409 });
+  }
 
-  if (rErr || !resRow) return NextResponse.json({ error: "Resource not found" }, { status: 404 });
-  if (!resRow.is_active) return NextResponse.json({ error: "Resource inactive" }, { status: 400 });
-
-  const totalCents = calcTotalCents(resRow.name, body.minutes, body.startISO);
+  const totalCents = calcTotalCents(selected.name, body.minutes, selected.startISO);
   const amountCents = body.payMode === "FULL" ? totalCents : DEPOSIT_CENTS;
   const userPhone = body.userPhone?.trim() || null;
 
@@ -55,8 +58,8 @@ export async function POST(req: Request) {
       user_name: body.userName.trim(),
       user_email: userEmail,
       user_phone: userPhone,
-      start_ts: body.startISO,
-      end_ts: body.endISO,
+      start_ts: selected.startISO,
+      end_ts: selected.endISO,
       status: "PENDING_PAYMENT",
       pay_mode: body.payMode,
       total_amount_cents: totalCents,
@@ -85,8 +88,8 @@ export async function POST(req: Request) {
           product_data: {
             name:
               body.payMode === "FULL"
-                ? `Prenotazione ${resRow.name}`
-                : `Caparra 5€ - ${resRow.name}`,
+                ? `Prenotazione ${selected.name}`
+                : `Caparra 5€ - ${selected.name}`,
           },
           unit_amount: amountCents,
         },
@@ -98,7 +101,7 @@ export async function POST(req: Request) {
     metadata: {
       bookingId: booking.id,
       payMode: body.payMode,
-      resourceName: resRow.name,
+      resourceName: selected.name,
     },
   });
 

@@ -1,6 +1,6 @@
 import { createHmac, timingSafeEqual } from 'node:crypto';
 import { supabase } from '@/lib/supabase';
-import { buildRomeIso } from '@/lib/datetime-rome';
+import { cnCalendar } from '@/lib/cn-availability';
 import { formatBookingTimeLabel, notifyBookingConfirmed } from '@/lib/booking-notify';
 export const runtime='nodejs';
 const resources:Record<string,{name:string;hour:number}>={
@@ -11,17 +11,7 @@ const json=(body:unknown,status=200)=>Response.json(body,{status,headers:{'Cache
 const uuid=/^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/i;
 const day=(d:Date)=>d.toLocaleDateString('sv-SE',{timeZone:'Europe/Rome'});
 async function available(resourceId:string,date:string,minutes:number){
- const start=buildRomeIso(date,'09:00'),end=buildRomeIso(date,'23:00');
- const [r,b,k]=await Promise.all([
- supabase.from('resources').select('is_active').eq('id',resourceId).single(),
- supabase.from('bookings').select('start_ts,end_ts').eq('resource_id',resourceId).in('status',['PENDING_PAYMENT','CONFIRMED']).lt('start_ts',end).gt('end_ts',start),
- supabase.from('admin_blocks').select('start_ts,end_ts').eq('resource_id',resourceId).lt('start_ts',end).gt('end_ts',start)
- ]);
- if(r.error||b.error||k.error)throw new Error('calendar');
- if(!r.data.is_active)return [];
- const occupied=[...(b.data||[]),...(k.data||[])];const slots=[];
- for(let t=Date.parse(start);t+minutes*60000<=Date.parse(end);t+=1800000){const until=t+minutes*60000;if(t<=Date.now()||occupied.some(x=>Date.parse(x.start_ts)<until&&Date.parse(x.end_ts)>t))continue;slots.push({startISO:new Date(t).toISOString(),endISO:new Date(until).toISOString()});}
- return slots;
+ return (await cnCalendar(resourceId,date,minutes)).slots;
 }
 export async function POST(req:Request){
  const secret=process.env.BGT_MATCH_HMAC_KEY;

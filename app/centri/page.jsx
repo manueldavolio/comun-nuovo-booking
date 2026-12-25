@@ -17,20 +17,48 @@ function accounts() {
       if(error)throw new Error(create?"Registrazione non riuscita. Verifica email e password.":"Verifica i dati di accesso e la conferma via email.");
       return !data.session;
     },
-    logout:async()=>auth.signOut({scope:"local"})
+    logout:async()=>{
+      const {error}=await auth.signOut({scope:"local"});
+      if(error)throw new Error("Impossibile uscire dall’account. Riprova.");
+    }
+  };
+}
+
+function portalSession() {
+  const staff=location.pathname.startsWith('/admin/');
+  const account=staff?null:accounts();
+  return {
+    single:true,staff,
+    token:account?.token || (async()=>""),
+    sign:account?.sign,
+    signOutAccount:account?.logout,
+    logout:async()=>{
+      const response=await fetch(staff?'/api/admin/logout':'/api/centri/esci',{
+        method:'POST',credentials:'same-origin',cache:'no-store'
+      });
+      if(!response.ok && !(staff && response.status===401)){
+        throw new Error('Impossibile chiudere la sessione. Riprova.');
+      }
+      if(account)await account.logout();
+    }
   };
 }
 
 export default function Courts(){
   useEffect(()=>{
-    window.courtsAuth=accounts();
-    if(!window.courtsAuth){
-      document.querySelector("#courts main").textContent="Campi Aperti · Questa anteprima richiede la configurazione dell’archivio multicentro.";
-      return;
-    }
+    window.courtsAuth=portalSession();
     const tag=document.createElement("script");tag.type="module";tag.src="/centri/index.mjs";
-    tag.onload=()=>window.dispatchEvent(new Event('start-centri'));document.head.appendChild(tag);
-    return ()=>{delete window.courtsAuth;tag.remove();window.dispatchEvent(new Event('stop-centri'))};
+    tag.onload=()=>window.dispatchEvent(new Event('start-centri'));
+    tag.onerror=()=>{
+      const main=document.querySelector('#courts main');
+      if(main)main.textContent='Campi Aperti non è disponibile. Controlla la connessione e ricarica la pagina.';
+    };
+    document.head.appendChild(tag);
+    return ()=>{
+      tag.onload=tag.onerror=null;tag.remove();
+      window.dispatchEvent(new Event('stop-centri'));
+      delete window.courtsAuth;
+    };
   },[]);
   return <>
     <link rel="manifest" href="/centri/app.webmanifest"/>
@@ -49,6 +77,6 @@ export default function Courts(){
     <link rel="stylesheet" href="/centri/food.css"/>
     <link rel="stylesheet" href="/centri/studio.css"/>
     <link rel="stylesheet" href="/centri/finance.css"/>
-    <div id="courts"><main style={{padding:32}}>Caricamento dei campi…</main></div>
+    <div id="courts" data-single=""><main style={{padding:32}} role="status">Caricamento dei campi…</main></div>
   </>
 }

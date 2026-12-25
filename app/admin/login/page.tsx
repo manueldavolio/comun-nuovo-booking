@@ -6,7 +6,8 @@ import { useState } from "react";
 
 function LoginInner() {
   const searchParams = useSearchParams();
-  const next = searchParams.get("next") || "/admin/calendario";
+  const target=searchParams.get("next") || "";
+  const next = /^\/admin\/[a-zA-Z0-9_/-]+$/.test(target) && target !== "/admin/login" ? target : "/admin/campi";
 
   const [password, setPassword] = useState("");
   const [msg, setMsg] = useState("");
@@ -44,7 +45,7 @@ function LoginInner() {
           padding: 16,
         }}
       >
-        <h1 style={{ fontSize: 22, fontWeight: 950 }}>Login Admin</h1>
+        <h1 style={{ fontSize: 22, fontWeight: 950 }}>Accesso gestore</h1>
 
         <div style={{ marginTop: 6, opacity: 0.75, fontSize: 13 }}>
           Accesso riservato al gestore.

@@ -186,3 +186,42 @@ body:has(dialog.ca-modal[open]){overflow:hidden}
 #courts .month-title{display:flex;align-items:center}
 #courts .sport-tabs::-webkit-scrollbar{display:none}
 #courts .ca-compare{margin:10px 0 -12px;font-size:.9rem;display:flex;width:100%;padding:7px;min-height:38px;border-radius:11px;background:var(--soft)}
+
+/* Accessi del singolo centro. La conferma resta sopra la barra inferiore. */
+#courts[data-single] .ca-access{
+  display:inline-flex;align-items:center;gap:6px;min-height:40px;padding:8px 12px;
+  color:var(--blue);background:var(--soft);text-decoration:none;font-size:.9rem;
+  border-radius:11px;font-weight:700;white-space:nowrap
+}
+#courts[data-single] .quick,#courts[data-single] .ca-nav{flex-shrink:0}
+#courts[data-single] .ca-device{
+  display:flex;align-items:center;gap:9px;color:var(--muted);font-size:.89rem;
+  margin:0 0 16px;line-height:1.35;overflow-wrap:anywhere
+}
+#courts[data-single] .ca-device svg{color:var(--blue)}
+#courts[data-single] .ca-nav button{white-space:nowrap}
+@media(max-width:890px){
+  #courts[data-single]{--nav-height:calc(68px + max(0px,env(safe-area-inset-bottom) - 8px))}
+  #courts[data-single] .ca-mobile{height:var(--nav-height)}
+  #courts[data-single] .ca-mobile button{min-height:46px;flex:1 1 0}
+  #courts[data-single] .ca-mobile [data-nav=mine]{flex-grow:1.4}
+  #courts[data-single] .mobile-confirm{bottom:var(--nav-height);gap:12px}
+  #courts[data-single] .mobile-confirm>span{min-width:0}
+  #courts[data-single] .ca-footer{padding-bottom:calc(var(--nav-height) + 32px)}
+  #courts[data-single]:has(.mobile-confirm) .ca-footer{padding-bottom:calc(var(--nav-height) + 102px)}
+  #courts[data-single]:has(.mobile-confirm) .ca-toast{bottom:calc(var(--nav-height) + 84px)}
+  #courts[data-single] .ca-device{font-size:.82rem;margin-bottom:12px}
+  #courts[data-single] .ca-main :is(button,input,select,textarea){scroll-margin-bottom:calc(var(--nav-height) + 80px)}
+}
+@media(max-width:520px){
+  #courts[data-single] .ca-access{font-size:.82rem;padding-inline:9px}
+  #courts[data-single] .brand .brand-img{width:34px}
+  #courts[data-single] .brand span:nth-child(2){max-width:unset}
+}
+@media(max-width:400px){
+  #courts[data-single] .ca-access svg{display:none}
+  #courts[data-single] .top-inner{gap:4px}
+  #courts[data-single] .ca-mobile button{font-size:.69rem}
+  #courts[data-single] .ca-mobile [data-nav=mine]{flex-grow:1.55}
+  #courts[data-single] .mobile-confirm{padding-inline:10px}
+}

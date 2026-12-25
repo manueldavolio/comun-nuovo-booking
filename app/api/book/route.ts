@@ -5,6 +5,7 @@ import {
   notifyBookingConfirmed,
   upsertCustomerByPhone,
 } from "@/lib/booking-notify";
+import { cnSelection } from "@/lib/cn-availability";
 import { calcTotalCents } from "@/lib/pricing";
 import { supabase } from "@/lib/supabase";
 
@@ -35,21 +36,15 @@ export async function POST(req: Request) {
     return NextResponse.json({ error: "Dati mancanti/non validi" }, { status: 400 });
   }
 
-  const { data: resRow, error: rErr } = await supabase
-    .from("resources")
-    .select("id,name,is_active")
-    .eq("id", body.resourceId)
-    .single();
-
-  if (rErr || !resRow) {
-    return NextResponse.json({ error: "Risorsa non trovata" }, { status: 404 });
+  const selected = await cnSelection({ ...body, minutes: Number(body.minutes) }).catch(() => undefined);
+  if (selected === undefined) {
+    return NextResponse.json({ error: "Calendario temporaneamente non disponibile." }, { status: 503 });
+  }
+  if (!selected) {
+    return NextResponse.json({ error: "Orario non più disponibile. Scegline un altro." }, { status: 409 });
   }
 
-  if (!resRow.is_active) {
-    return NextResponse.json({ error: "Risorsa non attiva" }, { status: 400 });
-  }
-
-  const totalCents = calcTotalCents(resRow.name, body.minutes, body.startISO);
+  const totalCents = calcTotalCents(selected.name, body.minutes, selected.startISO);
   const userPhone = body.userPhone?.trim() || null;
 
   const { data, error } = await supabase
@@ -58,9 +53,9 @@ export async function POST(req: Request) {
       resource_id: body.resourceId,
       user_name: body.userName.trim(),
       user_email: userEmail,
-      user_phone: userPhone,
-      start_ts: body.startISO,
-      end_ts: body.endISO,
+      user_phone: userPhone || "",
+      start_ts: selected.startISO,
+      end_ts: selected.endISO,
       status: "CONFIRMED",
       pay_mode: "BAR",
       total_amount_cents: totalCents,
@@ -76,18 +71,18 @@ export async function POST(req: Request) {
 
   if (userPhone) {
     try {
-      await upsertCustomerByPhone(body.userName.trim(), userPhone, body.startISO, supabase);
+      await upsertCustomerByPhone(body.userName.trim(), userPhone, selected.startISO, supabase);
     } catch (e: any) {
       console.error("Errore aggiornamento rubrica clienti (non bloccante):", e.message);
     }
   }
 
-  const timeLabel = formatBookingTimeLabel(body.startISO, body.endISO);
+  const timeLabel = formatBookingTimeLabel(selected.startISO, selected.endISO);
 
   await notifyBookingConfirmed({
     customerEmail: userEmail,
     customerName: body.userName.trim(),
-    fieldName: resRow.name,
+    fieldName: selected.name,
     timeLabel,
     bookingId: data.id,
     totalCents,

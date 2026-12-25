@@ -27,13 +27,22 @@ let root,noticeTimer,tab="book",current=null,state,centers=[],version,selected="
 const isolated=!!document.querySelector("#courts[data-isolated]");
 const office=isolated&&params.get("gestione")==="1";
 const venueKey=office?"ca-office-venue":"ca-venue";
+const publicEntry="/centri/apri",adminEntry="/admin/campi",adminLogin="/admin/login?next=/admin/campi";
+const publicViews=['book','games','mine','team','board','food','account'];
+const staffViews=['admin','studio','finance','kitchen','settings','assistant','import','account'];
+const guestMessage="Prenotazioni e notifiche restano visibili su questo dispositivo finché non esci o cancelli i dati del browser.";
 const h={office,isolated,esc,eur,icon,date,run,go,toast,render,modal,close,login,roles,choose,selectCenter,newCenter,logout,
   openAlerts:()=>alertSettings(h),alertSettings:()=>alertSettings(h),
-  network:a=>api(a),bookOffer:i=>bookOffer(h,i),propose:i=>propose(h,i),publish:(...args)=>publish(h,...args),partners,launchpad,portalUrl,
+  network:a=>api(a),bookOffer:i=>bookOffer(h,i),propose:i=>propose(h,i),publish:(...args)=>publish(h,...args),partners,launchpad:sections,portalUrl,
   overview:async()=>(await api({type:"overview"})).items,
   search:async data=>(await api({...data,type:"search"})).items,
   quote:a=>quote(h.c,h.u,a,h.ctx),slots:a=>slots(h.c,h.u,a,h.ctx),player:{},url:location.pathname};
 function portalUrl(vista){
+  if(h.single){
+    const url=new URL(publicEntry,location.origin);
+    if(publicViews.includes(vista)&&vista!=='book')url.searchParams.set('vista',vista);
+    return url.href;
+  }
   const u=new URL(location.pathname,location.origin);
   if(office)u.searchParams.set('gestione','1');
   const preset=h.demo&&['comun-','nord-'].find(k=>selected===k+h.u.id);
@@ -41,6 +50,24 @@ function portalUrl(vista){
   else u.searchParams.set("center",selected);
   if(vista!=="book")u.searchParams.set('vista',vista);
   return u.href;
+}
+function sessionUrl(vista){
+  if(!h.staff)return portalUrl(vista);
+  const url=new URL(adminEntry,location.origin);
+  if(staffViews.includes(vista)&&vista!=='admin')url.searchParams.set('vista',vista);
+  return url.href;
+}
+function sections(host,staff=false){
+  if(!host.single)return launchpad(host,staff);
+  const links=staff?
+    [['assistant','sparkles','Assistente'],['import','download','Importa BGT'],['settings','settings','Centro']]:
+    [['games','users','Partite aperte'],['team','shield','Squadre'],['board','trophy','Offerte e tornei'],...(host.c.food?.enabled?[['food','coffee','Menu e tavoli']]:[])];
+  return `<nav class="nt-links ${staff?'nt-staff':''}" aria-label="${staff?'Gestione':'Servizi'} del centro">
+    ${links.map(([key,i,label])=>`<button data-nav="${key}" ${host.tab===key?'aria-current="page"':''}>${icon(i,19)} ${label}</button>`).join("")}
+    </nav>${host.guest&&host.tab==='book'?guestNote():''}`;
+}
+function guestNote(){
+  return `<p class="ca-device">${icon('user',17)}<span>${guestMessage}</span></p>`;
 }
 function toast(text){
   let target=$('dialog.ca-modal[open]')||root;
@@ -69,6 +96,8 @@ function modal(title,body,cb){
   d.showModal();return form;
 }
 function login(){
+  if(h.staff){location.replace(adminLogin);return}
+  if(h.single&&!window.courtsAuth?.sign){go('account');return}
   if(!window.courtsAuth){
     if(!h.u?.id)location.href="/signin-with-chatgpt?return_to="+encodeURIComponent(location.pathname+location.search);
     else go('account');
@@ -77,7 +106,7 @@ function login(){
   const f=modal("Accedi a Campi Aperti",`<div class="tabs"><button class="active" type="button" data-sign="in">Accedi</button><button type="button" data-sign="up">Registrati</button></div>
     <label hidden>Nome e cognome<input name="name" autocomplete="name" maxlength="60"></label>
     <label>Email<input name="email" type="email" autocomplete="email" required></label>
-    <label>Password<input type="password" name="password" required minlength="8" autocomplete="current-password"></label>
+    <label>Password<input type="password" name="password" required ${h.single?'':'minlength="8"'} autocomplete="current-password"></label>
     <button class="btn primary" type="submit">Accedi</button>`,
     async d=>{const wait=await window.courtsAuth.sign(f.dataset.mode==="up",d);
       if(wait){modal("Controlla la posta","<p>Apri il link ricevuto via email per confermare il tuo account.</p>");return false}
@@ -86,20 +115,55 @@ function login(){
     f.dataset.mode=b.dataset.sign;
     f.querySelectorAll("[data-sign]").forEach(t=>t.classList.toggle("active",t===b));
     f.elements.namedItem("name").parentElement.hidden=b.dataset.sign!=="up";
+    if(h.single){
+      const password=f.elements.namedItem("password");
+      password.minLength=b.dataset.sign==="up"?8:1;
+      password.autocomplete=b.dataset.sign==="up"?"new-password":"current-password";
+    }
     f.querySelector("[type=submit]").textContent=b.dataset.sign==="up"?"Crea account":"Accedi";
   });
 }
 async function logout(){
+  if(h.single){
+    if(busy)return toast("Attendi il completamento dell’operazione.");
+    if(h.guest){
+      modal('Uscire da questo dispositivo?',`<p>Le prenotazioni e le iscrizioni restano valide. Se esci, non potrai più gestirle o ritrovare gli avvisi di questa sessione.</p>
+        <button class="btn danger" type="submit">Esci dal dispositivo</button>`,endSession);
+      return;
+    }
+    return endSession();
+  }
   stopAlerts();
   if(!window.courtsAuth){location.href="/signout-with-chatgpt?return_to=/";return}
   await window.courtsAuth.logout();location.reload();
 }
+async function endSession(){
+  await window.courtsAuth.logout();
+  try{
+    if(!h.staff)sessionStorage.removeItem("ca-share");
+    if(h.guest){
+      localStorage.removeItem('ca-alerts-v1:app:'+h.u.id+':device');
+      localStorage.removeItem('ca-alerts-v1:app:'+h.u.id+':center:'+h.c.id);
+    }
+    localStorage.setItem(h.staff?'ca-staff-exit':'ca-player-exit',String(Date.now()));
+  }catch{}
+  stop();
+  location.replace(h.staff?adminLogin:publicEntry);
+}
 async function api(action,id=selected){
-  const token=await window.courtsAuth?.token();
-  const r=await fetch(office?"/api/centri?gestione=1":"/api/centri",{method:"POST",cache:"no-store",headers:{"Content-Type":"application/json",...(token?{Authorization:"Bearer "+token}:{})},body:JSON.stringify({action,centerId:id,revision:version})});
+  if(h.single&&(action.type.startsWith('net.')||['newCenter','invite','accept'].includes(action.type)))throw new Error('Funzione non disponibile per questo centro.');
+  const signal=h.single?controller?.signal:undefined;
+  const token=h.staff?'':await window.courtsAuth?.token();
+  const endpoint=h.staff?'/api/admin/campi':office?"/api/centri?gestione=1":"/api/centri";
+  const r=await fetch(endpoint,{method:"POST",credentials:"same-origin",cache:"no-store",signal,headers:{"Content-Type":"application/json",...(token?{Authorization:"Bearer "+token}:{})},body:JSON.stringify({action,centerId:id,revision:version})});
   const data=await r.json().catch(()=>({error:"Connessione non disponibile. Riprova."}));
+  if(signal?.aborted)throw new DOMException('Sessione terminata','AbortError');
+  if(h.staff&&(r.status===401||data.login||r.redirected)){
+    stop();location.replace(adminLogin);throw new Error("Accedi nuovamente come gestore.");
+  }
   if(!r.ok||data.error){
-    if(data.login&&window.courtsAuth){await window.courtsAuth.logout();location.reload()}
+    if(data.login&&token&&h.single&&window.courtsAuth?.signOutAccount){await window.courtsAuth.signOutAccount();location.reload()}
+    if(data.login&&window.courtsAuth&&!h.single){await window.courtsAuth.logout();location.reload()}
     if(data.login&&!window.courtsAuth){location.href="/signin-with-chatgpt?return_to="+encodeURIComponent(location.pathname+location.search)}
     const e=new Error(data.error||"Errore di rete");e.status=r.status;throw e;
   }
@@ -108,6 +172,7 @@ async function api(action,id=selected){
 function hydrate(d){
   state=d;current=d.center;version=d.revision;
   Object.assign(h,{centers,c:d.center,u:d.u,isStaff:d.u.role!=="player",today:d.today,time:d.time,ctx:{today:d.today,time:d.time,now:d.now},demo:d.demo,director:d.director,channel:d.channel,online:d.online,whatsapp:d.whatsapp,player:{...d.u,role:'player'}});
+  h.guest=h.single&&!h.staff&&(d.auth?.guest||d.u.guest||d.u.id?.startsWith('ospite-'));
   syncAlerts(h);
 }
 async function run(action){
@@ -127,21 +192,26 @@ async function reload(force=false){
   if(!selected||!force&&(busy||document.hidden||$("dialog[open]")||["settings","assistant","import","team","network","kitchen","finance","studio","food","bgt"].includes(tab)))return;
   const id=selected,rev=version,d=await api({type:"get"});
   if(id===selected&&rev===version&&(force||(!busy&&!$("dialog[open]")))){
-    const changed=d.revision!==rev||d.time!==h.time||d.u.role!==h.u.role;
+    const changed=d.revision!==rev||d.time!==h.time||d.u.role!==h.u.role||d.u.id!==h.u.id;
     hydrate(d);if(changed||force)render();
   }
 }
-function go(next){close();tab=next;render();window.scrollTo(0,0)}
+function go(next){
+  close();
+  if(h.staff&&publicViews.includes(next)&&!staffViews.includes(next)){location.assign(portalUrl(next));return}
+  if(h.single&&!(h.staff?staffViews:publicViews).includes(next))next=h.staff?'admin':'book';
+  tab=next;render();window.scrollTo(0,0);
+}
 async function selectCenter(id,next="book"){
   if(busy)return;
   close();
   const d=await api({type:"get"},id);
-  selected=id;h.foodBookingId="";localStorage.setItem(venueKey,id);resetBooking();hydrate(d);
-  history.replaceState(null,"",portalUrl(next));
+  selected=id;h.foodBookingId="";if(!h.single)localStorage.setItem(venueKey,id);resetBooking();hydrate(d);
   go(next);
-  if(centers.find(x=>x.id===id)?.invited)modal("Invito dello staff",`<p>Vuoi accettare l’invito di ${esc(d.center.name)}?</p><button class="btn primary">Accetta invito</button>`,async()=>{await run({type:'accept'});go('admin')});
+  if(!h.single&&centers.find(x=>x.id===id)?.invited)modal("Invito dello staff",`<p>Vuoi accettare l’invito di ${esc(d.center.name)}?</p><button class="btn primary">Accetta invito</button>`,async()=>{await run({type:'accept'});go('admin')});
 }
 function newCenter(){
+  if(h.single)return;
   if(!state?.auth.id)return login();
   onboard(h,async data=>{
     const d=await api({type:'newCenter',...data});
@@ -152,6 +222,7 @@ function newCenter(){
 }
 function monogram(c){return c.logo?`<img class="brand-img" src="${esc(c.logo)}" referrerpolicy="no-referrer" alt="">`:`<span class="mono">${esc(c.name.split(/\s+/).slice(0,2).map(s=>s[0]).join("").toUpperCase())}</span>`}
 function choose(){
+  if(h.single)return;
   const f=modal("Scegli un centro",`<label class="ca-search">${icon("search")}<input type="search" placeholder="Centro, comune o sport"></label><section class="stack" id="ca-results"></section>${isolated?office?'<a class="btn" href="/">Torna ai centri di prova</a>':'<a class="btn primary" href="/?gestione=1">Apri gestione privata</a>':''}<button type="button" id="ca-new" class="btn">${icon("plus")}Registra un centro</button>`);
   f.querySelector("#ca-new").onclick=newCenter;
   const update=()=>{
@@ -163,40 +234,115 @@ function choose(){
   };f.querySelector("input").oninput=update;update();
 }
 function alerts(){return openAlerts(h)}
+function singleNav(){
+  const links=h.staff?
+    [['admin','calendar','Agenda'],['studio','sparkles','Offerte'],...(current.food?[['kitchen','coffee','Sala']]:[]),...(current.finance?[['finance','wallet','Finanze']]:[])]:
+    [['book','calendar','Prenota'],['games','users','Partite'],['mine','ticket','Prenotazioni']];
+  return [...links,['account','user','Profilo']];
+}
+function staffProfile(){
+  return `<section class="mg mg-stack"><header class="spread">
+    <div><p class="mg-overline">${esc(h.c.name)}</p><h1>Area gestore</h1></div>
+    <button class="btn" data-nav="logout">${icon('back',17)} Esci</button></header>
+    <div class="mg-grid">
+      <div class="mg-box"><h2>Centro sportivo</h2><div class="mg-actions">
+        <button class="btn primary" data-nav="admin">Agenda</button>
+        <button class="btn" data-nav="settings">Profilo del centro</button>
+        <button class="btn" data-nav="portal">Condividi portale</button>
+      </div></div>
+      <div class="mg-box"><h2>Preferenze</h2><div class="mg-actions">
+        <button class="btn" data-nav="alertPrefs">${icon('bell',17)} Preferenze notifiche</button>
+        <button class="btn" data-nav="theme">Cambia tema</button>
+      </div></div>
+    </div></section>`;
+}
+function singleControls(){
+  // The shared panels also serve the full multi-centre app.
+  if(tab==='book'){
+    const where=root.querySelector('#where');
+    if(where){
+      const place=document.createElement('span');
+      place.className='location';
+      place.innerHTML=icon('pin',17)+' '+esc(current.city);
+      where.replaceWith(place);
+    }
+    const empty=root.querySelector('#empty');
+    if(empty){
+      empty.parentElement.querySelector('p').textContent='Gli orari del centro non sono ancora disponibili.';
+      empty.remove();
+    }
+    const closed=root.querySelector('.gm-alt p');
+    if(closed)closed.textContent='Scopri le partite che cercano giocatori nei giorni di apertura.';
+  }
+  if(tab==='account'&&!h.staff){
+    const card=root.querySelector('[data-mg="new"]')?.closest('.mg-box');
+    if(card)card.innerHTML=`<h2>${h.guest?'Accesso ospite':esc(current.name)}</h2>
+      <p class="muted">${h.guest?guestMessage:esc(current.address)}</p>
+      <div class="mg-actions">
+        ${h.guest&&window.courtsAuth?.sign?'<button class="btn" data-nav="login">Accedi o registrati</button>':''}
+        <button class="btn" data-nav="alertPrefs">Preferenze notifiche</button>
+        <button class="btn" data-nav="games">Partite aperte</button>
+      </div>`;
+  }
+  if(tab==='settings'){
+    root.querySelectorAll('[data-mg="invite"],[data-mg="remove"]').forEach(button=>button.remove());
+    const listed=root.querySelector('#mg-branding [name="listed"]');
+    if(listed){
+      const label=listed.closest('label');
+      label.hidden=true;
+      if(label.nextElementSibling?.matches('p'))label.nextElementSibling.hidden=true;
+    }
+    const info=root.querySelector('.mg-box .mg-person')?.closest('.mg-box');
+    if(info){
+      info.querySelector('h2').textContent='Accesso gestore';
+      const help=info.querySelector('.mg-info');
+      if(help)help.textContent='Usa il login del centro per accedere all’agenda. Puoi uscire dalla sezione Profilo.';
+    }
+  }
+}
 function render(){
   if(!root||!current)return;
   stopHours();
   const panels=["admin","settings","assistant","import","studio","network","finance","kitchen"];
   if(!h.isStaff&&panels.includes(tab)&&!(tab==="network"&&h.director))tab="book";
-  if(tab==="finance"&&!current.finance||tab==="food"&&!current.food?.enabled)tab="book";
-  history.replaceState(null,"",portalUrl(tab));
+  if(tab==="finance"&&!current.finance||tab==="food"&&!current.food?.enabled||h.single&&tab==='kitchen'&&!current.food)tab=h.staff?'admin':'book';
+  history.replaceState(null,"",sessionUrl(tab));
   h.tab=tab;
   const admin=panels.includes(tab);
-  const nav=[["book","calendar","Prenota"],["mine","ticket","Prenotazioni"],["team","users","Squadre"],...(h.isStaff?[["admin","brief","Gestione"]]:[]),["account","user","Profilo"]];
-  const tabs=nav.map(([key,i,label])=>`<button class="${key===(admin?"admin":tab)?"active":""}" data-nav="${key}">${icon(i)}${label}</button>`).join("");
+  const nav=h.single?singleNav():[["book","calendar","Prenota"],["mine","ticket","Prenotazioni"],["team","users","Squadre"],...(h.isStaff?[["admin","brief","Gestione"]]:[]),["account","user","Profilo"]];
+  const activeTab=admin&&(!h.single||!nav.some(([key])=>key===tab))?"admin":tab;
+  const tabs=nav.map(([key,i,label])=>`<button class="${key===activeTab?"active":""}" ${key===activeTab?'aria-current="page"':''} data-nav="${key}">${icon(i)}${label}</button>`).join("");
   const theme=document.documentElement.dataset.theme==="dark";
   document.documentElement.style.setProperty("--brand",current.color);
   const renderers={games:renderGames,board:renderStudio,studio:renderStudio,food:renderFood,kitchen:renderFood,finance:renderFinance,network:renderNetwork,bgt:renderNetwork,partner:renderNetwork,book:renderBook,mine:renderMine,admin:renderAdmin,team:renderTeam,account:renderSettings,settings:renderSettings,assistant:renderAssistant,import:renderImport};
   const unread=h.alertUnread;
+  const switchPortal=h.staff?`<a class="ca-access" href="${publicEntry}">${icon('external',16)}Portale</a>`:
+    `<a class="ca-access" href="${adminEntry}">${icon('shield',16)}Gestore</a>`;
   root.innerHTML=`<div class="topbar"><div class="top-inner">
-    <button class="brand" data-nav="choose" aria-label="Cambia centro">${monogram(current)}<span>${esc(current.name)}</span>${icon("chevronDown",17)}</button>
+    <button class="brand" data-nav="${h.single?h.staff?'admin':'book':'choose'}" aria-label="${h.single?h.staff?'Agenda del centro':'Prenota un campo':'Cambia centro'}">${monogram(current)}<span>${esc(current.name)}</span>${h.single?'':icon("chevronDown",17)}</button>
     <nav class="ca-nav">${tabs}</nav>
-    <div class="quick">${h.demo?'<span class="demo-label">Prova</span>':office?'<span class="demo-label">Privato</span>':""}
+    <div class="quick">${h.single?switchPortal:h.demo?'<span class="demo-label">Prova</span>':office?'<span class="demo-label">Privato</span>':""}
     <button class="square" data-nav="theme" aria-label="Cambia tema">${icon(theme?"sun":"moon")}</button>
     <button class="square notification ${unread?"new":""}" data-nav="alerts" aria-label="Avvisi">${icon("bell")}</button>
     <button class="square profile" data-nav="account" aria-label="Profilo">${icon("user")}</button></div>
     </div></div>
-    <main class="ca-main ${tab==="book"?"booking-main":""}">${admin&&h.isStaff?launchpad(h,true):["games","food","board","bgt","partner"].includes(tab)?launchpad(h):""}
+    <main class="ca-main ${tab==="book"?"booking-main":""}">${admin&&h.isStaff?sections(h,true):["games","food","board","bgt","partner"].includes(tab)||h.single&&tab==='team'?sections(h):""}
     ${["settings","studio"].includes(tab)?managerTools(h):""}
-    ${renderers[tab](h)}</main>
-    <footer class="ca-footer"><div class="nt-partner">${isolated?office?'<a href="/">Torna alla prova</a>':'<a href="/?gestione=1">Gestione privata</a>':''}<button data-nav="partner">Partner · BGT &amp; ASI</button>${!h.isStaff&&h.director?'<button data-nav="network">Direzione rete</button>':''}</div>${h.demo?"Versione di prova · archivio separato · nessun addebito":office?"Gestione privata · archivio separato da Comun Nuovo":"Campi Aperti · Orari italiani"}</footer>
+    ${h.guest&&tab==='mine'?guestNote():''}
+    ${h.staff&&tab==='account'?staffProfile():renderers[tab](h)}</main>
+    <footer class="ca-footer">${h.single?'':`<div class="nt-partner">${isolated?office?'<a href="/">Torna alla prova</a>':'<a href="/?gestione=1">Gestione privata</a>':''}<button data-nav="partner">Partner · BGT &amp; ASI</button>${!h.isStaff&&h.director?'<button data-nav="network">Direzione rete</button>':''}</div>`}${h.demo?"Versione di prova · archivio separato · nessun addebito":office?"Gestione privata · archivio separato da Comun Nuovo":"Campi Aperti · Orari italiani"}</footer>
     <nav class="ca-nav ca-mobile">${tabs}</nav>`;
+  if(h.single)singleControls();
   root.querySelectorAll("[data-nav]").forEach(el=>el.onclick=()=>{
     const key=el.dataset.nav;
     if(key==="choose")return choose();
     if(key==="realHours"){go('bgt');root.querySelector('.nt-hours')?.scrollIntoView({block:'start'});return}
     if(key==="theme"){const val=theme?"light":"dark";localStorage.setItem("ca-theme",val);document.documentElement.dataset.theme=val;return render()}
     if(key==="alerts")return alerts();
+    if(key==="alertPrefs")return alertSettings(h);
+    if(key==="portal")return portal(h);
+    if(key==="login")return login();
+    if(key==="logout")return logout().catch(e=>toast(e.message));
     if(["mine","account"].includes(key)&&!h.u.id)return login();
     go(key);
   });
@@ -208,41 +354,74 @@ function render(){
 }
 async function init(){
   root=$("#courts");if(!root)return;
+  h.single=window.courtsAuth?.single===true;
+  h.staff=h.single&&window.courtsAuth.staff===true;
+  h.url=h.single?publicEntry:location.pathname;
+  h.propose=h.single?undefined:i=>propose(h,i);
   params=new URLSearchParams(location.search);
   if("serviceWorker" in navigator){
     const scope=location.pathname==="/"?"/":"/centri/";
     navigator.serviceWorker.register(scope+"sw.js",{scope,updateViaCache:"none"}).catch(()=>{});
   }
   clearInterval(interval);controller?.abort();controller=new AbortController();
+  const {signal}=controller;
   document.documentElement.dataset.theme=localStorage.getItem("ca-theme")||"light";
   try{
+    if(h.single){
+      window.addEventListener('storage',event=>{
+        if(event.key!==(h.staff?'ca-staff-exit':'ca-player-exit'))return;
+        stop();location.replace(h.staff?adminLogin:publicEntry);
+      },{signal});
+    }
     const d=await api({type:"list"});centers=d.centers;state=d;Object.assign(h,{u:d.auth,today:d.today,demo:d.demo,director:d.director});
     if(!centers.length){
+      if(h.single)throw Error('Il calendario del centro non è disponibile. Riprova tra poco.');
       root.innerHTML=`<main class="ca-main stack"><h1>Campi Aperti</h1>${office?'<section class="card stack"><b>Gestione privata</b><p>Crea il tuo primo centro operativo. L’archivio parte vuoto ed è indipendente dalle prenotazioni di Comun Nuovo e dai dati di prova.</p><p>Puoi trasferire i movimenti in Gestiamola e proporre offerte a BGT con conferma separata.</p><a href="/">Torna alla prova</a></section>':'<p>Non ci sono ancora centri pubblicati.</p>'}<button class="btn primary" id="create">${d.auth.id?"Registra il primo centro":"Accedi o registrati"}</button><button class="btn" id="supply">Proponi un’offerta come fornitore</button></main>`;
       $("#create").onclick=newCenter;$("#supply").onclick=()=>pitch(h);return;
     }
-    const wanted=params.get("center")||(d.demo&&params.get('prova')?params.get('prova')+'-'+d.auth.id:localStorage.getItem(venueKey));
+    const wanted=h.single?centers[0].id:params.get("center")||(d.demo&&params.get('prova')?params.get('prova')+'-'+d.auth.id:localStorage.getItem(venueKey));
     const vista=params.get("vista");
-    await selectCenter(centers.find(x=>x.id===wanted)?.id||centers[0].id,params.has("paid")?"mine":["games","board","food","bgt","partner","admin","network","studio","finance","kitchen","settings","team","assistant","import",...(d.auth.id?["mine","account"]:[])].includes(vista)?vista:"book");
-    if(vista==="board"&&params.get("iniziativa")&&selected===wanted){
+    if(h.single){
+      const start=h.staff?(staffViews.includes(vista)?vista:'admin'):params.has('paid')?'mine':publicViews.includes(vista)?vista:'book';
+      await selectCenter(wanted,start);
+    }else{
+      await selectCenter(centers.find(x=>x.id===wanted)?.id||centers[0].id,params.has("paid")?"mine":["games","board","food","bgt","partner","admin","network","studio","finance","kitchen","settings","team","assistant","import",...(d.auth.id?["mine","account"]:[])].includes(vista)?vista:"book");
+    }
+    if(!h.staff&&vista==="board"&&params.get("iniziativa")&&selected===wanted){
       const id=params.get("iniziativa");
       const item=[...root.querySelectorAll("[data-st-id]")].find(el=>el.dataset.stId===id);
       if(item)item.scrollIntoView({block:"center"});else toast("Questa proposta non è più disponibile.");
     }
-    const pending=JSON.parse(sessionStorage.getItem("ca-share")||"null");
+    const pending=h.staff?null:JSON.parse(sessionStorage.getItem("ca-share")||"null");
     const code=params.get("quota")||(pending?.center===selected?pending.code:null);
-    if(code&&wanted===selected){
+    if(!h.staff&&code&&wanted===selected){
       if(h.u.id)sessionStorage.removeItem("ca-share");
       params.delete("quota");
       await openShare(h,code);
     }
+    if(signal.aborted)return;
     interval=setInterval(()=>reload().catch(()=>{}),30000);
-    window.addEventListener("focus",()=>reload().catch(()=>{}),{signal:controller.signal});
+    window.addEventListener("focus",()=>reload().catch(()=>{}),{signal});
     
   }catch(e){
-    root.innerHTML=`<main class="ca-main card stack"><h1>Campi Aperti</h1><p>${esc(e.message)}</p><button class="btn" id="retry">Ricarica</button></main>`;
+    if(signal.aborted)return;
+    root.innerHTML=`<main class="ca-main card stack"><h1>Campi Aperti</h1><p>${esc(e.message)}</p><button class="btn" id="retry">Ricarica</button>${h.single?`<a href="${h.staff?publicEntry:adminEntry}">${h.staff?'Portale giocatori':'Accesso gestore'}</a>`:''}</main>`;
     $("#retry").onclick=init;console.error(e);
   }
 }
+function stop(){
+  stopAlerts();stopHours();clearInterval(interval);controller?.abort();close();
+  document.documentElement.removeAttribute("data-theme");
+  if(h.single){
+    clearTimeout(noticeTimer);
+    root?.replaceChildren();
+    current=null;state=null;selected='';version=undefined;centers=[];busy=false;
+    Object.assign(h,{u:null,c:null,player:{},meal:null,centers:[]});
+    document.documentElement.style.removeProperty('--brand');
+    resetBooking();
+  }
+}
 window.addEventListener("start-centri",init);
-window.addEventListener("stop-centri",()=>{stopAlerts();stopHours();clearInterval(interval);controller?.abort();close();document.documentElement.removeAttribute("data-theme")});
+window.addEventListener("stop-centri",stop);
+window.addEventListener('pagehide',()=>{if(h.single&&root?.isConnected)stop()});
+window.addEventListener('pageshow',event=>{if(event.persisted&&window.courtsAuth?.single)init()});

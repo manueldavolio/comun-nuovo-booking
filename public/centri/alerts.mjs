@@ -23,7 +23,7 @@ export function alertBatch(items,device,now){
 async function signal(s,data){
   if(!active(s)||!system()||Notification.permission!=='granted')return;
   let registration;
-  try{registration=await navigator.serviceWorker?.getRegistration(location.href)}catch{}
+  try{registration=await navigator.serviceWorker?.getRegistration(s.h.single?"/centri/apri":location.href)}catch{}
   if(!active(s)||s.data!==data)return;
   const device=devices(s);
   const items=alertBatch(data.items,device,data.now);

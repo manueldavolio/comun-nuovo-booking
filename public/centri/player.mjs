@@ -131,9 +131,9 @@ export function bindBook(h){
   on('#continue,#mobile-continue',()=>checkout(h,chosen));
   on('#recurring',()=>{if(!chosen)return h.toast("Seleziona il primo giorno e l’orario del tuo abbonamento.");checkout(h,chosen,true)});
 }
-function contact(h){
-  return `<label>Telefono<input name="phone" type="tel" autocomplete="tel" required placeholder="Il tuo numero" maxlength="30"></label>
-    ${h.whatsapp?'<label class="tick"><input name="whatsapp" type="checkbox">Conferme e promemoria via WhatsApp</label>':'<small>Riceverai gli avvisi nella sezione con la campanella.</small>'}`;
+function contact(h,singleBooking=false){
+  return `${singleBooking&&h.single?'<label>Email per la conferma<input name="customerEmail" type="email" autocomplete="email" maxlength="254" required placeholder="nome@esempio.it"></label>':''}<label>Telefono<input name="phone" type="tel" autocomplete="tel" required placeholder="Il tuo numero" maxlength="30"></label>
+    ${h.whatsapp&&(!h.single||singleBooking)?'<label class="tick"><input name="whatsapp" type="checkbox">'+(h.single?'Ricevi la conferma via WhatsApp':'Conferme e promemoria via WhatsApp')+'</label>':'<small>Riceverai gli avvisi nella sezione con la campanella.</small>'}`;
 }
 function joinWait(h,r){
   if(!h.u.id)return h.login();
@@ -168,11 +168,12 @@ function checkout(h,selected,series=false){
   const form=h.modal(series?"Richiedi l’abbonamento":"Completa la prenotazione",`
     ${ticket(h,base)}
     ${series?`<div class="fields"><label>Frequenza<select name="interval"><option value="7">Ogni settimana</option><option value="14">Ogni due settimane</option></select></label><label>Fino al<input name="until" type="date" min="${plus(date,7)}" max="${plus(date,366)}" value="${plus(date,28)}" required></label></div>`:''}
-    <label>Nome e cognome<input name="name" autocomplete="name" required maxlength="80" value="${esc(h.u.name)}"></label>${contact(h)}
+    <label>Nome e cognome<input name="name" autocomplete="name" required maxlength="80" value="${esc(h.u.name)}"></label>${contact(h,!series)}
     <div class="extras">${Object.entries(label).filter(([k])=>c.settings[k]>0&&(k!=="heating"||field(h,resourceId).indoor)).map(([k,v])=>`<label class="extra">${icon(ico[k],19)}<span>${v}<small>${eur(c.settings[k])}${['drink','pizza'].includes(k)?' cad.':''}</small></span>${['pizza','drink'].includes(k)?`<input type="number" min="0" max="100" name="${k}" value="0">`:`<input type="checkbox" name="${k}" value="1">`}</label>`).join("")}</div>
     ${!series?`<label>Dividi il pagamento<select name="parts">${range(30,i=>`<option value="${i+1}">${i?(i+1)+' quote':'Pago io'}</option>`).join("")}</select></label>${(c.points[h.u.id]||0)>=10&&c.settings.reward?`<label class="tick"><input type="checkbox" name="redeem">Usa 10 punti · sconto di ${eur(c.settings.reward)}</label>`:""}`:""}
     <label>Note facoltative<input name="note" maxlength="300"></label>
     <div id="ca-total" class="summary-top"></div>
+    ${h.guest?'<small>Ritrovi la prenotazione su questo dispositivo finché conservi i cookie e non esci dal profilo.</small>':''}
     <button type="submit" class="btn primary">${series?"Verifica le date":"Conferma prenotazione"}</button>`,
     async d=>{
       const a=actions(d);
@@ -189,7 +190,7 @@ function checkout(h,selected,series=false){
       reset();past=false;h.go("mine");
       detail(h,h.c.bookings.find(b=>b.id===result.id),true);return false;
     });
-  function actions(d){return {...base,name:d.name,phone:d.phone,whatsapp:!!d.whatsapp,note:d.note,redeem:!!d.redeem,parts:+d.parts||1,
+  function actions(d){return {...base,name:d.name,phone:d.phone,customerEmail:d.customerEmail,whatsapp:!!d.whatsapp,note:d.note,redeem:!!d.redeem,parts:+d.parts||1,
     ...(series?{until:d.until,interval:+d.interval}:{}),extras:Object.fromEntries(Object.keys(label).map(k=>[k,+d[k]||0]))}}
   form.oninput=()=>{
     try{const a=actions(Object.fromEntries(new FormData(form))),p=quote(c,h.player,a,h.ctx);

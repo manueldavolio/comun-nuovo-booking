@@ -7,7 +7,7 @@ import {pathToFileURL} from 'node:url';
 const tmp=await mkdtemp(tmpdir()+'/cn-route-');
 const field='2dde6968-69ff-4efc-853e-9a58eb25e6ce';
 const date=new Date(Date.now()+3*86400000).toLocaleDateString('sv-SE',{timeZone:'Europe/Rome'});
-globalThis.cnTest={bookings:[],admin_blocks:[],resources:[{id:field,is_active:true}],emails:0};
+globalThis.cnTest={bookings:[],admin_blocks:[],resources:[{id:field,name:'Palazzetto',is_active:true,is_public:true}],ca_venues:[{id:'comun-nuovo',resources:[{id:field,active:true,public:true}],closures:[],durations:[60,90]}],emails:0};
 const fixture=`export const supabase={from(table){let filters=[],one=false,insert;const q={select(){return q},eq(k,v){filters.push(r=>r[k]===v);return q},in(k,v){filters.push(r=>v.includes(r[k]));return q},lt(k,v){filters.push(r=>Date.parse(r[k])<Date.parse(v));return q},gt(k,v){filters.push(r=>Date.parse(r[k])>Date.parse(v));return q},single(){one=true;return q},maybeSingle(){one=true;return q},order(){return q},limit(){return q},insert(v){insert=v;return q},then(resolve){const state=globalThis.cnTest;if(insert){state[table].push(insert);return Promise.resolve({error:null}).then(resolve)}const rows=state[table].filter(r=>filters.every(f=>f(r)));return Promise.resolve({data:one?rows[0]||null:rows,error:null}).then(resolve)}};return q}};`;
 try{
  await build({entryPoints:['app/api/integrations/bgt-match/route.ts'],bundle:true,platform:'node',format:'esm',outfile:tmp+'/route.mjs',plugins:[{name:'fixture',setup(b){b.onLoad({filter:/lib\/supabase.ts$/},()=>({contents:fixture,loader:'js'}));b.onLoad({filter:/lib\/booking-notify.ts$/},()=>({contents:`export const formatBookingTimeLabel=()=>'';export async function notifyBookingConfirmed(){globalThis.cnTest.emails++}`,loader:'js'}));}}]});

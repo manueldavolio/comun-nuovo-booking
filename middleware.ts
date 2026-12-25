@@ -5,6 +5,18 @@ import type { NextRequest } from "next/server";
 export async function middleware(req: NextRequest) {
   const { pathname } = req.nextUrl;
 
+  const page = ["GET","HEAD"].includes(req.method);
+  if (page && ["/","/prenota"].includes(pathname)) {
+    const url=req.nextUrl.clone();
+    url.pathname="/centri/apri";
+    return NextResponse.redirect(url);
+  }
+  if (page && ["/admin","/admin/calendario","/admin/prenotazioni","/admin/abbonamenti","/api/admin/calendario","/api/admin/prenotazioni"].includes(pathname)) {
+    const url=req.nextUrl.clone();
+    url.pathname="/admin/campi";
+    return NextResponse.redirect(url);
+  }
+
   const isAdminPage = pathname.startsWith("/admin");
   const isAdminApi = pathname.startsWith("/api/admin");
 
@@ -44,5 +56,5 @@ export async function middleware(req: NextRequest) {
 }
 
 export const config = {
-  matcher: ["/admin/:path*", "/api/admin/:path*"],
+  matcher: ["/", "/prenota", "/admin/:path*", "/api/admin/:path*"],
 };

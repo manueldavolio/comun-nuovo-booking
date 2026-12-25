@@ -2,9 +2,8 @@ import type { Metadata } from "next";
 import "./globals.css";
 
 export const metadata: Metadata = {
-  title: "CsComunNuovo",
+  title: "Campi Aperti · Comun Nuovo",
   description: "Centro Sportivo Comun Nuovo",
-  manifest: "/manifest.json",
   icons: {
     icon: "/logo.png",
     apple: "/logo.png",
