@@ -91,5 +91,6 @@ export function enter(account){
     url.search="?vista=centri";
   else if(!requested)url.searchParams.set("vista",!operator&&(account.managed||account.role==="admin")?"centri":"mine");
   if(new URLSearchParams(location.search).get("sicurezza")==="1"&&url.searchParams.get("vista")==="centri")url.searchParams.set("sicurezza","1");
+  if(new URLSearchParams(location.search).get("pannello")==="avvisi")url.searchParams.set("pannello","avvisi");
   location.replace(url.href);
 }

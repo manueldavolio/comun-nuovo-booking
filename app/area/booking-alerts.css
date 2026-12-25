@@ -1,0 +1,18 @@
+.tap-booking-alerts{background:#eaf1ff;color:#07142d;border-bottom:1px solid #ccdafa;font:500 15px/1.35 TapGeist,system-ui,sans-serif}
+.tap-booking-alerts>div{max-width:1180px;margin:auto;padding:15px 20px;display:grid;grid-template-columns:26px minmax(0,1fr) auto;align-items:center;gap:14px}
+.tap-booking-alerts svg{align-self:start;margin-top:3px;color:#1146c7}
+.tap-booking-alerts strong{display:block;font-weight:780;font-size:17px;letter-spacing:-.03em}
+.tap-booking-alerts p{margin:3px 0 0;color:#354765;overflow-wrap:anywhere}
+.tap-booking-alerts .tba-info{font-weight:700;color:#103992}
+.tap-booking-alerts .tba-buttons{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+.tap-booking-alerts button{min-height:44px;padding:10px 15px;border:0;border-radius:12px;background:#1146c7;color:white;font:inherit;font-weight:700;cursor:pointer}
+.tap-booking-alerts button:last-child{background:transparent;color:#143980}
+.tap-booking-alerts button:hover{filter:brightness(.85)}
+.tap-booking-alerts button:focus-visible{outline:3px solid #07142d;outline-offset:3px}
+.tap-booking-alerts button:disabled{opacity:.6;cursor:progress}
+@media(max-width:740px){
+ .tap-booking-alerts>div{grid-template-columns:26px minmax(0,1fr);gap:10px;padding:14px 16px}
+ .tap-booking-alerts .tba-buttons{grid-column:1/-1}
+ .tap-booking-alerts button{padding:9px 12px}
+}
+@media print{.tap-booking-alerts{display:none}}

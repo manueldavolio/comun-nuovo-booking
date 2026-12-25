@@ -4,6 +4,8 @@ import {useEffect,useState} from "react";
 import {session,loginPage,logout,operatorAgenda} from "../gioca/account";
 import dynamic from "next/dynamic";
 import Centri from "./centri";
+import BookingAlerts from "./booking-alerts.jsx";
+import {alertScope} from "./booking-alerts.mjs";
 import Operatore from "./operatore";
 import {localClub,venueId} from "../../lib/portale/venues.mjs";
 import "./area.css";
@@ -14,6 +16,7 @@ export default function Area(){
   const [dashboard,setDashboard]=useState(null);
   const [club,setClub]=useState(null);
   const [operator,setOperator]=useState(null);
+  const [alerts,setAlerts]=useState(null);
   const [failed,setFailed]=useState(false);
   useEffect(()=>{
     let active=true;
@@ -25,6 +28,7 @@ export default function Area(){
     function reload(){
       active=false;
       reset();
+      setAlerts(null);
       setOperator(null);
       setDashboard(null);
       setClub(null);
@@ -51,6 +55,10 @@ export default function Area(){
         setOperator({account,centerId});
         return;
       }
+      const scope=alertScope(account,staff||view==="centri"||view==="operatore"||!view);
+      if(scope&&params.get("sicurezza")!=="1"&&params.get("centro")!=="nuovo"){
+        setAlerts({uid:account.id,scope,show:params.get("pannello")==="avvisi"});
+      }
       if(view==="club"&&!account.desk){setClub(account);return}
       const initialNew=params.get("centro")==="nuovo";
       if(initialNew||view==="centri"||view==="operatore"||(!view&&account.managed)||(staff&&(personalOperator||!account.managed||!params.has("center")))){
@@ -73,10 +81,12 @@ export default function Area(){
       reset();
     };
   },[]);
-  if(club)return <Club account={club}/>;
+  const banner=alerts?<BookingAlerts key={alerts.uid} {...alerts}/>:null;
+  if(club)return <>{banner}<Club account={club}/></>;
   if(operator)return <Operatore {...operator}/>;
-  if(dashboard)return <Centri {...dashboard}/>;
+  if(dashboard)return <>{banner}<Centri {...dashboard}/></>;
   return <>
+    {banner}
     {styles.map(style=><link key={style} rel="stylesheet" href={"/centri/"+style+".css"}/>)}
     <div id="courts" data-single="" data-tap="">
       <main className="tap-opening" role="status">
