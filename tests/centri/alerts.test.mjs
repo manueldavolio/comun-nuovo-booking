@@ -199,3 +199,12 @@ test('Staff con permesso di sistema negato mantiene gli avvisi nella campanella'
     assert.equal(v.unread(),false);
   }finally{stopAlerts()}
 });
+
+test('Gli avvisi dei corsi arrivano solo al partecipante e aprono Academy',async()=>{
+  const {a,save,get}=example();
+  await save();
+  await save(prefs,0,other);
+  a.notifications.push({id:'cambio-orario',at:now,kind:'academy',userId:user.id,text:'Lezione spostata'});
+  assert.equal((await get()).items[0].tab,'academy');
+  assert.equal((await get(other)).items.length,0);
+});

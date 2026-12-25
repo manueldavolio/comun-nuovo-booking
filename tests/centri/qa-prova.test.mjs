@@ -91,3 +91,19 @@ test("Il catalogo usa l’agenda approvata una volta sola. Le chiusure delle var
   a.listed=false;
   assert.equal((await readCatalog(store,undefined,60,clock(),[a.id,b.id])).venues.length,1);
 });
+
+test('Percorso di esempio completo con chat, corso e due giocatori',async()=>{
+  const m=new Map();
+  const lab=laboratorio({getItem:k=>m.get(k),setItem:(k,v)=>m.set(k,v)});
+  const {centerId}=await lab.esempio(true);
+  async function view(user){
+    lab.cambia(user);
+    return (await (await lab.esegui({centerId,action:{type:"get"}})).json()).center;
+  }
+  const owner=await view("gestore");
+  assert.equal(owner.sport.cancelHours,6);
+  assert.equal(owner.community.rooms.length,0);
+  assert.equal(owner.academy.courses.length,1);
+  assert.equal((await view("sam")).community.rooms[0].messages.length,1);
+  assert.match((await view("alex")).community.rooms[0].messages[0].text,/pallone/);
+});

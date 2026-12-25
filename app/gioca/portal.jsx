@@ -206,7 +206,7 @@ export default function Portal({initial,preview}) {
       <header className="tp-wrap tp-head">
         <Brand/>
         <nav className="tp-nav" aria-label="Principale">{nav}</nav>
-        <div className="tp-row"><a href={site("mine")} className="tp-account" aria-label="Le mie prenotazioni" target="_blank" rel="noreferrer"><Icon name="ticket" size={19}/><span>Le mie <span>prenotazioni</span></span></a>
+        <div className="tp-row">{preview?<button className="tp-account" onClick={()=>setModal("my")} aria-label="Le mie prenotazioni"><Icon name="ticket" size={19}/><span>Le mie <span>prenotazioni</span></span></button>:<a href={site("mine")} className="tp-account" aria-label="Le mie prenotazioni" target="_blank" rel="noreferrer"><Icon name="ticket" size={19}/><span>Le mie <span>prenotazioni</span></span></a>}
         <button className="tp-mobile" onClick={()=>setMenu(!menu)} aria-label="Menu" aria-expanded={menu}><Icon name={menu?"close":"menu"} size={24}/></button></div>
         {menu&&<nav className="tp-drop" aria-label="Menu mobile">{nav}</nav>}
       </header>
@@ -267,11 +267,17 @@ export default function Portal({initial,preview}) {
       </div>
     </main>
     <footer><div className="tp-wrap tp-spread"><Brand/><button onClick={showHost}>Per i centri</button><a href={preview?"/gioca/area":site("account")} target="_blank" rel="noreferrer">Profilo e notifiche <Icon name="external" size={14}/></a></div></footer>
+    {preview&&modal==="my"&&<Sheet close={()=>setModal(null)}>
+      <h2 id="tp-modal-title">Le mie prenotazioni</h2>
+      <p>Le prenotazioni di prova e quelle reali sono separate.</p>
+      <a className="tp-btn" href="/gioca/area?vista=mine">Tap&amp;Play · Centri di prova <Icon name="arrow"/></a>
+      <a className="tp-link tp-test" href={site("mine")} target="_blank" rel="noreferrer">Comun Nuovo · Prenotazioni reali <Icon name="external"/></a>
+    </Sheet>}
     {modal==="host"&&<Sheet close={()=>setModal(null)}><Propose preview={preview}/></Sheet>}
     {modal==="open"&&<Sheet close={()=>setModal(null)}>
       <span className="tp-tag"><Icon name="users" size={16}/>Partite aperte</span><h2 id="tp-modal-title">Cerca giocatori</h2>
       <p>Sul sito del centro seleziona la tua prenotazione e premi «Apri partita». Indica quanti giocatori mancano e il livello di gioco.</p>
-      <a className="tp-btn" href={site("mine")} target="_blank" rel="noreferrer">Le mie prenotazioni <Icon name="external" size={18}/></a>
+      {preview?<button className="tp-btn" onClick={()=>setModal("my")}>Le mie prenotazioni <Icon name="arrow"/></button>:<a className="tp-btn" href={site("mine")} target="_blank" rel="noreferrer">Le mie prenotazioni <Icon name="external" size={18}/></a>}
       <a className="tp-link" href="#cerca" onClick={()=>setModal(null)}>Devo ancora prenotare il campo</a>
     </Sheet>}
     {typeof modal==="object"&&modal&&<Booking choice={modal} preview={preview} close={()=>setModal(null)}/>}

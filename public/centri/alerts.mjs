@@ -87,7 +87,7 @@ function show(s,form,data){
     (items.length?items.map((n,i)=>`<div class="notice stack"><div>
       <small>${n.read?'':'Nuovo · '}${e(labels[n.category])} · ${e(n.center)}</small>
       <b>${e(n.text)}</b><small>${shortDate(n.at)}</small></div>
-      <div>${button('item'+i,n.tab==='games'?'Vedi le partite':n.tab==='admin'?'Apri agenda':n.tab==='board'?'Vai alla bacheca':'Vedi prenotazioni')}</div></div>`).join(''):
+      <div>${button('item'+i,n.tab==='academy'?'Apri Academy':n.tab==='games'?'Vedi le partite':n.tab==='admin'?'Apri agenda':n.tab==='board'?'Vai alla bacheca':'Vedi prenotazioni')}</div></div>`).join(''):
       '<p>Nessun nuovo avviso.</p>')+
     (retained.length?`<h3>Storico · ${e(h.c.name)}</h3>`+retained.map(n=>`<div class="notice"><b>${e(n.text)}</b><small>${shortDate(n.at)}</small></div>`).join(''):'');
   items.forEach((n,i)=>{
