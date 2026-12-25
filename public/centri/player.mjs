@@ -173,10 +173,12 @@ export function bookOffer(h,i){
   chosen=pick(h,r,i.start);
   h.go("book");checkout(h,chosen);
 }
-function checkout(h,selected,series=false){
+function checkout(h,selected,series=false,review=null){
   if(!selected)return;
   if(!h.u.id)return h.login();
   const {c,icon,eur,esc}=h;
+  const viewer=h.u.id;
+  let shownTotal;
   const {resourceId,start,end:finish,sport:s,date}=selected;
   const base={asPlayer:true,resourceId,start,end:finish,sport:s,date,expectedNotice:c.cancellationHours??defaultNotice};
   const notice=cancellationText({...base,cancellationHours:base.expectedNotice},h.ctx.now,series);
@@ -187,10 +189,12 @@ function checkout(h,selected,series=false){
     <div class="extras">${Object.entries(label).filter(([k])=>c.settings[k]>0&&(k!=="heating"||field(h,resourceId).indoor)).map(([k,v])=>`<label class="extra">${icon(ico[k],19)}<span>${v}<small>${eur(c.settings[k])}${['drink','pizza'].includes(k)?' cad.':''}</small></span>${['pizza','drink'].includes(k)?`<input type="number" min="0" max="100" name="${k}" value="0">`:`<input type="checkbox" name="${k}" value="1">`}</label>`).join("")}</div>
     ${!series?`<label>Dividi il pagamento<select name="parts">${range(30,i=>`<option value="${i+1}">${i?(i+1)+' quote':'Pago io'}</option>`).join("")}</select></label>${(c.points[h.u.id]||0)>=10&&c.settings.reward?`<label class="tick"><input type="checkbox" name="redeem">Usa 10 punti · sconto di ${eur(c.settings.reward)}</label>`:""}`:""}
     <label>Note facoltative<input name="note" maxlength="300"></label>
+    ${review?'<div role="status" id="ca-change" class="summary-top"></div>':''}
     <div id="ca-total" class="summary-top"></div>
     <small><strong>Disdette</strong> · ${esc(notice)}</small>
     ${h.tap?'<small><a href="/informazioni#condizioni" target="_blank" rel="noopener">Condizioni di prenotazione</a> · <a href="/informazioni#privacy" target="_blank" rel="noopener">Privacy</a></small>':''}
     ${h.guest?'<small>Ritrovi la prenotazione su questo dispositivo finché conservi i cookie e non esci dal profilo.</small>':''}
+    ${review?'<label class="tick"><input name="reviewed" type="checkbox" required><span id="ca-reviewed"></span></label>':''}
     <button type="submit" class="btn primary">${series?"Verifica le date":"Conferma prenotazione"}</button>`,
     async d=>{
       const a=actions(d);
@@ -203,17 +207,49 @@ function checkout(h,selected,series=false){
         form2.onchange=()=>{const checks=[...form2.querySelectorAll("[data-occ]:checked")];form2.querySelector("#series-total").textContent=checks.length+" date · "+eur(checks.reduce((sum,v)=>sum+preview.rows.find(r=>r.date===v.dataset.occ).total,0))};
         form2.onchange();return false;
       }
-      const result=await h.run({...a,type:"book"});
+      if(!Number.isSafeInteger(shownTotal)||review&&!d.reviewed)throw Error("Controlla il totale prima di confermare.");
+      const expectedTotal=shownTotal;
+      let result;
+      try{
+        result=await h.run({...a,type:"book",expectedTotal});
+      }catch(error){
+        if(error.status!==409)throw error;
+        if(!form.isConnected||!form.closest("dialog")?.open)return false;
+        if(!error.refreshed||viewer!==h.u.id||c.id!==h.c.id){
+          h.modal("Prenotazione non confermata","<p>Ricarica la pagina per verificare la disponibilità e il prezzo aggiornato.</p>");
+        }else if(!chosen||["resourceId","sport","date","start","end"].some(key=>chosen[key]!==base[key])){
+          h.modal("Orario non più disponibile","<p>La prenotazione non è stata effettuata. Scegli un altro orario nell’agenda aggiornata.</p>");
+        }else{
+          checkout(h,chosen,false,{values:d,expectedTotal});
+        }
+        return false;
+      }
       reset();past=false;h.go("mine");
       detail(h,h.c.bookings.find(b=>b.id===result.id),true);return false;
     });
   function actions(d){return {...base,name:d.name,phone:d.phone,customerEmail:d.customerEmail,whatsapp:!!d.whatsapp,note:d.note,redeem:!!d.redeem,parts:+d.parts||1,
     ...(series?{until:d.until,interval:+d.interval}:{}),extras:Object.fromEntries(Object.keys(label).map(k=>[k,+d[k]||0]))}}
+  if(review){
+    for(const input of form.elements){
+      if(!input.name||input.readOnly||input.name==="reviewed"||!Object.hasOwn(review.values,input.name))continue;
+      if(input.type==="checkbox")input.checked=true;
+      else input.value=review.values[input.name];
+    }
+  }
   form.oninput=()=>{
     try{const a=actions(Object.fromEntries(new FormData(form))),p=quote(c,h.player,a,h.ctx);
+      if(review){
+        if(shownTotal!==p.total)form.elements.reviewed.checked=false;
+        form.querySelector("#ca-change").textContent=review.expectedTotal!==p.total
+          ?"Il totale è cambiato da "+eur(review.expectedTotal)+" a "+eur(p.total)+". Nessuna prenotazione effettuata."
+          :"L’agenda è cambiata. Nessuna prenotazione effettuata. Ricontrolla i dati aggiornati.";
+        form.querySelector("#ca-reviewed").textContent="Accetto il totale di "+eur(p.total);
+      }
+      shownTotal=p.total;
       form.querySelector("#ca-total").innerHTML=`<b>${series?"Per ogni data":"Totale"} · ${eur(p.total)}</b>${a.parts>1?`<small>${a.parts} quote da circa ${eur(Math.round(p.total/a.parts))}</small>`:""}<small>${series?"Il totale viene calcolato sulle date disponibili.":h.online?"Paga al bar o online dopo la conferma.":"Pagamento al bar dopo la conferma."}</small>`
-    }catch{form.querySelector("#ca-total").textContent="Controlla le quantità"}};
+    }catch{shownTotal=undefined;form.querySelector("#ca-total").textContent="Controlla le quantità"}};
   form.oninput();
+  if(review)form.querySelector("#ca-change").scrollIntoView({block:"center"});
 }
 
 function checkoutBtn(h,s,code=false){

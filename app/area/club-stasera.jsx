@@ -1,5 +1,5 @@
 "use client";
-import React,{useState} from "react";
+import React,{useEffect,useRef,useState} from "react";
 
 const levels=["Tutti i livelli","Principiante","Intermedio","Avanzato"];
 const roles=sport=>/calc|futsal/i.test(sport)?["Giocatore","Portiere","Difensore","Centrocampista","Attaccante"]:["Giocatore"];
@@ -20,7 +20,8 @@ function Invitations({data,send,busy}){
         {x.free&&<span className="cp-pill">Quota offerta</span>}
       </div>
       <Slot item={x}/>
-      {!x.valid?<p role="status">La prenotazione è cambiata. L’invito non è più valido.</p>:<>
+      {!x.valid?<><p role="status">La prenotazione è cambiata. L’invito non è più valido.</p>
+        {x.host&&<button type="button" className="secondary" disabled={busy} onClick={()=>act("close")}>Ritira SOS</button>}</>:<>
         <div><strong>{x.level}</strong>
           <p>{x.free?"La quota del sostituto è a carico di chi organizza.":"Quota da concordare al centro."}</p>
           {x.joined&&<p>Presentati al campo. Organizza {x.organizer}.</p>}
@@ -37,17 +38,36 @@ function Invitations({data,send,busy}){
   });
 }
 function Group({g,common,send,busy,preferences}){
+  const pending=useRef(null);
+  const [changed,setChanged]=useState(false);
+  async function checkGroup(e){
+    e.preventDefault();
+    if(busy||pending.current)return;
+    pending.current=g;
+    setChanged(false);
+    if(!await send({type:"club.view"}))pending.current=null;
+  }
+  useEffect(()=>{
+    const previous=pending.current;
+    if(!previous||g===previous)return;
+    pending.current=null;
+    if(!g.href||g.id!==previous.id)return;
+    if(g.href!==previous.href||g.total!==previous.total){setChanged(true);return}
+    window.location.assign(g.href);
+  },[g]);
   return <article className="cp-card cp-stack" aria-live="polite">
     <div className="cp-between"><span className="cp-pill">{g.confirmed?"Campo confermato":g.unavailable?"Da rivedere":"Gruppo formato"}</span>
       <strong>{g.players.length} in gruppo</strong></div>
     <Slot item={g}/>
     <div><div className="cp-row">{g.players.map((alias,i)=><span className="cp-tag" key={i}>{alias}</span>)}</div></div>
-    {g.unavailable?<p>Il campo o un partecipante non è più disponibile. Esci dal gruppo e riprova la ricerca.</p>:
+    {g.incomplete?<p>Il gruppo non è più completo. Scioglilo e riprova la ricerca.</p>:
+      g.unavailable?<p>Il campo o un partecipante non è più disponibile. Esci dal gruppo e riprova la ricerca.</p>:
       g.confirmed?<p>La prenotazione è confermata. Ritrovo direttamente al centro.</p>:
       <><div className="cp-note">Totale campo <strong>{cash(g.total)}</strong> · circa {cash(Math.round(g.total/g.players.length))} a testa.
         <p>{g.lead?"Il gruppo aspetta te. Controlla il prezzo e conferma la prenotazione.":"Il campo è ancora da prenotare. Se ne occupa "+g.host+"."}</p></div>
+        {changed&&<p role="status">Il prezzo o la disponibilità sono cambiati. Controlla i nuovi dati prima di proseguire.</p>}
         {g.href&&(common.demo?<p className="cp-muted">Nella prova il campo rimane libero. Nel portale potrai proseguire con la prenotazione.</p>:
-          <a href={g.href}>Vai alla prenotazione →</a>)}</>}
+          <a href={g.href} onClick={checkGroup}>Vai alla prenotazione →</a>)}</>}
     {(preferences?.push||preferences?.alerts)&&<div><button type="button" className="link" disabled={busy} onClick={()=>send({type:"stasera.silence"})}>Disattiva avvisi di ricerca</button></div>}
     <div><button type="button" className="secondary" disabled={busy} onClick={()=>send({type:"stasera.stop"})}>
       {g.lead||!g.confirmed?"Sciogli il gruppo":"Esci dal gruppo"}</button>
@@ -126,7 +146,7 @@ function Help({data,send,busy,common}){
       <label>Livello<select name="level">{levels.map(x=><option key={x}>{x}</option>)}</select></label>
     </div>
     <label className="cp-check"><input name="free" type="checkbox"/>Offro io la quota del sostituto</label>
-    <div className="cp-note">L’importo della tua prenotazione resta invariato. Inviamo un solo invito per persona e prenotazione.</div>
+    <div className="cp-note">La prenotazione e il prezzo restano invariati. Puoi ritirare e riaprire l’SOS. Ogni persona riceve un solo avviso per partita.</div>
     <div><button disabled={busy} type="submit">Invia SOS</button></div>
   </form>;
 }

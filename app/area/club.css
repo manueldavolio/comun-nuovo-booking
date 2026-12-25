@@ -28,6 +28,8 @@
 .tpc .cp-scroll{overflow:auto;max-width:100%}.tpc table{width:100%;border-collapse:collapse;font-size:15px}
 .tpc td,.tpc th{text-align:left;padding:10px 7px;border-bottom:1px solid var(--line)}
 .tpc th{font-size:13px;color:var(--muted)}
+.tpc thead th,.tpc td{white-space:nowrap}
+@media(max-width:360px){.tpc td,.tpc th{padding-inline:4px}}
 .tpc button,.tpc input,.tpc select,.tpc textarea{border-radius:12px;font:inherit;max-width:100%;min-height:46px;color:var(--ink);background:white;line-height:1.28;border:1px solid #becce0;padding:11px 13px}
 .tpc label{display:flex;flex-direction:column;gap:6px;font-size:14px;font-weight:690}
 .tpc :is(input,textarea,select){width:100%;font-size:16px;font-weight:500;accent-color:var(--blue)}

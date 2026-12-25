@@ -209,7 +209,13 @@ async function run(action){
     hydrate(d);
     if(!["seriesPreview","plan","importPreview","share"].includes(action.type))render();
     return d.result;
-  }catch(e){if(e.status===409){await reload(true).catch(()=>{})}toast(e.message);throw e}
+  }catch(e){
+    if(e.status===409){
+      e.refreshed=await reload(true).catch(()=>false);
+      if(action.type==="book"&&action.asPlayer)throw e; // checkout replaces the stale summary
+    }
+    toast(e.message);throw e
+  }
   finally{busy=false}
 }
 async function reload(force=false){
@@ -218,6 +224,7 @@ async function reload(force=false){
   if(id===selected&&rev===version&&(force||(!busy&&!$("dialog[open]")))){
     const changed=d.revision!==rev||d.time!==h.time||d.u.role!==h.u.role||d.u.id!==h.u.id;
     hydrate(d);if(changed||force)render();
+    return true;
   }
 }
 function go(next){

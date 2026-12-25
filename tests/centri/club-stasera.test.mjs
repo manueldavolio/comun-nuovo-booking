@@ -1,6 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import {staseraAction as act,staseraView as view,staseraPlayers,staseraSeed,staseraPush} from "../../lib/portale/club-stasera.mjs";
+import {eraseClub} from "../../lib/portale/club-privacy.mjs";
 
 function setup(){
   let seq=0;
@@ -139,6 +140,85 @@ test("Stasera · gruppo compatibile, volontario e disponibilità del campo contr
   assert.equal(view(as(0)).preferences,undefined);
   assert.deepEqual(staseraPlayers(as(3),main.id,b.id),[people[3].id]);
 });
+test("SOS · riapertura con id nuovo, rifiuti rispettati e un solo avviso per persona e prenotazione",()=>{
+  const {as,search,sos,game,centers,notes,people}=setup();
+  const before=structuredClone(centers);
+  search(0);search(2);sos();
+  const first=view(as(0)).calls[0].id;
+  assert.equal(view(as(1)).mine.length,0);
+  act(as(2),{type:"stasera.dismiss",id:first});
+  act(as(1),{type:"stasera.close",id:first});
+  assert.equal(view(as(1)).mine[0].bookingId,game.id);
+  assert.deepEqual(staseraPush(as(0),people[0].uid),[]);
+  search(3);sos({free:false});
+  const next=view(as(0)).calls[0];
+  assert.notEqual(next.id,first);
+  assert.equal(next.free,false);
+  assert.equal(view(as(1)).mine.length,0);
+  assert.deepEqual(view(as(2)).calls,[]);
+  assert.throws(()=>sos());
+  assert.throws(()=>act(as(0),{type:"stasera.join",id:first}));
+  assert.throws(()=>act(as(2),{type:"stasera.join",id:next.id}));
+  search(0);
+  assert.deepEqual(notes.map(n=>n[0]),[people[0].id,people[2].id,people[3].id]);
+  assert.deepEqual(staseraPush(as(0),people[0].uid),[]);
+  assert.equal(staseraPush(as(3),people[3].uid).length,1);
+  act(as(0),{type:"stasera.join",id:next.id});
+  act(as(1),{type:"stasera.close",id:next.id});
+  assert.equal(view(as(1)).mine[0].bookingId,game.id);
+  assert.deepEqual(centers,before);
+});
+
+test("Stasera · il ritiro del profilo scioglie il gruppo prima della prenotazione, senza link o push residui",()=>{
+  for(const leaving of [0,2]){
+    const {as,search,people,centers,notes,db}=setup(),before=structuredClone(centers);
+    search(0,{group:true,size:2,captain:true});search(2,{group:true,size:2});
+    assert.ok(view(as(0)).group.href);
+    eraseClub(as(leaving),{confirm:true});
+    const left=leaving===0?2:0;
+    assert.equal(view(as(left)).group,undefined);
+    assert.equal(db.stasera.groups.length,0);
+    assert.deepEqual(staseraPush(as(left),people[left].uid),[]);
+    assert.match(notes.at(-1)[1],/gruppo si è sciolto/);
+    search(left,{group:true,size:2,captain:true});
+    assert.equal(view(as(left)).best.count,1);
+    assert.deepEqual(centers,before);
+  }
+});
+
+test("Stasera · gruppi incompleti precedenti o puliti senza agenda, nessun link o push",()=>{
+  for(const legacy of [true,false]){
+    const {as,search,people,db}=setup();
+    for(const i of [0,2,3])search(i,{group:true,size:3,captain:i===0});
+    const group=db.stasera.groups[0];
+    if(legacy)delete group.size;
+    eraseClub({...as(3),centers:undefined,notify:undefined},{confirm:true});
+    for(const i of [0,2]){
+      const current=view(as(i)).group;
+      assert.equal(current.unavailable,true);
+      assert.equal(current.incomplete,true);
+      assert.equal(current.href,undefined);
+      assert.deepEqual(staseraPush(as(i),people[i].uid),[]);
+    }
+  }
+});
+
+test("Stasera · il ritiro dopo la conferma preserva il campo e gli altri presenti",()=>{
+  const {as,search,people,centers,game,main}=setup();
+  search(0,{group:true,size:2,captain:true});search(2,{group:true,size:2});
+  const g=view(as(0)).group;
+  const extra={...game,id:"other",userId:people[0].uid,start:g.start,end:g.end};
+  main.bookings.push(extra);
+  const before=structuredClone(centers);
+  eraseClub(as(2),{confirm:true});
+  assert.deepEqual(centers,before);
+  assert.ok(view(as(0)).group.confirmed);
+  assert.deepEqual(staseraPlayers(as(0),main.id,extra.id),[people[0].id]);
+  extra.status="cancelled";
+  assert.equal(view(as(0)).group.href,undefined);
+  assert.deepEqual(staseraPush(as(0),people[0].uid),[]);
+});
+
 test("Stasera · la prova propone un SOS vero nel solo archivio di esempio",()=>{
   const {as,centers}=setup();
   const before=structuredClone(centers);

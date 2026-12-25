@@ -15,7 +15,7 @@ const early=asOf("2027-01-02T10:00:00Z");
 const before=asOf("2027-01-05T16:59:59Z");
 const start=asOf("2027-01-05T17:00:00Z");
 const slot={date:"2027-01-05",start:"18:00",end:"19:00",resourceId:"pal",sport:"Calcetto"};
-const book={...slot,type:"book",name:player.name,phone:"0000000000"};
+const book={...slot,type:"book",name:player.name,phone:"0000000000",expectedTotal:6000};
 function makeCenter(){
   const c=center(owner,{name:"Centro di prova",city:"Bergamo"},early);
   Object.assign(c,{id:"comun-nuovo",listed:true,resources:[{id:"pal",name:"Campo 1",active:true,sports:["Calcetto"],rates:{Calcetto:6000}}]});

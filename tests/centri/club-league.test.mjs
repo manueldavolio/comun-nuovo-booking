@@ -1,21 +1,22 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import {leagueAction as act,leagueView as view,leaguePlayers,leagueSeed} from "../../lib/portale/club-league.mjs";
+import {seasonOf} from "../../lib/portale/club-play.mjs";
 const sport="Calcetto";
 const slot={centerId:"field",bookingId:"match-1"};
 const date="2026-12-25";
-function setup(){
+function setup(day=date){
   let seq=0;
   const people=Array.from({length:6},(_,i)=>({id:"alias-"+i,uid:"tp-private-"+i,alias:"Sportivo "+i}));
-  const booking={id:slot.bookingId,status:"confirmed",date,start:"17:00",end:"18:00",resourceId:"pal",sport,userId:people[0].uid,paid:6000,total:6000};
+  const booking={id:slot.bookingId,status:"confirmed",date:day,start:"17:00",end:"18:00",resourceId:"pal",sport,userId:people[0].uid,paid:6000,total:6000};
   const center={id:slot.centerId,name:"Centro Sportivo",resources:[{id:"pal",sports:[sport,"Padel"]}],bookings:[booking]};
   const messages=[];
-  const base={centers:[center],db:{people,league:{},attendance:[]},clock:{today:date,time:"16:00",now:date+"T15:00:00Z"},
+  const base={centers:[center],db:{people,league:{},attendance:[]},clock:{today:day,time:"15:00",now:day+"T13:00:00Z"},
     id:()=>"id-"+(++seq),notify:(...args)=>messages.push(args),season:{start:"2026-09-01",end:"2027-08-31",label:"2026/27"}};
   const user=i=>({...base,me:people[i],account:{id:people[i]?.uid,role:"player",email:"never@example.test"}});
   const admin={...base,account:{id:"dir",role:"admin"},me:null};
-  const attend=(...ids)=>base.db.attendance.push({...slot,date,start:booking.start,end:booking.end,sport,resourceId:"pal",amount:6000,players:ids.map(i=>people[i].id)});
-  const finish=()=>Object.assign(base.clock,{time:"18:01",now:date+"T17:01:00Z"});
+  const attend=(...ids)=>base.db.attendance.push({...slot,date:day,start:booking.start,end:booking.end,sport,resourceId:"pal",amount:6000,players:ids.map(i=>people[i].id),recordedAt:base.clock.now});
+  const finish=()=>Object.assign(base.clock,{time:"19:01",now:day+"T17:01:00Z"});
   const create=(i,name)=>act(user(i),{type:"league.create",sport,name,badge:i});
   const prepare=()=>{
     create(0,"Gli Arancioni");create(1,"Gli Azzurri");
@@ -147,4 +148,87 @@ test("League · anteprima pronta per sfide, voti e condivisione senza dati di ac
   assert.ok(!JSON.stringify(initial).includes("tp-private"));
   act(user(0),{...slot,type:"league.vote",picks:["alias-1",null,null,null]});
   assert.ok(view(user(0)).cards[0].prizes.length);
+});
+test("League · chiusura definitiva e attesa del risultato sono distinte dai permessi dei capitani",()=>{
+  const {base,user,prepare,finish,attend}=setup();
+  const match=prepare();
+  act(user(2),{type:"league.join",code:base.db.league.teams[0].code});
+  act(user(1),{type:"league.accept",...match});
+  const result={type:"league.score",...match,left:1,right:0};
+  const matchFor=i=>view(user(i)).games[0];
+  finish();
+  assert.equal(matchFor(2).status,"attendance");
+  base.clock.now="2026-12-27T17:00:00Z";
+  assert.equal(matchFor(0).status,"attendanceExpired");
+  assert.equal(matchFor(2).closed,true);
+  assert.throws(()=>act(user(0),result),/chiusa/);
+  finish();
+  attend(0,2);
+  assert.equal(matchFor(1).status,"incomplete");
+  assert.equal(matchFor(2).closed,true);
+  assert.throws(()=>act(user(1),result),/chiusa/);
+  base.db.attendance=[];
+  attend(0,1,2);
+  base.clock.now="2026-12-30T12:00:00Z";
+  act(user(0),result);
+  assert.equal(matchFor(0).canScore,true);
+  assert.equal(matchFor(2).status,"result");
+  assert.equal(matchFor(2).canScore,false);
+  assert.equal(matchFor(2).other,null);
+  assert.equal(matchFor(2).own,null);
+  assert.throws(()=>act(user(2),result),/capitani/);
+});
+test("League · l'ultima sfida di agosto resta confermabile a settembre solo nella classifica di origine",()=>{
+  const {base,user,admin,prepare,attend,booking}=setup("2027-08-31");
+  booking.start="22:00";booking.end="23:00";
+  const original=structuredClone(booking);
+  const match=prepare();
+  const places={type:"league.qualify",sport,count:1,start:base.season.start};
+  act(admin,places);
+  act(user(1),{type:"league.accept",...match});
+  const result={type:"league.score",...match,left:3,right:2};
+  base.clock.now="2027-08-31T21:30:00Z";
+  attend(0,1);
+  act(user(0),result);
+  Object.assign(base.season,seasonOf("2027-09-01"));
+  Object.assign(base.clock,{today:"2027-09-01",time:"00:01",now:"2027-08-31T22:01:00Z"});
+  assert.throws(()=>act(admin,places),/stagione/);
+  const pending=view(user(1)).games[0];
+  assert.equal(pending.canScore,true);
+  assert.deepEqual(pending.other,[3,2]);
+  assert.equal(pending.deadline,Date.parse("2027-09-02T21:30:00Z"));
+  act(user(1),result);
+  for(const viewer of [admin,user(0),user(1),user(3)]){
+    const {tables,previous}=view(viewer);
+    assert.deepEqual(tables[0].rows.map(t=>[t.points,t.finalist]),[[0,false],[0,false]]);
+    assert.equal(previous.season.label,"2026/27");
+    assert.deepEqual(previous.tables[0].rows.map(t=>[t.points,t.finalist]),[[3,true],[0,false]]);
+  }
+  assert.equal(view(user(1)).games.length,0);
+  assert.deepEqual(view(user(1)).previous.games[0].score,[3,2]);
+  assert.equal(view(user(1)).cards.length,1);
+  assert.deepEqual(booking,original);
+  booking.refunded=true;
+  assert.equal(view(user(0)).previous,undefined);
+});
+test("League · convalida a settembre entro 48 ore, poi 48 ore ai capitani senza prorogare le pagelle",()=>{
+  const {base,user,prepare,attend}=setup("2027-08-31");
+  const match=prepare();
+  act(user(1),{type:"league.accept",...match});
+  const result={type:"league.score",...match,left:1,right:1};
+  Object.assign(base.season,seasonOf("2027-09-01"));
+  Object.assign(base.clock,{today:"2027-09-02",time:"17:59",now:"2027-09-02T15:59:00Z"});
+  assert.equal(view(user(1)).games[0].status,"attendance");
+  assert.ok(leaguePlayers(base,slot.centerId,slot.bookingId).includes("alias-0"));
+  attend(0,1);
+  base.clock.now="2027-09-04T15:58:59Z";
+  assert.equal(view(user(0)).cards[0].locked,true);
+  act(user(0),result);
+  base.clock.now="2027-09-04T15:59:00Z";
+  const expired=view(user(1)).games[0];
+  assert.equal(expired.canScore,false);
+  assert.equal(expired.closed,true);
+  assert.equal(expired.status,"resultExpired");
+  assert.throws(()=>act(user(1),result),/chiusa/);
+  assert.equal(base.db.league.games[0].score,null);
 });

@@ -21,7 +21,14 @@ function compile(path, stubs={}) {
 const {middleware,config} = compile("middleware.ts",{
   "./lib/admin-session":{validAdminSession:async value=>value==="valid-for-test"}
 });
-const {POST:logout} = compile("app/api/admin/logout/route.js");
+const revocations=[];
+const {POST:logout} = compile("app/api/admin/logout/route.js",{
+  "@/lib/admin-session":{signedAdminId:async value=>value==="valid-for-test"?"test-session":null},
+  "@/lib/portale/security.mjs":{
+    revokeLegacy:async id=>{revocations.push(id);return true},
+    audit:async()=>{}
+  }
+});
 function request(path,cookie="",method="GET",site=origin) {
   return new NextRequest(new URL(path,origin),{method,headers:{cookie,origin:site}});
 }
@@ -101,7 +108,9 @@ test("Esci dimentica il dispositivo anche dopo la scadenza, senza toccare la ses
     const req=request("/api/admin/logout",cookie,"POST");
     assert.equal((await middleware(req)).status,200);
     const response=await logout(req);
-    assert.deepEqual(response.cookies.getAll().map(c=>c.name).sort(),["admin_auth","cn_admin_device"]);
+    assert.equal(response.status,200);
+    assert.deepEqual(revocations.splice(0),cookie.includes(trusted)?["test-session"]:[]);
+    assert.deepEqual(response.cookies.getAll().map(c=>c.name).sort(),["admin_auth","cn_admin_challenge","cn_admin_device"]);
     for(const c of response.cookies.getAll()){
       assert.equal(c.maxAge,0);
       assert.equal(c.path,"/");

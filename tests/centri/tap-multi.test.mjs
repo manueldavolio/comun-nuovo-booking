@@ -71,7 +71,7 @@ function fixture(){
   const play=(user,id,a,extra)=>action(user,"play",id,a,extra);
   const manage=(user,id,a,extra)=>action(user,"manage",id,a,extra);
   const book=(user,id,extra={})=>play(user,id,{type:"book",resourceId:read(id).data.resources[0].id,...slot,
-    phone:"+39 000 1111111",name:user.name,customerEmail:user.email,...extra});
+    phone:"+39 000 1111111",name:user.name,customerEmail:user.email,expectedTotal:id===cn?6000:4500,...extra});
   const catalog=()=>readCatalog(store,slot.date,60,clock);
   return {store,read,notices,others,userCalls,request,apply,decision,approved,play,manage,book,catalog};
 }
@@ -261,10 +261,53 @@ test("Una modifica concorrente non produce prenotazioni né conferme duplicate",
   const previous=read(cn).revision;
   await ok(book(alice,cn));
   const attempt={type:"book",resourceId:"pal",...slot,name:luca.name,customerEmail:luca.email,
-    phone:"+39 000 2222222",start:"20:00",end:"21:00"};
+    phone:"+39 000 2222222",start:"20:00",end:"21:00",expectedTotal:6000};
   const response=await play(luca,cn,attempt,{revision:previous});
   assert.equal(response.status,409);
   assert.equal(read(cn).data.bookings.length,1);
+  assert.equal(notices.length,1);
+});
+
+test("Last Minute · un aggiornamento della revisione non autorizza un prezzo diverso",async()=>{
+  const {book,read,store,notices}=fixture();
+  for(const expectedTotal of [undefined,null,0.5,-1,"6000"]){
+    assert.equal((await book(alice,cn,{expectedTotal})).status,400);
+  }
+  const before=read(cn);
+  for(const expectedTotal of [4200,4500,6500]){
+    const refusal=await book(alice,cn,{expectedTotal,total:expectedTotal});
+    assert.equal(refusal.status,409);
+    assert.match((await refusal.json()).error,/totale è cambiato/);
+    assert.deepEqual(read(cn),before);
+  }
+  const current=read(cn);
+  current.data.settings.discounts=[{resourceId:"pal",start:"18:00",end:"20:00",hours:200,price:4500}];
+  await store.save(current.data,current.revision);
+  const changed=read(cn);
+  assert.equal((await book(alice,cn,{expectedTotal:6000})).status,409);
+  assert.deepEqual(read(cn),changed);
+  assert.equal(notices.length,0);
+  const saved=await ok(book(alice,cn,{expectedTotal:4500}));
+  assert.equal(saved.result.total,4500);
+  assert.equal(read(cn).data.bookings.length,1);
+  assert.equal(notices.length,1);
+});
+
+test("Il prezzo da confermare include servizi e punti, senza consumarli al rifiuto",async()=>{
+  const {book,read,store,notices}=fixture();
+  const row=read(cn);
+  row.data.settings.drink=250;row.data.settings.reward=1000;
+  row.data.points[alice.id]=10;
+  await store.save(row.data,row.revision);
+  const before=read(cn);
+  const params={extras:{drink:2},parts:2,redeem:true};
+  assert.equal((await book(alice,cn,{...params,expectedTotal:5000})).status,409);
+  assert.deepEqual(read(cn),before);
+  assert.equal(notices.length,0);
+  await ok(book(alice,cn,{...params,expectedTotal:5500}));
+  const {bookings,points}=read(cn).data;
+  assert.equal(points[alice.id],0);
+  assert.deepEqual(bookings[0].shares.map(s=>s.amount),[2750,2750]);
   assert.equal(notices.length,1);
 });
 

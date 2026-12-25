@@ -116,7 +116,7 @@ test('Il modulo del gestore lascia selezionato Non indicato e distingue i saldi 
     render(){html=renderAdmin(h)},toast(text){assert.fail(text)},quote(){assert.fail('Nessuna tariffa da inventare')},
     modal(title,body,save){
       const nodes=new Map();
-      dialog={body,save,elements:{start:{value:b.start},end:{},total:{value:'55.00'}},querySelectorAll:()=>[],
+      dialog={body,save,elements:{date:{value:b.date},start:{value:b.start},end:{value:b.end},total:{value:'55.00'}},querySelectorAll:()=>[],
         querySelector(q){if(!nodes.has(q))nodes.set(q,{});return nodes.get(q)}};
       return dialog;
     }};

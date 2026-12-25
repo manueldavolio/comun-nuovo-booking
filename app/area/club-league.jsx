@@ -2,6 +2,7 @@
 import React,{useState} from "react";
 
 const dateLabel=day=>day.split("-").reverse().join("/");
+const deadlineLabel=ms=>new Date(ms).toLocaleString("it-IT",{timeZone:"Europe/Rome",day:"2-digit",month:"2-digit",year:"numeric",hour:"2-digit",minute:"2-digit"});
 const titles=["Migliore in campo","Miglior portiere","Gol più bello","Fair play"];
 
 // Render only the selected player's own awards, never a roster or the names of voters.
@@ -76,7 +77,7 @@ function Shield({team}){
     <text fill="white" textAnchor="middle" x="16" y="22" fontWeight="800" fontSize="13">{initials}</text>
   </svg>;
 }
-function Places({admin,busy,table,send}){
+function Places({admin,busy,table,send,season}){
   const {sport,rows,places}=table;
   return <section className="cp-card cp-stack">
     <div className="cp-between"><h3>{sport}</h3>{places>0?<span className="cp-tag">{places} {places===1?"posto":"posti"} per le finali</span>:<small>Finali da definire</small>}</div>
@@ -91,7 +92,7 @@ function Places({admin,busy,table,send}){
       </table>
     </div>:<p className="cp-muted">Ancora nessuna squadra iscritta.</p>}
     {admin&&<details><summary>Gestisci le qualificazioni</summary><form className="cp-stack" onSubmit={e=>{
-      e.preventDefault();send({type:"league.qualify",sport,count:Number(new FormData(e.currentTarget).get("count"))});
+      e.preventDefault();send({type:"league.qualify",sport,start:season.start,count:Number(new FormData(e.currentTarget).get("count"))});
     }}><label>Posti per le finali<input name="count" required type="number" min="0" max="64" defaultValue={places}/></label>
       <small>Usa 0 se le finali sono ancora da definire. Si qualificano anche le squadre a pari merito nell’ultimo posto.</small>
       <button disabled={busy}>Aggiorna posti</button></form></details>}
@@ -194,7 +195,12 @@ function Match({game:g,send,busy}){
       <button type="button" disabled={busy} className="secondary" onClick={()=>act("withdraw")}>{g.canReply?"Rifiuta": "Ritira la sfida"}</button>
       <small className="cp-muted">La prenotazione del campo rimane invariata.</small>
     </>}
-    {g.finished&&!g.score&&!g.canScore&&<p>Il centro deve confermare la presenza di entrambi i capitani.</p>}
+    {g.accepted&&!g.finished&&!g.canWithdraw&&<p>{g.side===-1?"Sfida confermata":"Partita in corso"}</p>}
+    {g.status==="attendance"&&<p>Il centro può confermare la presenza dei due capitani entro il {deadlineLabel(g.deadline)}.</p>}
+    {g.status==="attendanceExpired"&&<p>Sfida chiusa. Il centro non ha convalidato le presenze entro 48 ore dalla fine della partita.</p>}
+    {g.status==="incomplete"&&<p>Sfida chiusa. Il centro ha registrato le presenze definitive e manca almeno un capitano.</p>}
+    {g.status==="resultExpired"&&<p>Sfida chiusa. È scaduto il termine per confermare il risultato.</p>}
+    {g.status==="result"&&<p>Presenze confermate. {g.canScore?"Entrambi i capitani devono confermare il risultato entro il "+deadlineLabel(g.deadline)+".":"In attesa del risultato dei capitani."}</p>}
     {g.canScore&&<form className="cp-stack" onSubmit={e=>{
       e.preventDefault();const form=new FormData(e.currentTarget);
       act("score",{left:Number(form.get("left")),right:Number(form.get("right"))});
@@ -212,22 +218,34 @@ function Match({game:g,send,busy}){
 }
 export default function League({data,common,send,busy,go}){
   const [page,show]=useState("Classifica"),[selected,choose]=useState("");
+  const [seasonStart,selectSeason]=useState("");
   const mine=(data.teams||[]).filter(t=>t.member);
   const activity=(data.games||[]).filter(g=>g.involved&&!g.score);
+  const open=activity.filter(g=>!g.closed),closed=activity.filter(g=>g.closed);
   const toVote=(data.cards||[]).filter(c=>c.choices).length;
-  const tables=(data.tables||[]).filter(t=>t.rows.length||common.admin);
+  const archive=data.previous&&seasonStart===data.previous.season.start;
+  const season=archive?data.previous.season:common.season;
+  const rankings=archive?data.previous:data;
+  const tables=(rankings.tables||[]).filter(t=>t.rows.length||common.admin);
   const table=tables.find(t=>t.sport===selected)||tables[0];
+  const results=(rankings.games||[]).filter(g=>g.score&&g.sport===table?.sport).slice(0,6);
   const props={data,busy,send};
   if(!common.me&&!common.admin)return <section className="cp-card cp-stack"><h3>Entra nella League</h3><p>Attiva l’alias del Club per creare una squadra, sfidare gli amici e votare a fine gara.</p><button onClick={()=>go("club")}>Attiva profilo</button></section>;
   return <div className="cp-stack">
     {common.me&&<nav aria-label="Sezioni League" className="cp-row">{["Classifica","Squadre","Sfide","Pagelle"].map(name=>
-      <button type="button" key={name} aria-pressed={page===name} className={page===name?"active":"secondary"} onClick={()=>show(name)}>{name}{name==="Pagelle"&&toVote?" · "+toVote:name==="Sfide"&&activity.length?" · "+activity.length:""}</button>)}</nav>}
+      <button type="button" key={name} aria-pressed={page===name} className={page===name?"active":"secondary"} onClick={()=>show(name)}>{name}{name==="Pagelle"&&toVote?" · "+toVote:name==="Sfide"&&open.length?" · "+open.length:""}</button>)}</nav>}
     {(page==="Classifica"||!common.me)&&<>
-      <div className="cp-between"><strong>Stagione {common.season.label}</strong>{tables.length>1&&<label>Sport<select value={table.sport} onChange={e=>choose(e.target.value)}>{tables.map(t=><option key={t.sport}>{t.sport}</option>)}</select></label>}</div>
-      {table?<Places key={table.sport} {...props} table={table} admin={common.admin}/>:<div className="cp-card cp-stack"><p>La nuova stagione è aperta. Iscrivi la tua squadra o chiedi il codice al capitano.</p>{common.me&&<button onClick={()=>show("Squadre")}>Partecipa</button>}</div>}
+      <div className="cp-between">
+        {data.previous?<label>Stagione<select value={season.start} onChange={e=>selectSeason(e.target.value)}>
+          <option value={common.season.start}>{common.season.label} · in corso</option>
+          <option value={data.previous.season.start}>{data.previous.season.label} · precedente</option>
+        </select></label>:<strong>Stagione {common.season.label}</strong>}
+        {tables.length>1&&<label>Sport<select value={table.sport} onChange={e=>choose(e.target.value)}>{tables.map(t=><option key={t.sport}>{t.sport}</option>)}</select></label>}
+      </div>
+      {table?<Places key={season.start+table.sport} {...props} table={table} season={season} admin={common.admin&&!archive}/>:<div className="cp-card cp-stack"><p>La nuova stagione è aperta. Iscrivi la tua squadra o chiedi il codice al capitano.</p>{common.me&&<button onClick={()=>show("Squadre")}>Partecipa</button>}</div>}
       <p className="cp-muted">3 punti per la vittoria, 1 per il pareggio. A parità contano la differenza e poi i punti segnati. Pari merito se entrambi coincidono. Si qualificano solo squadre con gare giocate.</p>
-      {common.me&&!!data.games.filter(g=>g.score&&g.sport===table?.sport).length&&<>
-        <h3>Ultimi risultati</h3><div className="cp-grid">{data.games.filter(g=>g.score&&g.sport===table.sport).slice(0,6).map(g=><Match key={g.id} {...props} game={g}/>)}</div>
+      {common.me&&!!results.length&&<>
+        <h3>Ultimi risultati</h3><div className="cp-grid">{results.map(g=><Match key={g.id} {...props} game={g}/>)}</div>
       </>}
     </>}
     {common.me&&page==="Squadre"&&<>
@@ -236,8 +254,9 @@ export default function League({data,common,send,busy,go}){
     </>}
     {common.me&&page==="Sfide"&&<>
       <Challenge {...props}/>
-      <p className="cp-muted">Il centro conferma le presenze a fine gara. Il risultato entra in classifica quando i due capitani indicano lo stesso punteggio.</p>
-      {!!activity.length&&<div className="cp-grid">{activity.map(g=><Match key={g.id} {...props} game={g}/>)}</div>}
+      <p className="cp-muted">Il centro ha 48 ore per registrare i presenti. I capitani devono confermare lo stesso risultato entro fine stagione e hanno sempre almeno 48 ore dalla convalida. I punti vanno alla stagione in cui si è giocato.</p>
+      {!!open.length&&<div className="cp-grid">{open.map(g=><Match key={g.id} {...props} game={g}/>)}</div>}
+      {!!closed.length&&<><h3>Sfide chiuse senza risultato</h3><div className="cp-grid">{closed.map(g=><Match key={g.id} {...props} game={g}/>)}</div></>}
     </>}
     {common.me&&page==="Pagelle"&&<>
       <p className="cp-note">Vota entro 48 ore dalla fine della partita, anche fuori dalla League. Alla chiusura puoi condividere la grafica dei tuoi premi.</p>
