@@ -1,13 +1,20 @@
 import {slots,quote} from './quotes.mjs';
+import {dayWindows,scheduled} from './schedule.mjs';
 import {gameButton,bindGameButton} from './games.mjs';
-const closure=(c,d)=>c.closures?.find(r=>r.from<=d&&d<=r.until);
+const closure=(c,d)=>c.closures?.find(r=>r.from<=d&&d<=r.until)||
+  (!dayWindows(c,d).length?{until:d,reason:"Chiusura settimanale",weekly:true}:null);
 function closedDay(h,r){
+  const limit=plus(day,365);
   let next=plus(r.until,1);
-  while(closure(h.c,next))next=plus(closure(h.c,next).until,1);
+  while(next<=limit){
+    const shut=closure(h.c,next);
+    if(!shut)break;
+    next=plus(shut.until,1);
+  }
   return `<div class="stack gm-closed" role="status">
-    <strong>${h.icon('moon',18)} Centro chiuso fino a ${h.esc(h.date(plus(next,-1)))} compreso</strong>
+    <strong>${h.icon('moon',18)} Centro chiuso${next<=limit?' fino a '+h.esc(h.date(plus(next,-1)))+' compreso':''}</strong>
     <p>${h.esc(r.reason)}</p>
-    <button class="btn primary" id="after-closure" data-resume="${next}">Vedi gli orari di ${h.esc(h.date(next))}</button>
+    ${next<=limit?`<button class="btn primary" id="after-closure" data-resume="${next}">Vedi gli orari di ${h.esc(h.date(next))}</button>`:""}
   </div>`;
 }
 let day='',sport='',minutes=60,chosen=null,offset=0,expanded=new Set(),period='evening',past=false;
@@ -43,7 +50,7 @@ function monthPanel(h){
 }
 function places(h,r){
   const {esc,icon,eur}=h;
-  const all=getSlots(h,r),evening=all.filter(t=>t>="17:00"),starts=period==="evening"&&evening.length?evening:all;
+  const all=getSlots(h,r),evening=all.filter(t=>t>="16:00"),starts=period==="evening"&&evening.length?evening:all;
   const visible=expanded.has(r.id)?all:starts.slice(0,6);
   const list=visible.map(t=>pick(h,r,t));
   const price=chosen?.resourceId===r.id?chosen:list[0];
@@ -78,7 +85,12 @@ export function renderBook(h){
   const {esc,c,icon,eur}=h;
   const allowed=durations(c),sports=allowed.length?activeSports(c):[];
   if(!allowed.includes(minutes)){minutes=allowed[0]||60;reset()}
-  if(!day||day<h.today){day=h.time>='22:00'?plus(h.today,1):h.today;offset=0;reset()}
+  if(!day||day<h.today){
+    const todayWindows=dayWindows(c,h.today);
+    const later=todayWindows.some(w=>w.end>end(h.time,allowed[0]||60));
+    day=todayWindows.length&&!closure(c,h.today)&&!later?plus(h.today,1):h.today;
+    offset=0;reset();
+  }
   if(!sports.includes(sport)){sport=sports[0];reset()}
   const shut=closure(c,day);
   const courts=c.resources.filter(r=>r.active&&r.public!==false&&r.sports.includes(sport));
@@ -101,6 +113,7 @@ export function renderBook(h){
       ${shut?closedDay(h,shut):`<div class="spread available"><h2>Orari disponibili</h2>
        <label class="duration">${icon('clock',18)}<select id="duration" aria-label="Durata">${allowed.map(n=>`<option value="${n}" ${minutes===n?'selected':''}>${n} min</option>`).join("")}</select></label>
       </div>
+      <small class="muted">Apertura · ${dayWindows(c,day).map(w=>esc(w.start+'–'+w.end)).join(' · ')}</small>
       ${courts.map(r=>places(h,r)).join("")}`}
     </section>
     ${shut?`<aside class="card stack gm-alt"><h2>Vuoi giocare?</h2><p>Scopri quali partite cercano giocatori o confronta gli orari degli altri centri.</p><button class="btn" data-nav="games">${icon("users",18)} Partite aperte</button>${h.centers.length>1?'<button class="link" data-nav="choose">Cambia centro</button>':''}</aside>`:recap(h)}</div>
@@ -138,7 +151,7 @@ function contact(h,singleBooking=false){
 function joinWait(h,r){
   if(!h.u.id)return h.login();
   const free=getSlots(h,r);
-  const options=range(28,i=>time(540+30*i)).filter(t=>!free.includes(t)&&end(t)<="23:00"&&day+t>h.today+h.time);
+  const options=range(48,i=>time(30*i)).filter(t=>!free.includes(t)&&scheduled(h.c,day,t,end(t))&&day+t>h.today+h.time);
   if(!options.length)return h.toast("Nessuna fascia occupata da monitorare in questa giornata.");
   h.modal("Avvisami se si libera",`<b>${h.esc(r.name)} · ${cap(h.date(day))}</b><label>Fascia oraria<select name="start">${options.map(t=>`<option value="${t}">${t} – ${end(t)}</option>`).join('')}</select></label>${contact(h)}<p>Quando si libera il campo hai 10 minuti per confermare.</p><button class="btn primary">Entra nella lista di attesa</button>`,async data=>{
     await h.run({type:'wait',date:day,resourceId:r.id,sport,start:data.start,end:end(data.start),phone:data.phone,whatsapp:!!data.whatsapp,asPlayer:true});
@@ -271,7 +284,7 @@ export function bindMine(h){
 
 function compareCenters(h){
   const sports=[...new Set(h.centers.flatMap(c=>c.sports))].sort((a,b)=>a.localeCompare(b,"it"));
-  const options=range(27,i=>time(540+30*i)).filter(t=>end(t)<="23:00");
+  const options=range(48,i=>time(30*i)).filter(t=>end(t)<="24:00");
   const preferred=chosen?.start||options.find(t=>t>='19:30')||options.at(-1);
   const f=h.modal("Confronta i centri",`<label>Sport<select name="sport">${sports.map(s=>`<option ${s===sport?'selected':''}>${h.esc(s)}</option>`).join("")}</select></label>
     <div class="fields"><label>Giorno<input type="date" name="date" min="${h.today}" value="${day}" required></label>

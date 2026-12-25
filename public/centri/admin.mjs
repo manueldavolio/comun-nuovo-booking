@@ -1,3 +1,4 @@
+import {dayWindows,scheduled,normalizeSchedule} from './schedule.mjs';
 /** Multi-centre back office. Dates and times are civil Europe/Rome strings. */
 const adminPanel = (() => {
   let h, c, esc, eur, icon, key, day, view, page, zoom, range, scroll, filter, morning;
@@ -20,10 +21,21 @@ const adminPanel = (() => {
   const arr = (n,fn) => Array.from({length:n},(_,i)=>fn(i));
   const min = t => +t.slice(0,2)*60+(+t.slice(3,5));
   const hh = n => String(Math.floor(n/60)).padStart(2,'0')+':'+String(n%60).padStart(2,'0');
-  const times = () => arr(28,i=>hh(540+30*i));
+  const times = (from=0,to=1440) => arr((to-from)/30,i=>hh(from+30*i));
+  const opening = date => dayWindows(c,date);
+  const windowText = date => opening(date).map(w=>w.start+'–'+w.end).join(' · ');
+  function bounds(windows,entries) {
+    // Preserve appointments imported outside the current timetable, including off-grid minutes.
+    let first=1440,last=0;
+    for(const entry of [...windows,...entries]){
+      first=Math.min(first,Math.floor(min(entry.start)/30)*30);
+      last=Math.max(last,Math.ceil(min(entry.end)/30)*30);
+    }
+    const split=h.single&&first<afternoon&&last>afternoon;
+    return {first,last,split,from:split&&!morning?afternoon:first};
+  }
   // The split is a display preference. Booking forms and accounting keep the entire day.
   const afternoon = 16*60;
-  const firstMinute = () => h.single && !morning ? afternoon : 9*60;
   const defaultView = () => h.single || !matchMedia('(max-width: 700px)').matches ? 'day' : 'agenda';
   const duration = b => min(b.end)-min(b.start);
   const sum = (list,fn) => list.reduce((s,b)=>s+(fn(b)||0),0);
@@ -68,7 +80,9 @@ const adminPanel = (() => {
     listen(form.querySelector('.adm'));
     return form;
   }
-  const closed = date => c.closures?.find(r=>r.from<=date&&date<=r.until);
+  const closed = date => c.closures?.find(r=>r.from<=date&&date<=r.until)||
+    (!opening(date).length?{weekly:true,from:date,until:date,reason:'Chiusura settimanale'}:null);
+  const hoursLink = () => h.tap&&managers()?'<a class="a-btn a-slim" href="/area?vista=centri&amp;orari='+encodeURIComponent(c.id)+'">'+icon('clock',17)+' Orari e chiusure</a>':'';
   const closedDates = r => r.from===r.until ? short(r.from) : short(r.from)+' – '+short(r.until)+' inclusi';
   function impact(from,until) {
     const within=x=>x.date>=from&&x.date<=until;
@@ -87,7 +101,7 @@ const adminPanel = (() => {
   function closureBanner(r) {
     return `<div class="a-split a-closed-banner"><div><strong>Centro chiuso · ${esc(r.reason)}</strong>
       <p>${closedDates(r)} · Tutti i campi</p></div>
-      ${managers()?btn('nav','Gestisci chiusure','closures','a-slim'):''}</div>`;
+      ${!r.weekly&&managers()?btn('nav','Gestisci chiusure','closures','a-slim'):''}</div>`;
   }
   function closures() {
     if(!managers())return '';
@@ -153,37 +167,39 @@ const adminPanel = (() => {
       ${btn('today','Oggi')}
     </div>`;
   }
-  function morningButton(rows) {
+  function morningButton(rows,first) {
     const count=rows.filter(b=>min(b.start)<afternoon).length;
     return `<button type="button" class="a-morning" data-a="morning" aria-expanded="${morning}" aria-controls="a-schedule">
-      ${icon('sun',20)}<strong>Mattina</strong><span>09:00 – 16:00</span>
+      ${icon('sun',20)}<strong>Mattina</strong><span>${hh(first)} – 16:00</span>
       <span class="a-morning-count">${count===1?'1 impegno':count+' impegni'}</span>${icon('chevronDown',18)}
     </button>`;
   }
-  function grid(rows) {
+  function grid(rows,{from,last}) {
     const shut=closed(day);
-    const from=firstMinute(),clock=min(h.time)-from,step=zoom;
-    const ticks=times().filter(t=>min(t)>=from);
-    const outside=rows.filter(b=>min(b.end)<=from||min(b.start)>=1380);
-    rows=rows.filter(b=>min(b.end)>from&&min(b.start)<1380);
+    if(last<=from)return card(empty('Nessun impegno in questa giornata.'));
+    const clock=min(h.time)-from,step=zoom;
+    const ticks=times(from,last);
+    const available=new Set(shut?[]:ticks.filter(t=>scheduled(c,day,t,hh(min(t)+30))));
+    const outside=rows.filter(b=>min(b.end)<=from||min(b.start)>=last||!res(b.resourceId));
+    rows=rows.filter(b=>min(b.end)>from&&min(b.start)<last&&res(b.resourceId));
     const list=c.resources.filter(r=>r.active||rows.some(b=>b.resourceId===r.id));
     if(!list.length) return card(empty('Nessun campo attivo. Configura i campi per iniziare.'));
-    return `<div class="a-sheet" tabindex="0" aria-label="Orari dei campi dalle ${hh(from)} alle 23:00"><div class="a-grid" style="--step:${step}px;--cw:${h.single?step*3.5:step*4}px;--n:${list.length}">
+    return `<div class="a-sheet" tabindex="0" data-from="${from}" aria-label="Orari dei campi dalle ${hh(from)} alle ${hh(last)}"><div class="a-grid" style="--step:${step}px;--cw:${h.single?step*3.5:step*4}px;--n:${list.length}">
       <div class="a-name">Ora</div>${list.map(r=>`<div class="a-name">${esc(r.name)}</div>`).join('')}
-      <div class="a-ruler">${ticks.map(t=>`<div class="a-hour">${t}</div>`).join('')}<div class="a-hour a-last">23:00</div></div>
+      <div class="a-ruler">${ticks.map(t=>`<div class="a-hour">${t}</div>`).join('')}<div class="a-hour a-last">${hh(last)}</div></div>
       ${list.map(r=>`<div class="a-col">
-        ${ticks.map(t=>`<button type="button" aria-label="${esc(r.name)} ${t}" data-id="${esc(r.id)}" data-time="${t}" class="a-cell" ${r.active&&!shut?'data-a="slot"':'disabled'}><span>+</span></button>`).join('')}
+        ${ticks.map(t=>`<button type="button" aria-label="${esc(r.name)} ${t}" data-id="${esc(r.id)}" data-time="${t}" class="a-cell" ${r.active&&available.has(t)?'data-a="slot"':'disabled'}><span>+</span></button>`).join('')}
         ${rows.filter(b=>b.resourceId===r.id).map(b=>{
           const visibleStart=Math.max(from,min(b.start));
           const top=(visibleStart-from)*step/30;
-          const height=(Math.min(1380,min(b.end))-visibleStart)*step/30;
+          const height=(Math.min(last,min(b.end))-visibleStart)*step/30;
           return `<button type="button" data-a="${b.hold?'nav':'info'}" data-id="${b.hold?'offers':esc(b.id)}" draggable="${!shut&&b.status==='confirmed'}"
             class="a-event ${cls(b)} ${height<59?'a-short':''}${min(b.start)<from?' a-continued':''}" style="top:${top+3}px;height:${Math.max(1,height-6)}px"
             title="${esc([label(b),b.start+'–'+b.end,state(b),b.note].filter(Boolean).join(' · '))}">
             <span>${b.start} – ${b.end}</span><strong>${esc(label(b))}</strong>
             ${height>77 && b.status==='confirmed'?`<span>${esc(b.sport)} · ${eur(b.total)} ${due(b)===0?'✓':''}</span>`:''}</button>`;
         }).join('')}
-        ${day===h.today&&clock>=0&&clock<1380-from?`<div class="a-now" style="top:${clock*step/30}px"></div>`:''}
+        ${day===h.today&&clock>=0&&clock<last-from?`<div class="a-now" style="top:${clock*step/30}px"></div>`:''}
       </div>`).join('')}</div></div>
       ${outside.length?card('<strong>Fuori griglia</strong>'+outside.map(bookingLine).join('')):''}
       <div class="a-split">${actions(badge('Pagata','a-paid')+badge(rows.some(verify)?'Saldo da verificare':'Da pagare','a-open')+badge('Blocco','a-stop'))}
@@ -198,22 +214,26 @@ const adminPanel = (() => {
     const holds=view==='day'?c.waitlist.filter(w=>w.date===day&&w.status==='offered'&&w.expiresAt>h.ctx.now)
       .map(w=>({...w,name:'In opzione',status:'block',hold:true,note:'Lista di attesa'})):[];
     const entries=[...all,...holds];
-    const rows=h.single&&!morning?entries.filter(b=>min(b.end)>afternoon):entries;
+    const period=bounds(week?arr(7,i=>opening(plus(start,i))).flat():opening(day),entries);
+    const rows=period.split&&!morning?entries.filter(b=>min(b.end)>afternoon):entries;
+    const shut=!week&&closed(day);
+    const outside=!week&&!shut&&entries.some(b=>!opening(day).some(w=>w.start<=b.start&&b.end<=w.end));
     const pending=c.series.filter(s=>s.status==='pending').length;
     const totals=stats([['Prenotazioni',real.length],['Ore prenotate',hours(sum(real,duration))],['Incassato',eur(sum(real,b=>b.paid))],[real.some(verify)?'Saldo da verificare':'Da incassare',eur(sum(real,due))]]);
     return `<div class="a-split">${periodPicker()}${tabs('view',{day:'Giorno',week:'Settimana',agenda:'Agenda'},view)}</div>
-      ${!week&&closed(day)?closureBanner(closed(day)):''}
+      ${shut?closureBanner(shut):''}
+      ${outside?note('Alcuni impegni sono fuori dagli orari attuali. Restano visibili in agenda.'):''}
       ${!week&&closed(day)&&real.length?note('La giornata contiene impegni precedenti alla chiusura. Controllali in agenda.'):''}
       ${pending?note(btn('nav','Richieste di abbonamento · '+pending,'series','a-slim','refresh')):''}
-      ${h.single?morningButton(entries):totals}
+      ${h.single?period.split?morningButton(entries,period.first):'':totals}
       <div id="a-schedule" class="a-stack">
       ${week?`<div class="a-week">${arr(7,i=>{
         const date=plus(start,i), group=rows.filter(b=>b.date===date);
         return `<button type="button" class="a-card" data-a="day" data-id="${date}"><strong>${fmt(date,{weekday:'short',day:'numeric',month:'short'})}</strong>
         ${closed(date)?badge('Chiuso · '+closed(date).reason,'a-stop'):''}<small>${group.length} impegni</small>${group.map(b=>`<span class="a-pill ${cls(b)}">${b.start} · ${esc(field(b))}<br>${esc(label(b))}</span>`).join('')}</button>`;
-      }).join('')}</div>`:view==='agenda'?card(rows.map(bookingLine).join('')||empty(h.single&&!morning?'Nessun impegno dalle 16:00.':'Nessun impegno in questa giornata.')):grid(rows)}
+      }).join('')}</div>`:view==='agenda'?card(rows.map(bookingLine).join('')||empty(period.split&&!morning?'Nessun impegno dalle 16:00.':'Nessun impegno in questa giornata.')):grid(rows,period)}
       </div>
-      <p class="a-sub">Orari italiani · ${hh(firstMinute())} – 23:00. Seleziona un impegno per modificarlo o spostarlo.</p>
+      <p class="a-sub">Orari italiani${week||shut?'':' · '+windowText(day)}. Seleziona un impegno per modificarlo o spostarlo.</p>
       ${h.single?`<section class="a-totals"><h3>Totali ${week?'della settimana':'della giornata'}</h3>${totals}</section>`:''}`;
   }
   function seriesList() {
@@ -275,13 +295,15 @@ const adminPanel = (() => {
     const real=all.filter(b=>b.status==='confirmed');
     const ids=new Set(c.bookings.filter(b=>!filter||b.resourceId===filter).map(b=>b.id));
     const paid=sum(c.payments.filter(p=>p.date>=a&&p.date<z&&ids.has(p.bookingId)),p=>p.amount);
-    const openDays=days-arr(days,i=>plus(a,i)).filter(closed).length;
+    const windows=new Map(arr(days,i=>{const d=plus(a,i);return [d,closed(d)?[]:opening(d)]}));
+    const openMinutes=sum([...windows.values()].flat(),duration);
+    const inside=b=>sum(windows.get(b.date)||[],w=>Math.max(0,Math.min(min(w.end),min(b.end))-Math.max(min(w.start),min(b.start))));
     const fields=c.resources.filter(r=>(!filter||filter===r.id)&&(r.active||all.some(b=>b.resourceId===r.id))).map(r=>{
       const rows=real.filter(b=>b.resourceId===r.id);
-      const blocked=sum(all.filter(b=>b.status==='block'&&b.resourceId===r.id&&!closed(b.date)),duration);
+      const blocked=sum(all.filter(b=>b.status==='block'&&b.resourceId===r.id),inside);
       const mins=sum(rows,duration);
-      const capacity=openDays*840-blocked;
-      const used=sum(rows.filter(b=>!closed(b.date)),duration);
+      const capacity=Math.max(0,openMinutes-blocked);
+      const used=sum(rows,inside);
       return {field:r.name,n:rows.length,h:hours(mins),pct:capacity?Math.round(used/capacity*100):0,value:sum(rows,b=>b.total)};
     });
     return {a,z,real,paid,fields};
@@ -301,8 +323,8 @@ const adminPanel = (() => {
           `<div class="a-split"><strong>${esc(f.field)}</strong><small>${f.n} prenotazioni · ${eur(f.value)}</small></div><div class="a-track"><i style="width:${100*f.value/Math.max(1,...fields.map(x=>x.value))}%;background:var(--green)"></i></div>`).join(''))}
       </div>
       ${card('<h3>Utilizzo per fascia oraria</h3><div class="a-table"><table><thead><tr><th>Fascia</th><th>Ore</th><th>Valore proporzionale</th></tr></thead><tbody>'+
-        arr(14,i=>{
-          const t=540+i*60;
+        arr(24,i=>{
+          const t=i*60;
           const part=b=>Math.max(0,Math.min(min(b.end),t+60)-Math.max(min(b.start),t));
           return `<tr><td>${hh(t)} – ${hh(t+60)}</td><td>${hours(sum(real,part))}</td><td>${eur(Math.round(sum(real,b=>b.total*part(b)/duration(b))))}</td></tr>`;
         }).join('')+'</tbody></table></div>')}`;
@@ -327,7 +349,7 @@ const adminPanel = (() => {
     setTimeout(()=>URL.revokeObjectURL(link.href),30000);
   }
   function settings() {
-    return card(`<div class="a-split"><h3>Impianti del centro</h3>${btn('resource','Aggiungi','','a-slim','plus')}</div>`+
+    return card(`<div class="a-split"><h3>Impianti del centro</h3>${btn('resource','Aggiungi campo','','a-slim','plus')}</div>`+
       c.resources.map(r=>line(r.name+(r.active?'':' · Inattivo'),r.sports.map(s=>s+' '+eur(r.rates[s])+'/h').join(' · '),btn('resource','Modifica',r.id,'a-slim'))).join(''))+
       card(`<div class="a-split"><h3>Servizi e premi</h3>${btn('extras','Tariffe','','a-slim','edit')}</div>`+
         Object.entries({...extras,reward:'Premio ogni 10 punti'}).map(([k,t])=>line(t,'',eur(c.settings[k]))).join(''))+
@@ -354,9 +376,11 @@ const adminPanel = (() => {
   }
   function editOffer(id) {
     const ds=[...c.settings.discounts],i=id===''?ds.length:+id,d=ds[i]||{};
+    const hours=normalizeSchedule(c.schedule).flat(),{first,last}=bounds(hours,[]);
     dialog('Offerta last minute',choices('resourceId','Campo',active().map(r=>opt(r.id,r.name,d.resourceId)).join(''))+
       pair(input('hours','Ore prima',d.hours||6,'number','min="1" required'),money('price','Prezzo orario',d.price??5000))+
-      pair(input('start','Dalle',d.start||'09:00','time','required min="09:00" max="22:30" step="1800"'),input('end','Alle',d.end||'23:00','time','required min="09:30" max="23:00" step="1800"'))+
+      pair(choices('start','Dalle',times().map(t=>opt(t,t,d.start||hh(first))).join('')),
+           choices('end','Alle',times(30,1470).map(t=>opt(t,t,d.end||hh(last))).join('')))+
       submit('Salva offerta'),async v=>{
         if(v.end<=v.start)throw new Error('Controlla la fascia oraria');
         ds[i]={resourceId:v.resourceId,start:v.start,end:v.end,hours:+v.hours,price:cents(v.price)};
@@ -430,17 +454,19 @@ const adminPanel = (() => {
   function editBooking(b=null,rid=b?.resourceId,at=b?.start,mode='book') {
     const r=active().find(x=>x.id===rid)||active()[0];
     if(!r||!active().length)return h.toast('Configura un campo attivo prima di prenotare');
-    const moving=!!b, start=at||'19:00';
+    const moving=!!b,date=b?.date||day;
     const block=mode==='block'||b?.status==='block', multi=mode==='series';
-    if(!block&&start==='22:30'&&!moving) return editBooking(null,r.id,start,'block');
-    const date=b?.date||day,mins=moving?duration(b):start==='22:30'?30:60;
+    const timesOn=(date,n)=>date?times().filter(t=>scheduled(c,date,t,hh(min(t)+n))):[];
+    if(!moving&&mode==='book'&&at&&scheduled(c,date,at,hh(min(at)+30))&&!scheduled(c,date,at,hh(min(at)+60)))
+      return editBooking(null,r.id,at,'block');
+    const mins=moving?duration(b):block?30:60;
+    const start=at||'19:00';
     const courts=active().map(x=>opt(x.id,x.name,r.id)).join('');
     const unspecified=(b?.originTable==='bookings'||b?.inheritedSport)&&b.sport==='Non indicato';
     const sportOptions=(court,selected)=>[...new Set([...(unspecified?[b.sport]:[]),...court.sports])].map(s=>opt(s,s,selected)).join('');
     const dropdowns=pair(choices('resourceId','Campo',courts),block?input('date','Data',date,'date','required'):choices('sport','Sport',sportOptions(r,b?.sport)))+
       (block?'':input('date','Data',date,'date','required'))+
-      pair(choices('start','Inizio',times().filter(t=>block||t<='22:00').map(t=>opt(t,t,start)).join('')),
-           choices('end','Fine',''));
+      pair(choices('start','Inizio',''),choices('end','Fine',''));
     const controls=moving?summary(b):`<div class="a-tools">
       ${[['book','Singola'],['series','Abbonamento'],['block','Blocco']].map(([k,t])=>btn('switch',t,k,'a-slim '+(mode===k?'a-on':''))).join('')}</div>`;
     const services=Object.keys(extras).map(k=>{
@@ -463,6 +489,7 @@ const adminPanel = (() => {
       submit(moving?'Conferma modifica':block?'Blocca campo':multi?'Verifica le date':'Salva prenotazione'),
       async d=>{
         const a=read();
+        if(!a.start||!a.end||!scheduled(c,a.date,a.start,a.end))throw Error('Seleziona un orario di apertura del centro.');
         if(multi){await review(a,'series');return false}
         if(moving&&d.scope==='future'&&!window.confirm('Aggiornare questa data e tutte le successive dello stesso abbonamento?'))return false;
         const result=await h.run(a);
@@ -486,13 +513,43 @@ const adminPanel = (() => {
       return a;
     };
     const ends=(n)=>{
-      const t=min(f.start.value);
-      f.end.innerHTML=arr(block?28:19,i=>t+(block?30:60)+30*i).filter(x=>x<=1380).map(x=>opt(hh(x),hh(x),hh(Math.min(t+n,1380)))).join('');
+      const selected=f.start.value,t=min(selected);
+      const ends=selected?arr(block?48:19,i=>t+(block?30:60)+30*i)
+        .filter(x=>x<=1440&&scheduled(c,f.date.value,selected,hh(x))):[];
+      const preferred=ends.length?hh(Math.min(t+n,ends.at(-1))):'';
+      f.end.innerHTML=ends.map(x=>opt(hh(x),hh(x),preferred)).join('');
     };
-    ends(mins);
+    const starts=(wanted)=>{
+      const choices=timesOn(f.date.value,block?30:60);
+      const preferred=choices.includes(wanted)?wanted:choices.find(t=>t>=wanted)||choices[0];
+      const oldSlot=moving&&f.date.value===b.date&&wanted===b.start&&
+        (!choices.includes(wanted)||!scheduled(c,b.date,b.start,b.end));
+      f.start.innerHTML=(oldSlot?opt('','Scegli un nuovo orario',''):'')+choices.map(t=>opt(t,t,oldSlot?'':preferred)).join('');
+      ends(mins);
+    };
+    starts(start);
     const update=()=>{
       const a=read();
-      if(!a.date||!a.end)return;
+      const conflict=form.querySelector('[data-conflict]');
+      if(!a.date||!a.start||!a.end){
+        conflict.hidden=false;
+        conflict.innerHTML=note(!a.date?'Scegli una data.':closed(a.date)?'Centro chiuso · '+esc(closed(a.date).reason):
+          f.start.options.length?'Scegli una nuova fascia di apertura o cambia data.':'Nessuna fascia utile. Scegli un’altra data.');
+        const estimate=form.querySelector('[data-estimate]');
+        if(estimate)estimate.textContent='';
+        form.querySelector('button[type=submit]').disabled=true;
+        return;
+      }
+      const shut=closed(a.date);
+      if(shut){
+        const estimate=form.querySelector('[data-estimate]');
+        if(estimate)estimate.textContent='';
+        conflict.hidden=false;
+        conflict.innerHTML=note('Centro chiuso · '+esc(shut.reason))+(multi?note('Questa data sarà esclusa dalla serie.'):'');
+        form.querySelector('button[type=submit]').disabled=!multi;
+        return;
+      }
+      conflict.hidden=true;
       const unknown=unspecified&&a.sport===b.sport;
       const standard=form.querySelector('[data-a=standard]');
       if(standard)standard.disabled=!!unknown;
@@ -512,13 +569,6 @@ const adminPanel = (() => {
       }
       const clash=live().find(x=>x.id!==b?.id&&x.date===a.date&&x.resourceId===a.resourceId&&x.start<a.end&&x.end>a.start);
       const n=form.querySelector('[data-conflict]');
-      const shut=closed(a.date);
-      if(shut){
-        n.hidden=false;
-        n.innerHTML=note('Centro chiuso · '+esc(shut.reason))+(multi?note('Questa data sarà esclusa dalla serie.'):'');
-        form.querySelector('button[type=submit]').disabled=!multi;
-        return;
-      }
       n.hidden=!clash;
       if(clash){
         const alt=h.slots({...a,minutes:duration(a)}).sort((x,y)=>Math.abs(min(x)-min(a.start))-Math.abs(min(y)-min(a.start))).slice(0,3);
@@ -533,6 +583,7 @@ const adminPanel = (() => {
         const r=res(f.resourceId.value);
         if(f.sport)f.sport.innerHTML=sportOptions(r,f.sport.value);
       }
+      if(e.target===f.date)starts(f.start.value||start);
       if(e.target===f.start)ends(mins);
       update();
     };
@@ -544,7 +595,8 @@ const adminPanel = (() => {
     };
     form.querySelectorAll('[data-a=switch]').forEach(x=>x.onclick=e=>{
       e.stopPropagation();
-      const t=f.start.value==='22:30'&&x.dataset.id!=='block'?'22:00':f.start.value;
+      const t=x.dataset.id!=='block'&&f.start.value&&!scheduled(c,f.date.value,f.start.value,hh(min(f.start.value)+60))?
+        timesOn(f.date.value,60).filter(t=>t<f.start.value).at(-1):f.start.value;
       const old=day;day=f.date.value||day;editBooking(null,f.resourceId.value,t,x.dataset.id);day=old;
     });
     const reset=form.querySelector('[data-a=standard]');
@@ -601,16 +653,18 @@ const adminPanel = (() => {
     const ctx=[c.id,h.u.id,h.u.role,!!h.single].join('|');
     if(key!==ctx) {
       key=ctx;day=h.today;page='calendar';zoom=h.single?56:44;filter='';range='month';scroll=null;
+      if(h.tap&&managers()&&h.pannello==='campi')page='settings';
       morning=false;view=defaultView();
     }
     const nav=Object.entries(screens).filter(([id])=>!['settings','closures'].includes(id)||managers());
-    const links=btn('go','Assistente','assistant','a-slim','sparkles')+
-      (managers()?btn('go','Importa BGT','import','a-slim','download'):'')+
+    const links=(page==='calendar'?'':hoursLink())+btn('go','Assistente','assistant','a-slim','sparkles')+
+      (managers()?btn('go',h.tap?'Importa CSV':'Importa BGT','import','a-slim','download'):'')+
       btn('go',h.u.role==='owner'?'Accessi':'Centro','settings','a-slim','shield');
     return `<section class="adm a-stack" id="a-office"${h.single&&page==='calendar'?' data-schedule=""':''}>
       <div class="a-mobile-nav"><select class="a-input" data-a-page aria-label="Sezione gestionale">${nav.map(([id,[t]])=>opt(id,t,page)).join('')}</select></div>
       <nav class="a-tools a-desktop-nav" aria-label="Gestione campi">${nav.map(([id,[t,s]])=>btn('nav',t,id,'a-tab '+(page===id?'a-on':''),s)).join('')}</nav>
       <div class="a-split"><h2 class="a-h">${screens[page][0]}</h2>${page==='calendar'?(closed(day)&&view!=='week'?badge('Chiuso','a-stop'):btn('new','Prenotazione','','a-cta','plus')):page==='closures'?btn('newClosure','Nuova chiusura','','a-cta','plus'):page==='series'?btn('newSeries','Abbonamento','','a-cta','plus'):''}</div>
+      ${page==='calendar'&&managers()&&h.tap?actions(btn('nav','Campi e tariffe','settings','a-slim','court')+hoursLink()):''}
       ${pages[page]()}
       <div class="a-row">${links}</div></section>`;
   }
@@ -712,8 +766,8 @@ const adminPanel = (() => {
     };
     const sheet=main.querySelector('.a-sheet');if(!sheet)return;
     const first=h.single?null:sorted(live().filter(b=>b.date===day))[0];
-    const start=first?.start||(day===h.today?h.time:'09:00');
-    sheet.scrollTop=scroll?.top??(h.single?0:Math.max(0,(min(start)-570)/30*zoom));
+    const from=Number(sheet.dataset?.from||0),start=first?.start||(day===h.today?h.time:hh(from));
+    sheet.scrollTop=scroll?.top??(h.single?0:Math.max(0,(min(start)-from-30)/30*zoom));
     sheet.scrollLeft=scroll?.left??0;
     sheet.onscroll=()=>{if(sheet.isConnected)scroll={top:sheet.scrollTop,left:sheet.scrollLeft}};
     let dragged=null,target=null;
@@ -726,8 +780,8 @@ const adminPanel = (() => {
     const finish=()=>{
       if(dragged&&target) {
         const {id,time}=target.dataset;
-        if(time<='22:00'&&min(time)+duration(dragged)<=1380)editBooking(dragged,id,time);
-        else h.toast('Una prenotazione deve terminare entro le 23:00');
+        if(scheduled(c,day,time,hh(min(time)+duration(dragged))))editBooking(dragged,id,time);
+        else h.toast('Lo spostamento supera la fascia di apertura.');
       }
       reset();
     };

@@ -4,6 +4,7 @@ import {useCallback,useEffect,useRef,useState} from "react";
 import {logout,loginPage} from "../gioca/account";
 import {brand} from "../gioca/brand.mjs";
 import {icons} from "../../public/centri/icons.mjs";
+import {dayWindows,scheduled} from "../../public/centri/schedule.mjs";
 import "./operatore.css";
 
 const euro=new Intl.NumberFormat("it-IT",{style:"currency",currency:"EUR",minimumFractionDigits:0});
@@ -12,7 +13,8 @@ const dateText=date=>new Date(date+"T12:00Z").toLocaleDateString("it-IT",{weekda
 const move=(date,n)=>new Date(Date.parse(date)+n*86400000).toISOString().slice(0,10);
 const minute=t=>Number(t.slice(0,2))*60+Number(t.slice(3,5));
 const hour=n=>String(Math.floor(n/60)).padStart(2,"0")+":"+(n%60?"30":"00");
-const times=Array.from({length:29},(_,i)=>hour(540+i*30));
+const times=Array.from({length:49},(_,i)=>hour(i*30));
+const bookable=day=>times.slice(0,-2).filter(t=>(day.date!==day.today||t>=day.time)&&scheduled(day,day.date,t,hour(minute(t)+60)));
 const due=b=>Math.max(0,b.total-b.paid);
 const span=b=>b.start+"–"+b.end;
 const isBooking=b=>b.status==="confirmed"&&!!b.id;
@@ -63,9 +65,9 @@ function Agenda({fields,items,inspect}){
   })}</div>;
 }
 
-function Grid({fields,items,morning,create,inspect,closed}){
-  const first=morning?540:960;
-  const slots=times.filter(t=>minute(t)>=first&&t<"23:00");
+function Grid({fields,items,morning,create,inspect,closed,from,until,starts}){
+  const first=morning||until<=960?from:Math.max(from,960);
+  const slots=times.filter(t=>minute(t)>=first&&minute(t)<until);
   return <div className="op-grid-scroll" role="region" aria-label="Calendario dei campi" tabIndex={0}>
     <div className="op-grid" style={{gridTemplateColumns:"54px repeat("+fields.length+", minmax(152px, 1fr))"}}>
       <div className="op-axis"><strong>Ora</strong>{slots.map(t=><span key={t}>{t}</span>)}</div>
@@ -75,11 +77,11 @@ function Grid({fields,items,morning,create,inspect,closed}){
           <strong title={f.name}>{f.name}</strong>
           <div className="op-track">
             {slots.map(t=>{
-              const available=!closed&&f.sports.length>0&&t<="22:00"&&!entries.some(b=>minute(b.start)<minute(t)+60&&b.end>t);
+              const available=!closed&&f.sports.length>0&&starts.includes(t)&&!entries.some(b=>minute(b.start)<minute(t)+60&&b.end>t);
               return <div className="op-cell" key={t}>{available&&<button type="button" onClick={()=>create(f,t)} aria-label={"Prenota "+f.name+" alle "+t}><Icon name="plus" size={16}/></button>}</div>;
             })}
             {entries.map((b,i)=>{
-              const top=Math.max(first,minute(b.start)),bottom=Math.min(1380,minute(b.end));
+              const top=Math.max(first,minute(b.start)),bottom=Math.min(until,minute(b.end));
               if(bottom<=top)return null;
               const real=isBooking(b), position={top:(top-first)*2+"px",height:(bottom-top)*2+"px"};
               return real?<button type="button" key={b.id} className={"op-slot"+(due(b)?"":" op-settled")} style={position} onClick={()=>inspect(b)}>
@@ -96,7 +98,9 @@ function BookingForm({day,initial,busy,run,error,clear}){
   const [draft,setDraft]=useState(initial);
   const [quote,setQuote]=useState(null);
   const field=day.resources.find(f=>f.id===draft.resourceId);
-  const ends=times.filter(t=>minute(t)-minute(draft.start)>=60&&minute(t)-minute(draft.start)<=600);
+  const starts=bookable(day);
+  const allowedEnds=start=>times.filter(t=>minute(t)-minute(start)>=60&&minute(t)-minute(start)<=600&&scheduled(day,day.date,start,t));
+  const ends=allowedEnds(draft.start);
   function edit(changes){clear();setDraft({...draft,...changes})}
   async function submit(e){
     e.preventDefault();
@@ -127,8 +131,9 @@ function BookingForm({day,initial,busy,run,error,clear}){
         <label>Inizio<select value={draft.start} onChange={e=>{
           const start=e.target.value;
           const duration=minute(draft.end)-minute(draft.start);
-          edit({start,end:hour(Math.min(1380,minute(start)+duration))});
-        }}>{times.slice(0,-2).map(t=><option key={t}>{t}</option>)}</select></label>
+          const choices=allowedEnds(start),end=hour(minute(start)+duration);
+          edit({start,end:choices.includes(end)?end:choices.at(-1)});
+        }}>{starts.map(t=><option key={t}>{t}</option>)}</select></label>
         <label>Fine<select value={draft.end} onChange={e=>edit({end:e.target.value})}>{ends.map(t=><option key={t}>{t}</option>)}</select></label>
       </div>
       <label>Nome e cognome<input autoComplete="off" maxLength={70} required pattern=".*\S.*" value={draft.name} onChange={e=>edit({name:e.target.value})}/></label>
@@ -270,8 +275,13 @@ export default function Operatore({account}){
   const items=day?.bookings.filter(b=>!filter||b.resourceId===filter).sort((a,b)=>a.start.localeCompare(b.start))||[];
   const early=items.filter(b=>b.end<="16:00");
   const late=items.filter(b=>b.end>"16:00");
-  const disabled=busy||!!day?.closure||!fields.some(f=>f.sports.length);
-  function create(f=fields.find(f=>f.sports.length),start="16:00"){
+  const windows=day?dayWindows(day,day.date):[];
+  const ranges=[...windows,...items];
+  const from=ranges.length?Math.min(...ranges.map(w=>Math.floor(minute(w.start)/30)*30)):540;
+  const until=ranges.length?Math.max(...ranges.map(w=>Math.ceil(minute(w.end)/30)*30)):1380;
+  const starts=day?bookable(day):[];
+  const disabled=busy||!!day?.closure||!starts.length||!fields.some(f=>f.sports.length);
+  function create(f=fields.find(f=>f.sports.length),start=starts.find(t=>t>="16:00")||starts[0]){
     if(disabled||!f)return;
     show({initial:{resourceId:f.id,sport:f.sports[0],start,end:hour(minute(start)+60),name:"",phone:""}});
   }
@@ -320,14 +330,14 @@ export default function Operatore({account}){
             {day.resources.map(f=><button type="button" key={f.id} aria-pressed={filter===f.id} onClick={()=>setFilter(f.id)}>{f.name}</button>)}
           </div>
           {day.closure&&<p className="op-closed"><strong>Centro chiuso</strong> · {day.closure}</p>}
-          <button type="button" className="op-morning" aria-expanded={morning} onClick={()=>setMorning(!morning)}>
-            <Icon name="sun"/><strong>Mattina</strong> 09:00–16:00
+          {from<960&&until>960&&<button type="button" className="op-morning" aria-expanded={morning} onClick={()=>setMorning(!morning)}>
+            <Icon name="sun"/><strong>Mattina</strong> {hour(from)}–16:00
             <Icon name={morning?"minus":"plus"}/>
-          </button>
-          {grid&&fields.length?<Grid {...{fields,items,morning,create,inspect}} closed={!!day.closure||busy}/>:<>
-            {morning&&<Agenda fields={fields} items={early} inspect={inspect}/>}
-            <h2 className="op-late">Dalle 16:00 alle 23:00</h2>
-            <Agenda fields={fields} items={late} inspect={inspect}/>
+          </button>}
+          {grid&&fields.length?<Grid {...{fields,items,morning,create,inspect,from,until,starts}} closed={!!day.closure||busy}/>:<>
+            {morning&&until>960&&from<960&&<Agenda fields={fields} items={early} inspect={inspect}/>}
+            <h2 className="op-late">Dalle {hour(until<=960?from:Math.max(from,960))} alle {hour(until)}</h2>
+            <Agenda fields={fields} items={until<=960?early:late} inspect={inspect}/>
           </>}
         </>}
       </>}

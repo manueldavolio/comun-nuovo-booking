@@ -1,5 +1,6 @@
 // I suggerimenti restano locali fino alla conferma nel modulo dell’iniziativa.
 import {slots,quote} from "./quotes.mjs";
+import {dayWindows} from "./schedule.mjs";
 const time=n=>String(Math.floor(n/60)).padStart(2,'0')+':'+String(n%60).padStart(2,'0');
 const ms=t=>Number(t.slice(0,2))*60+Number(t.slice(-2));
 const durations=c=>[60,90,120].filter(n=>!Array.isArray(c.publicMinutes)||c.publicMinutes.includes(n));
@@ -46,7 +47,8 @@ export function generate(h,open){
     if(!date||date<h.today||!data.get('discount')||percent<0||percent>100||!Number.isInteger(percent)){
       box.textContent="Controlla la data e lo sconto.";return;
     }
-    if(h.c.closures?.some(x=>x.from<=date&&date<=x.until)){box.textContent='Centro chiuso in questa data.';return}
+    const windows=dayWindows(h.c,date);
+    if(!windows.length||h.c.closures?.some(x=>x.from<=date&&date<=x.until)){box.textContent='Centro chiuso in questa data.';return}
     let list=[];
     if(bar){
       const dishes=h.c.food.menu.filter(p=>p.active&&data.getAll('dish').includes(p.id));
@@ -56,9 +58,12 @@ export function generate(h,open){
       if(description.length>440||price>1000000){box.textContent="Riduci il numero di voci.";return}
       const food=h.c.food;
       if(!food.days.includes(new Date(date+'T12:00Z').getUTCDay())){box.textContent="Il locale è chiuso il giorno selezionato.";return}
-      const begin=Math.max(540,ms(food.opening),date===h.today?Math.floor(ms(h.time)/30)*30+30:0);
-      const stop=Math.min(ms(food.closing),1380);
-      if(stop<=begin){box.textContent="Nessuna fascia utile per questa giornata.";return}
+      const options=windows.map(w=>({
+        begin:Math.ceil(Math.max(ms(w.start),ms(food.opening),date===h.today?Math.floor(ms(h.time)/30)*30+30:0)/30)*30,
+        stop:Math.floor(Math.min(ms(w.end),ms(food.closing))/30)*30
+      })).filter(w=>w.stop>w.begin);
+      if(!options.length){box.textContent="Nessuna fascia utile per questa giornata.";return}
+      const {begin,stop}=options.find(w=>w.begin<=1200&&w.stop>1200)||options.at(-1);
       const start=Math.max(begin,Math.min(1200,stop-60));
       list=[{type:'bar',title:'Menu squadra',description,date,start:time(start),end:time(Math.min(start+120,stop)),price,regular,capacity:Math.min(food.capacity,500)}];
     }else{

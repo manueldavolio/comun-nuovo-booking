@@ -226,7 +226,8 @@ test("Confronto fra centri per sport e disponibilità. Il prezzo non espone l’
   const r=await call(client,null,a);
   assert.deepEqual(r.items.map(x=>x.id),["b"]);
   assert.equal(JSON.stringify(r).includes(booking.phone),false);
-  assert.equal((await call(owner,null,{...a,start:"22:30"})).status,400);
+  assert.deepEqual((await call(owner,null,{...a,start:"22:30"})).items,[]);
+  assert.equal((await call(owner,null,{...a,start:"23:30"})).status,400);
   assert.equal((await call(null,null,{...a,city:"Campo A",start:"20:30"})).items.length,1);
 });
 test("Riepilogo limitato alle sedi amministrate, con incassi separati dal valore del campo",async()=>{

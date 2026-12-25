@@ -14,7 +14,8 @@ function mgStaffLinks(h) {
   const management=['manager','owner'].includes(h.u.role);
   return `<div class="mg-actions">
     ${b('admin','Gestione','calendar','primary')}${b('assistant','Assistente','sparkles')}
-    ${management?b('import','Importa BGT','download'):''}
+    ${management&&h.tap?'<a class="btn" href="/area?vista=centri&amp;orari='+encodeURIComponent(h.c.id)+'">'+h.icon('clock',18)+' Orari e chiusure</a>':''}
+    ${management?b('import',h.tap?'Importa CSV':'Importa BGT','download'):''}
     ${h.tab==='account'?b('settings','Centro e accessi','shield'):''}
   </div>`;
 }
@@ -130,7 +131,7 @@ function mgVenue(h){
           `<div>${staffLine(u)}</div>`}
         <div class="mg-info">
           <p><b>Staff</b> gestisce prenotazioni, abbonamenti, incassi e report.</p>
-          <p><b>Responsabile</b> gestisce anche impianti, tariffe e importazione delle gare.</p>
+          <p><b>Responsabile</b> gestisce anche impianti, tariffe e importazione delle prenotazioni.</p>
           <p><b>Titolare</b> gestisce anche accessi, dati e visibilità del centro.</p>
         </div>
         <h3>Servizi del centro</h3>

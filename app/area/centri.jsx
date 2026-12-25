@@ -4,11 +4,12 @@ import {useEffect, useRef, useState} from "react";
 import {logout} from "../gioca/account";
 import {brand} from "../gioca/brand.mjs";
 import {icons} from "../../public/centri/icons.mjs";
+import Calendar,{initialCalendar,calendarPayload} from "./orari";
 import "./centri.css";
 
 const roles={owner:"Titolare",manager:"Responsabile",staff:"Staff",operator:"Operatore",admin:"Super Admin",player:"Giocatore"};
 const states={pending:"In verifica",approved:"Approvato",rejected:"Da correggere",suspended:"Sospeso"};
-const actions={approved:"Approva",rejected:"Rifiuta",suspended:"Sospendi",resubmit:"Invia di nuovo",commission:"Modifica commissione",operators:"Operatori"};
+const actions={approved:"Approva",rejected:"Rifiuta",suspended:"Sospendi",resubmit:"Invia di nuovo",commission:"Modifica commissione",operators:"Operatori",calendar:"Orari e chiusure"};
 const sports=["Calcetto","Calcio a 7","Calcio","Padel","Tennis","Pickleball","Basket","Pallavolo","Beach volley","Badminton"];
 const currency=new Intl.NumberFormat("it-IT",{style:"currency",currency:"EUR",minimumFractionDigits:0});
 const money=n=>currency.format((n??0)/100);
@@ -161,6 +162,13 @@ function ActionDialog({action,close,save,reload}){
   const {type,item}=action,creating=type==="apply",commission=type==="commission";
   const reason=type==="rejected"||type==="suspended";
   const operators=type==="operators";
+  const [hoursStep,setHoursStep]=useState(false);
+  const [calendar,setCalendar]=useState(()=>initialCalendar(item));
+  const [review,setReview]=useState(null);
+  const editing=type==="calendar"||hoursStep;
+  function showHours(next){
+    setHoursStep(next);setError("");ref.current?.scrollTo(0,0);
+  }
   const [selected,setSelected]=useState(null);
   const ref=useRef(null),lock=useRef(false);
   const secret=useRef(null);
@@ -226,7 +234,15 @@ function ActionDialog({action,close,save,reload}){
     setBusy(true);
     try{
       const payload=creating?application(form,fields):{type,id:item.id,revision:item.revision};
-      if(operators){
+      if(creating&&!hoursStep){
+        showHours(true);
+        setBusy(false);lock.current=false;
+        return;
+      }
+      if(editing){
+        Object.assign(payload,calendarPayload(calendar));
+        if(review)payload.reviewedCount=review.review;
+      }else if(operators){
         if(selected){
           payload.type="operator.remove";
           payload.operatorId=selected.id;
@@ -243,7 +259,10 @@ function ActionDialog({action,close,save,reload}){
         payload.reason=String(form.get("reason")||"").trim();
         if(reason&&!payload.reason)throw Error("Specifica il motivo per il gestore.");
       }
-      await save(payload);
+      const result=await save(payload);
+      if(result?.review){
+        setReview(result);setBusy(false);lock.current=false;
+      }
     }catch(err){
       setError(err.message);
       setBusy(false);
@@ -260,7 +279,7 @@ function ActionDialog({action,close,save,reload}){
   return <dialog ref={ref} className="tc-panel" aria-labelledby="tc-title" onCancel={e=>{e.preventDefault();dismiss()}}>
     <form onSubmit={submit}>
       <div className="tc-spread tc-panel-head">
-        <h2 id="tc-title">{creating?"Registra un centro":actions[type]}</h2>
+        <h2 id="tc-title">{creating?(hoursStep?"2 di 2 · Orari e chiusure":"1 di 2 · Centro e campi"):actions[type]}</h2>
         <button type="button" className="tc-remove" disabled={busy} onClick={dismiss} aria-label="Chiudi"><Icon name="close" size={21}/></button>
       </div>
       <fieldset disabled={busy} className="tc-stack">
@@ -271,7 +290,9 @@ function ActionDialog({action,close,save,reload}){
           <code ref={secret} dir="ltr"/>
           <button type="button" onClick={copy} className="tc-button" aria-live="polite">{copied?"Password copiata":"Copia password"}</button>
         </div>}
-        {revealed?null:operators?<Operators item={item} selected={selected} select={select} deskAction={deskAction} onDesk={onDesk}/>:creating?<Fields fields={fields} onChange={setFields}/>:<>
+        {revealed?null:operators?<Operators item={item} selected={selected} select={select} deskAction={deskAction} onDesk={onDesk}/>:creating||editing?<>{creating?<div className="tc-stack" style={{display:hoursStep?"none":"flex"}}><Fields fields={fields} onChange={setFields}/></div>:<strong>{item.name}</strong>}
+          {editing&&<Calendar item={item} value={calendar} change={next=>{setCalendar(next);setReview(null);setError("")}}/>}
+          {creating&&editing&&<p>Appena registrato il centro potrai importare da Playtomic o da un altro gestionale con un file CSV.</p>}</>:<>
           <div><h3>{item.name}</h3><p>{item.address} · {item.city}</p></div>
           <p>{description[type]}</p>
           {commission&&<label>Commissione (%)<input name="rate" inputMode="decimal" required maxLength={6} defaultValue={percent(item.commissionBps)}/></label>}
@@ -280,10 +301,11 @@ function ActionDialog({action,close,save,reload}){
       </fieldset>
       <div className="tc-panel-end">
         {error&&<p role="alert">{error}</p>}
+        {review&&<p role="alert">Con questi orari {review.review===1?"un impegno rimane":review.review+" impegni rimangono"} fuori apertura ({review.dates.map(d=>d.split("-").reverse().join("/")).join(", ")}). Nessuna prenotazione sarà cancellata. Confermi?</p>}
         <div className="tc-row">
-          <button type="button" className="tc-button tc-secondary" disabled={busy} onClick={!revealed&&(selected||deskAction)?()=>select(null):dismiss}>{revealed?"Fine":"Annulla"}</button>
+          <button type="button" className="tc-button tc-secondary" disabled={busy} onClick={hoursStep?()=>showHours(false):!revealed&&(selected||deskAction)?()=>select(null):dismiss}>{hoursStep?"Indietro":revealed?"Fine":"Annulla"}</button>
           {!revealed&&<button type="submit" className={"tc-button"+(reason||selected||deskAction==="desk.disable"?" tc-danger":"")} disabled={busy}>
-            {busy?"Invio…":deskAction==="desk.rotate"?"Conferma rigenerazione":deskAction==="desk.disable"?"Conferma disattivazione":selected?"Conferma revoca":operators?"Aggiungi operatore":creating?"Invia richiesta":commission?"Conferma percentuale":type==="resubmit"?actions[type]:"Conferma"}
+            {busy?"Invio…":deskAction==="desk.rotate"?"Conferma rigenerazione":deskAction==="desk.disable"?"Conferma disattivazione":selected?"Conferma revoca":operators?"Aggiungi operatore":creating?hoursStep?"Registra centro":"Continua":type==="calendar"?review?"Conferma orari":"Salva orari":commission?"Conferma percentuale":type==="resubmit"?actions[type]:"Conferma"}
           </button>}
         </div>
       </div>
@@ -318,7 +340,9 @@ function Venue({item,admin,open}){
     </dl>}
     <div className="tc-row tc-controls">
       <a className="tc-button" href={href("admin",id)}><Icon name="calendar"/>Apri agenda</a>
-      {manage&&<a className="tc-button tc-secondary" href={href("settings",id)}><Icon name="settings"/>Modifica campi</a>}
+      {manage&&<a className="tc-button tc-secondary" href={href("admin",id)+"&pannello=campi"}><Icon name="settings"/>Modifica campi</a>}
+      {manage&&<button type="button" className="tc-button tc-secondary" onClick={()=>open("calendar",item)}><Icon name="clock"/>Orari e chiusure</button>}
+      {manage&&<a className="tc-button tc-secondary" href={href("import",id)}><Icon name="download"/>Importa CSV</a>}
     </div>
     {admin&&id==="comun-nuovo"&&<div className="tc-row tc-controls">
       <button className="tc-button tc-secondary" onClick={()=>open("operators",item)}><Icon name="users"/>Operatori</button>
@@ -358,11 +382,19 @@ function Directory({account,initialNew}){
   const [action,setAction]=useState(initialNew?{type:"apply"}:null);
   const [tab,setTab]=useState("centers"),[query,setQuery]=useState(""),[filter,setFilter]=useState("");
   const [refresh,setRefresh]=useState(0);
+  const [created,setCreated]=useState("");
   useEffect(()=>{
     const controller=new AbortController();
     const {signal}=controller;
     request(account.id,{type:"list"},signal).then(response=>{
-      if(!signal.aborted)setData(response);
+      if(signal.aborted)return;
+      setData(response);
+      const target=new URLSearchParams(location.search).get("orari");
+      if(target){
+        const item=response.items.find(x=>x.id===target&&x.schedule);
+        if(item)setAction({type:"calendar",item});
+        else setError("Non hai accesso agli orari di questo centro.");
+      }
     }).catch(err=>{if(!signal.aborted)setError(err.message)});
     return ()=>controller.abort();
   },[account.id,refresh]);
@@ -377,7 +409,8 @@ function Directory({account,initialNew}){
   function close(){
     setAction(null);
     const url=new URL(location.href);
-    if(url.searchParams.has("centro")){
+    if(url.searchParams.has("centro")||url.searchParams.has("orari")){
+      url.searchParams.delete("orari");
       url.searchParams.delete("centro");
       url.searchParams.set("vista","centri");
       history.replaceState(history.state,"",url);
@@ -389,10 +422,11 @@ function Directory({account,initialNew}){
   }
   async function save(payload){
     const response=await request(account.id,payload);
-    if(payload.type==="desk.rotate")return response;
+    if(payload.type==="desk.rotate"||response.review)return response;
+    setCreated(payload.type==="apply"?response.id:"");
     close();
     change("centers");
-    setMessage(payload.type==="desk.disable"?"Account del bar disattivato.":payload.type==="operator.add"?"Operatore aggiunto. Ricordagli di usare la stessa email per accedere.":payload.type==="operator.remove"?"Accesso operatore revocato.":payload.type==="apply"?"Richiesta inviata. Il centro è in attesa di verifica.":payload.type==="resubmit"?"Richiesta inviata di nuovo.":payload.type==="commission"?"Commissione aggiornata. Nessun addebito effettuato.":"Stato del centro aggiornato.");
+    setMessage(payload.type==="calendar"?"Orari e chiusure aggiornati.":payload.type==="desk.disable"?"Account del bar disattivato.":payload.type==="operator.add"?"Operatore aggiunto. Ricordagli di usare la stessa email per accedere.":payload.type==="operator.remove"?"Accesso operatore revocato.":payload.type==="apply"?"Richiesta inviata. Il centro è in attesa di verifica.":payload.type==="resubmit"?"Richiesta inviata di nuovo.":payload.type==="commission"?"Commissione aggiornata. Nessun addebito effettuato.":"Stato del centro aggiornato.");
     reload();
     window.scrollTo(0,0);
   }
@@ -421,6 +455,12 @@ function Directory({account,initialNew}){
     </div>
     <main className="tc-wrap">
       {message&&<p role="status" className="tc-success">{message}</p>}
+      {message&&created&&<section className="tc-card tc-stack tc-welcome">
+        <h2>L’agenda privata è pronta</h2>
+        <p>Hai già delle prenotazioni? Carica il CSV di Playtomic o di un altro gestionale e controlla l’anteprima prima di confermare.</p>
+        <div className="tc-row"><a href={href("import",created)} className="tc-button">Importa prenotazioni</a>
+        <a href={href("admin",created)} className="tc-link">Apri agenda</a></div>
+      </section>}
       {error&&<div role="alert" className="tc-spread"><span>{error}</span><button className="tc-link" onClick={reload}>Ricarica</button></div>}
       {!data&&!error&&<p role="status">Caricamento dei centri…</p>}
       {data&&<>

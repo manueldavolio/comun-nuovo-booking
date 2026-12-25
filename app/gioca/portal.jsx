@@ -28,8 +28,8 @@ const normalize = value => value.trim().toLowerCase().normalize("NFD").replace(/
 const site = (view, params={}, id) => "/area?"+new URLSearchParams({
   vista:view,...params,...(id?{center:id}:{})
 });
-const intervals = [["","Tutto il giorno"],["09:00","Mattina · 9–12"],["12:00","Pomeriggio · 12–16"],["16:00","Dalle 16"],["19:00","Dalle 19"],["21:00","Dalle 21"]];
-const inTime = (time,from) => time>=from && (from==="09:00"?time<"12:00":from==="12:00"?time<"16:00":true);
+const intervals = [["","Tutto il giorno"],["00:00","Mattina · fino alle 12"],["12:00","Pomeriggio · 12–16"],["16:00","Dalle 16"],["19:00","Dalle 19"],["21:00","Dalle 21"]];
+const inTime = (time,from) => time>=from && (from==="00:00"?time<"12:00":from==="12:00"?time<"16:00":true);
 function Brand(){
   return <a className="tp-logo" href="#inizio" aria-label={brand.name+" home"}><img src={brand.mark} width="42" height="38" alt=""/><span>{brand.name}</span></a>;
 }

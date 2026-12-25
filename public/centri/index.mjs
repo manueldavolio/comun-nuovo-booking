@@ -71,7 +71,7 @@ function sessionUrl(vista){
 function sections(host,staff=false){
   if(!host.single)return launchpad(host,staff);
   const links=staff?
-    [['assistant','sparkles','Assistente'],['import','download','Importa BGT'],['settings','settings','Centro']]:
+    [['assistant','sparkles','Assistente'],...(!host.tap||['owner','manager'].includes(host.u.role)?[['import','download',host.tap?'Importa CSV':'Importa BGT']]:[]),['settings','settings','Centro']]:
     [['games','users','Partite aperte'],['team','shield','Squadre'],['board','trophy','Offerte e tornei'],...(host.c.food?.enabled?[['food','coffee','Menu e tavoli']]:[])];
   return `<nav class="nt-links ${staff?'nt-staff':''}" aria-label="${staff?'Gestione':'Servizi'} del centro">
     ${links.map(([key,i,label])=>`<button data-nav="${key}" ${host.tab===key?'aria-current="page"':''}>${icon(i,19)} ${label}</button>`).join("")}
@@ -200,6 +200,11 @@ async function run(action){
   try{
     const d=await api(action,id);
     if(id!==selected)throw new Error("Centro cambiato. Controlla l’agenda.");
+    if(tap&&["bookingPreview","bookingApply"].includes(action.type)){
+      version=d.revision;
+      if(d.added?.length)h.c.bookings.push(...d.added);
+      return d.result;
+    }
     if(["branding","settings","accept"].includes(action.type))centers=(await api({type:"list"})).centers;
     hydrate(d);
     if(!["seriesPreview","plan","importPreview","share"].includes(action.type))render();
@@ -403,6 +408,7 @@ async function init(){
   h.url=h.single?guestEntry:location.pathname;
   h.propose=h.single?undefined:i=>propose(h,i);
   params=new URLSearchParams(location.search);
+  h.pannello=tap?params.get("pannello"):null;
   if(!tap&&"serviceWorker" in navigator){
     const scope=location.pathname==="/"?"/":"/centri/";
     navigator.serviceWorker.register(scope+"sw.js",{scope,updateViaCache:"none"}).catch(()=>{});

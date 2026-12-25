@@ -51,7 +51,7 @@ export async function logout(){
 function destination(path){
   const from=new URLSearchParams(location.search);
   const target=new URL(path,location.origin);
-  for(const key of ["vista","centro","da","campo","sport","data","ora","durata","center","partita","quota","iniziativa"]){
+  for(const key of ["vista","centro","orari","pannello","da","campo","sport","data","ora","durata","center","partita","quota","iniziativa"]){
     if(from.getAll(key).length===1)target.searchParams.set(key,from.get(key));
   }
   return target;
@@ -72,6 +72,7 @@ export function enter(account){
   if(account.desk===true||operator&&(mode==="gestore"||requested==="operatore"||requested==="centri"))
     return location.replace(operatorAgenda);
   if(url.searchParams.get("centro")==="nuovo")url.search="?vista=centri&centro=nuovo";
+  else if(mode==="gestore"&&requested==="centri"&&url.searchParams.has("orari"))url.searchParams.set("vista","centri");
   else if(mode==="gestore"&&!(url.searchParams.has("center")&&managedViews.includes(requested)))
     url.search="?vista=centri";
   else if(!requested)url.searchParams.set("vista",!operator&&(account.managed||account.role==="admin")?"centri":"mine");

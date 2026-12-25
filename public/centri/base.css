@@ -231,3 +231,40 @@ body:has(dialog.ca-modal[open]){overflow:hidden}
 #courts .month-title:focus-within{outline:2px solid var(--blue);outline-offset:3px;border-radius:4px}
 #courts .brand span:nth-child(2){max-width:340px;white-space:normal;text-align:left;line-height:1.1;text-wrap:balance}
 @media(max-width:520px){#courts .brand span:nth-child(2){font-size:.88rem;max-width:36vw}}
+
+/* Importazione prenotazioni */
+#courts .bc-import{overflow-wrap:anywhere}
+#courts .bc-import fieldset{margin:0;padding:0;border:0}
+#courts .bc-import a.btn{text-decoration:none}
+#courts .bc-import summary{cursor:pointer;color:var(--blue);font-weight:680}
+#courts .bc-import details[open]>*+*{margin-top:12px}
+#courts .bc-import pre{padding:12px;background:var(--soft);border-radius:10px;overflow:auto}
+#courts .bc-map,#courts .bc-columns{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));align-items:center;gap:14px}
+#courts .bc-map{border-top:1px solid var(--line);padding-top:12px}
+#courts .bc-import option{max-width:100%}
+#courts .bc-import select{padding-right:32px;text-overflow:ellipsis}
+#courts .bc-import table{text-align:left;table-layout:fixed;border-collapse:collapse;font-size:.95rem;width:100%}
+#courts .bc-import :is(th,td){padding:12px 8px;vertical-align:top;border-bottom:1px solid var(--line)}
+#courts .bc-import th{font-size:.875rem;color:var(--muted)}
+#courts .bc-import th:first-child{width:105px}
+#courts .bc-import .tick{display:flex;align-items:center;gap:8px;cursor:pointer}
+#courts .bc-status{display:inline-block;padding:4px 10px;border-radius:10px;background:var(--bg);color:var(--muted);font-size:.875rem;font-weight:650}
+#courts .bc-status.add{background:var(--soft);color:var(--blue)}
+#courts .bc-status.imported{color:var(--green)}
+#courts .bc-status:is(.invalid,.conflict){color:var(--red)}
+#booking-outcome{scroll-margin-top:94px}
+@media(max-width:760px){
+  #courts .bc-import :is(.bc-map,.bc-columns){grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+  #courts .bc-map>div{grid-column:1/-1}
+  #courts .bc-import :is(input,select){font-size:1rem}
+  #courts .bc-import table,#courts .bc-import tbody{display:block}
+  #courts .bc-import thead{display:none}
+  #courts .bc-import tr{display:grid;grid-template-columns:1fr 1fr;gap:8px;padding:12px 0;border-top:1px solid var(--line)}
+  #courts .bc-import td{border:none;padding:0}
+  #courts .bc-import td:nth-child(2){grid-column:1/-1;font-weight:650}
+  #courts .bc-import td:last-child{grid-row:1;grid-column:2;text-align:right}
+  #courts .bc-import td small{font-weight:400}
+}
+@media(max-width:480px){
+  #courts .bc-import .bc-columns{grid-template-columns:minmax(0,1fr)}
+}

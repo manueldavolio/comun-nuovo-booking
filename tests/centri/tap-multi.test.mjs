@@ -267,3 +267,77 @@ test("Una modifica concorrente non produce prenotazioni né conferme duplicate",
   assert.equal(read(cn).data.bookings.length,1);
   assert.equal(notices.length,1);
 });
+
+const week=()=>Array.from({length:7},()=>[{start:"07:30",end:"12:00"},{start:"16:00",end:"24:00"}]);
+test("Registrazione e orari del gestore, festività incluse e modifiche protette da conferma",async()=>{
+  const {request,read,store,decision,book,play}=fixture();
+  const schedule=week();schedule[0]=[];
+  const closed={from:"2027-01-05",until:"2027-01-06",reason:"Festività"};
+  await denied(request(owner,{...application("Errata"),schedule,closures:[closed,closed]}));
+  const {id}=await ok(request(owner,{...application("Centro con orari"),schedule,closures:[closed]}));
+  assert.equal((await store.all()).length,2);
+  assert.deepEqual(read(id).data.schedule,schedule);
+  assert.equal(read(id).data.closures.length,1);
+  await denied(decision(alice,"calendar",id,{schedule}));
+  await denied(play(owner,id,{type:"schedule",schedule}));
+  await ok(decision(admin,"approved",id));
+  const readDay=async date=>(await readCatalog(store,date,60,context(new Date("2027-01-03T08:30:00Z")))).venues.find(x=>x.id===id);
+  assert.equal((await readDay("2027-01-04")).reopens,"2027-01-07");
+  assert.equal((await readDay("2027-01-06")).fields[0].options.length,0);
+  const fields=(await readDay("2027-01-07")).fields;
+  assert.equal(fields[0].options[0].start,"07:30");
+  assert.equal(fields[0].options.at(-1).end,"24:00");
+  assert.ok(!fields[0].options.some(s=>s.start==="12:00"));
+  await ok(book(alice,id));
+  const before=read(id);
+  const changes={schedule,closures:[{from:slot.date}]};
+  const review=await ok(decision(owner,"calendar",id,changes));
+  assert.equal(review.review,1);
+  assert.deepEqual(read(id),before);
+  await ok(decision(owner,"calendar",id,{...changes,reviewedCount:1}));
+  assert.deepEqual(read(id).data.bookings,before.data.bookings);
+  assert.equal((await readDay(slot.date)).fields[0].options.length,0);
+  const closure=read(id).data.closures.find(x=>x.from===slot.date);
+  await ok(decision(admin,"calendar",id,{schedule,removeClosures:[closure.id]}));
+  assert.ok((await readDay(slot.date)).fields[0].options.length);
+});
+
+test("Il CSV è confinato alla sede, non crea incassi o notifiche e non modifica i dati in anteprima",async()=>{
+  const {request,read,manage,play,notices,others}=fixture();
+  const schedule=week();
+  const {id}=await ok(request(owner,{...application("Sede CSV"),schedule,closures:[{from:"2027-01-10"}]}));
+  const resourceId=read(id).data.resources[0].id;
+  const booking={line:2,resourceId,...slot,name:"Cliente al banco",phone:"0009999999",total:3200,
+    source:"playtomic",paymentStatus:"PAID",externalId:"csv01",paid:3200,whatsapp:true,userId:alice.id};
+  const another={...booking,line:3,externalId:"csv02",date:"2026-02-25",start:"12:15",end:"13:30",total:null};
+  const preview=rows=>({type:"bookingPreview",rows});
+  const apply=rows=>({type:"bookingApply",rows});
+  const before=read(id),unrelated=read(cn);
+  await denied(manage(alice,id,preview([booking])));
+  await denied(manage(owner,cn,apply([booking])));
+  await denied(play(owner,id,preview([booking])));
+  await denied(manage(owner,id,apply([booking]),{revision:0}));
+  const lines=[booking,another,{...booking,line:4,externalId:"csv03",canceled:true},
+    {...booking,line:5,externalId:"csv04",date:"2027-01-10"},
+    {...booking,line:6,externalId:"csv05",start:"17:30",end:"18:30"},
+    {...booking,line:7,externalId:"csv06",resourceId:"pal"},
+    {...booking,line:8,externalId:"csv07",start:"12:00",end:"13:00"}];
+  const check=await ok(manage(owner,id,preview(lines)));
+  assert.deepEqual(check.result.rows.map(x=>x.status),["add","add","canceled","conflict","conflict","conflict","conflict"]);
+  assert.equal(check.result.rows[1].total,5625);
+  await denied(manage(owner,id,apply([booking,lines[4]])));
+  assert.deepEqual(read(id),before);
+  assert.equal((await ok(manage(owner,id,apply([booking,another])))).result.count,2);
+  const after=read(id);
+  assert.equal(after.data.bookings.length,2);
+  assert.equal(after.data.bookings[0].paid,0);
+  assert.equal(after.data.bookings[0].csv.paymentStatus,"PAID");
+  assert.equal(after.data.bookings[0].userId,null);
+  assert.equal(after.data.payments.length+after.data.notifications.length+others.length+notices.length,0);
+  assert.equal((await ok(manage(admin,id,preview([booking])))).result.rows[0].status,"same");
+  assert.equal((await ok(manage(owner,id,preview([{...booking,externalId:"",phone:""}])))).result.rows[0].status,"conflict");
+  await denied(manage(owner,id,apply([booking])));
+  await denied(manage(owner,id,apply([lines[2]])));
+  assert.deepEqual(read(id),after);
+  assert.deepEqual(read(cn),unrelated);
+});

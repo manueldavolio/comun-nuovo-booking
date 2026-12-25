@@ -1,3 +1,4 @@
+import {scheduled} from "./schedule.mjs";
 // Il link precompila la scelta. Il centro ricalcola prezzo e disponibilità prima della conferma.
 export function openTapLink(h,params,root){
   if(!h.single||h.staff||h.isStaff||(!h.guest&&!h.tap)||!h.u?.id||h.u.role!=="player")return;
@@ -20,10 +21,11 @@ export function openTapLink(h,params,root){
   if(!field?.sports.includes(sport)||!["60","90"].includes(duration)||
      !/^\d{4}-\d\d-\d\d$/.test(date)||date<h.today||!Number.isFinite(Date.parse(date))||
      new Date(date).toISOString().slice(0,10)!==date||Date.parse(date)-Date.parse(h.today)>365*86400000||
-     !/^(?:09|1\d|2[0-2]):(?:00|30)$/.test(start)||date+start<=h.today+h.time)return invalid();
+     !/^(?:[01]\d|2[0-3]):(?:00|30)$/.test(start)||date+start<=h.today+h.time)return invalid();
   const minutes=Number(duration),finish=Number(start.slice(0,2))*60+Number(start.slice(3))+minutes;
-  if(finish>23*60||(Array.isArray(h.c.publicMinutes)&&!h.c.publicMinutes.includes(minutes)))return invalid();
-  if(!h.slots({resourceId,date,minutes}).includes(start))return h.toast("Questo orario non è più libero. Scegli un altro turno.");
+  if(finish>24*60||(Array.isArray(h.c.publicMinutes)&&!h.c.publicMinutes.includes(minutes)))return invalid();
   const end=String(Math.floor(finish/60)).padStart(2,"0")+":"+String(finish%60).padStart(2,"0");
+  if(!scheduled(h.c,date,start,end))return invalid();
+  if(!h.slots({resourceId,date,minutes}).includes(start))return h.toast("Questo orario non è più libero. Scegli un altro turno.");
   h.bookOffer({date,start,end,sport,resourceId,available:true});
 }
