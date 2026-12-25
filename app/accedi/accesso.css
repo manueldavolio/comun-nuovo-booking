@@ -69,3 +69,7 @@
   .ta-modes button{font-size:14px}
   .ta fieldset{gap:12px;margin-top:18px}
 }
+.ta .ta-info{display:flex;flex-wrap:wrap;justify-content:center;column-gap:16px;margin-top:16px;border-top:1px solid #dae1ed;padding-top:6px}
+.ta .ta-info a{display:flex;align-items:center;min-height:36px;font-size:13px;font-weight:600;color:#405777}
+.ta .ta-consent{font-size:14px;line-height:1.45;margin:0}
+.ta .ta-consent a,.ta .ta-info a:hover{color:#1449c4;text-decoration:underline}

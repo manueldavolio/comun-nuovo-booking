@@ -38,13 +38,13 @@ test("Comun Nuovo conserva l'accesso diretto del gestore e il passaggio al turno
   assert.equal(matches({config,url:"https://"+cn+"/api/centri",headers:{host:cn}}),false);
 });
 test("Tap&Play consente accesso e area soltanto tramite i POST interni",async()=>{
-  for(const path of ["/area","/accedi"]){
+  for(const path of ["/area","/accedi","/informazioni"]){
     const res=await middleware(req(tap,path));
     assert.equal(res.headers.get("x-middleware-next"),"1");
     assert.match(res.headers.get("cache-control"),/no-store/);
     assert.equal(res.headers.get("x-frame-options"),"DENY");
   }
-  for(const path of ["/api/portale/accesso","/api/portale/area","/api/portale/centri"]){
+  for(const path of ["/api/portale/accesso","/api/portale/area","/api/portale/centri","/api/portale/push","/api/portale/assistenza"]){
     assert.equal((await middleware(req(tap,path,"POST"))).status,403);
     const post=req(tap,path,"POST");
     post.headers.set("origin","https://tapandplay.it");

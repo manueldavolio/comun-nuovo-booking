@@ -1,7 +1,7 @@
 "use client";
 
 const sessionEvent="tap-session-changed";
-export const operatorAgenda="/area?vista=operatore&center=comun-nuovo";
+export const operatorAgenda="/area?vista=operatore";
 const managedViews=["admin","settings","finance","kitchen","assistant","studio","import","staff-profile","operatore"];
 async function request(action,data={}){
   let response;
@@ -13,7 +13,17 @@ async function request(action,data={}){
   }catch{throw Error("Connessione assente. Controlla la rete e riprova.")}
   const result=await response.json().catch(()=>null);
   if(!response.ok||!result)throw Error(result?.error||"Accesso non disponibile. Riprova tra poco.");
+  if(["logout","login","confirm"].includes(action))await releaseNotifications();
   return result.account||null;
+}
+async function releaseNotifications(){
+  // The server already revoked this browser, including when a shared phone changes users.
+  try{
+    const registration=await navigator.serviceWorker?.getRegistration("/");
+    for(const n of await registration?.getNotifications?.()||[])n.close();
+    const sub=await registration?.pushManager?.getSubscription();
+    if(sub)await Promise.race([sub.unsubscribe(),new Promise(resolve=>setTimeout(resolve,1500))]);
+  }catch{/* Il dispositivo potrebbe essere offline o non supportare Web Push. */}
 }
 export function observeAccount(callback){
   let active=true,revision=0;
@@ -68,8 +78,9 @@ export function enter(account){
   const url=destination("/area");
   const mode=new URLSearchParams(location.search).get("modo");
   const requested=url.searchParams.get("vista");
+  if(requested==="assistenza"&&!account.desk)return location.replace("/informazioni#assistenza");
   const operator=account.role!=="admin"&&account.operatorOnly===true;
-  if(account.desk===true||operator&&(mode==="gestore"||requested==="operatore"||requested==="centri"))
+  if(account.desk===true||operator&&mode==="gestore"&&!requested)
     return location.replace(operatorAgenda);
   if(url.searchParams.get("centro")==="nuovo")url.search="?vista=centri&centro=nuovo";
   else if(mode==="gestore"&&requested==="centri"&&url.searchParams.has("orari"))url.searchParams.set("vista","centri");

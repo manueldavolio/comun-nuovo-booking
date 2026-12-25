@@ -280,7 +280,12 @@ export default function Portal({initial,preview}) {
         </>}
       </div>
     </main>
-    <footer><div className="tp-wrap tp-spread"><Brand/><button onClick={showHost}>Per i centri</button><a href={preview?"/gioca/area":site("account")}>Profilo e notifiche <Icon name="arrow" size={14}/></a></div></footer>
+    <footer><div className="tp-wrap tp-spread"><Brand/><button onClick={showHost}>Per i centri</button><a href={preview?"/gioca/area":site("account")}>Profilo e notifiche <Icon name="arrow" size={14}/></a></div>
+      {!preview&&<nav aria-label="Informazioni sul servizio" className="tp-wrap tp-legal">
+        <a href="/informazioni#privacy">Privacy</a><a href="/informazioni#condizioni">Condizioni</a>
+        <a href="/informazioni#assistenza">Assistenza e account</a>
+      </nav>}
+    </footer>
     {preview&&modal==="my"&&<Sheet close={()=>setModal(null)}>
       <h2 id="tp-modal-title">Le mie prenotazioni</h2>
       <p>Le prenotazioni di prova e quelle reali sono separate.</p>

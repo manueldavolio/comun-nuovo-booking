@@ -5,6 +5,7 @@ import {logout,loginPage} from "../gioca/account";
 import {brand} from "../gioca/brand.mjs";
 import {icons} from "../../public/centri/icons.mjs";
 import {dayWindows,scheduled} from "../../public/centri/schedule.mjs";
+import {hoursLabel} from "../../public/centri/cancellation.mjs";
 import "./operatore.css";
 
 const euro=new Intl.NumberFormat("it-IT",{style:"currency",currency:"EUR",minimumFractionDigits:0});
@@ -18,7 +19,6 @@ const bookable=day=>times.slice(0,-2).filter(t=>(day.date!==day.today||t>=day.ti
 const due=b=>Math.max(0,b.total-b.paid);
 const span=b=>b.start+"–"+b.end;
 const isBooking=b=>b.status==="confirmed"&&!!b.id;
-const centerId="comun-nuovo";
 function Icon({name,size=18}){
   return <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" dangerouslySetInnerHTML={{__html:icons[name]}}/>;
 }
@@ -133,6 +133,7 @@ function BookingForm({day,initial,busy,run,error,clear}){
       <span>{span(draft)}</span>
       <div className="op-customer"><Customer booking={draft}/></div>
       <div className="op-row"><span>Prezzo</span><strong>{money(quote.total)}</strong></div>
+      {quote.cancellationHours!=null&&<small>Disdetta · {quote.cancellationHours?"Preavviso di "+hoursLabel(quote.cancellationHours):"Nessun preavviso richiesto"}</small>}
     </div>:<fieldset disabled={busy}>
       <label>Campo<select value={draft.resourceId} onChange={e=>{
         const next=day.resources.find(f=>f.id===e.target.value);
@@ -185,7 +186,7 @@ function PaymentForm({day,booking:b,busy,run,error,clear}){
   </form>;
 }
 
-export default function Operatore({account}){
+export default function Operatore({account,centerId}){
   const [day,setDay]=useState(null);
   const [filter,setFilter]=useState("");
   const [grid,setGrid]=useState(true);
@@ -206,7 +207,8 @@ export default function Operatore({account}){
     open.current=true;setNotice("");setError("");setSheet(data);
   }
   const run=useCallback(async function send(action,revision,silent=false){
-    if(active.current||silent&&open.current)return;
+    if(!silent&&active.current?.silent){active.current.abort();active.current=null}
+    if(active.current)return;
     const task=new AbortController();
     task.silent=silent;
     active.current=task;
@@ -226,6 +228,9 @@ export default function Operatore({account}){
         if(status===401)loginPage();
         return;
       }
+      // Check for a revoked grant while a sheet is open, but keep the quote
+      // and its original calendar revision together until the user confirms.
+      if(silent&&open.current)return;
       const result=await response.json().catch(()=>null);
       if(active.current!==task)return;
       if(status===400&&action.type==="day"&&action.date){
@@ -266,11 +271,11 @@ export default function Operatore({account}){
       clearTimeout(timer);
       if(active.current===task){active.current=null;setBusy(false)}
     }
-  },[account.id]);
+  },[account.id,centerId]);
   useEffect(()=>{
     document.title="Agenda operatore · "+brand.name;
     function refresh(){
-      if(!document.hidden&&!open.current&&current.current)run({type:"day",date:current.current},undefined,true);
+      if(!document.hidden&&current.current)run({type:"day",date:current.current},undefined,true);
     }
     run({type:"day"});
     const interval=setInterval(refresh,30000);

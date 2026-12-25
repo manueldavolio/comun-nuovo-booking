@@ -379,7 +379,7 @@ function render(){
     ${["settings","studio"].includes(tab)?managerTools(h):""}
     ${h.guest&&tab==='mine'?guestNote():''}
     ${h.staff&&tab==='account'?staffProfile():renderers[tab](h)}</main>
-    <footer class="ca-footer">${h.single?'':`<div class="nt-partner">${isolated?office?'<a href="/">Torna alla prova</a>':'<a href="/?gestione=1">Gestione privata</a>':''}<button data-nav="partner">Partner · BGT &amp; ASI</button>${!h.isStaff&&h.director?'<button data-nav="network">Direzione rete</button>':''}</div>`}${h.demo?"Versione di prova · archivio separato · nessun addebito":office?"Gestione privata · archivio separato da Comun Nuovo":tap?"Tap&amp;Play · Orari italiani":"Campi Aperti · Orari italiani"}</footer>
+    <footer class="ca-footer">${h.single?'':`<div class="nt-partner">${isolated?office?'<a href="/">Torna alla prova</a>':'<a href="/?gestione=1">Gestione privata</a>':''}<button data-nav="partner">Partner · BGT &amp; ASI</button>${!h.isStaff&&h.director?'<button data-nav="network">Direzione rete</button>':''}</div>`}${h.demo?"Versione di prova · archivio separato · nessun addebito":office?"Gestione privata · archivio separato da Comun Nuovo":tap?`Tap&amp;Play · Orari italiani<div style="display:flex;flex-wrap:wrap;justify-content:center;gap:8px 16px;margin-top:12px"><a href="/informazioni#privacy">Privacy</a><a href="/informazioni#condizioni">Condizioni</a><a href="/informazioni#assistenza">Assistenza e gestione account</a></div>`:"Campi Aperti · Orari italiani"}</footer>
     <nav class="ca-nav ca-mobile">${tabs}</nav>`;
   if(h.single)singleControls();
   root.querySelectorAll("[data-nav]").forEach(el=>el.onclick=()=>{

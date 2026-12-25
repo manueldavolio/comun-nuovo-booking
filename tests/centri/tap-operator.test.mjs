@@ -4,6 +4,7 @@ import {center,context} from "../../lib/centri/hub.mjs";
 import {bookAction} from "../../lib/centri/book.mjs";
 import {directory,portalAction} from "../../lib/portale/multi.mjs";
 import {bindOperator} from "../../lib/portale/operator.mjs";
+import {venueAccess} from "../../lib/portale/venues.mjs";
 
 const cn="comun-nuovo",other="tp-venue-e686d814-76a8-4dc9-a798-5fa8e37e8f20";
 const admin={id:"tp-97b8acab-336b-4ce8-be32-bbb4c3136bef",name:"Direzione",email:"direzione@example.invalid",role:"admin"};
@@ -72,11 +73,11 @@ function fixture(people=[op,client]){
   return {clock,store,read,request,run,enable,booked,block,old,future,cancelled};
 }
 
-test("Solo la direzione abilita gli operatori di Comun Nuovo e il ruolo resta distinto dallo staff",async()=>{
+test("La direzione conserva le abilitazioni dirette di Comun Nuovo e il ruolo resta distinto dallo staff",async()=>{
   const {request,run,read,enable}=fixture();
   const before=read();
-  for(const user of [op,client,owner])await deny(request(user,{...add,role:"admin",admin:true}));
-  await deny(request(admin,{...add,id:other}));
+  for(const user of [op,client])await deny(request(user,{...add,role:"admin",admin:true}));
+  await deny(request(admin,{...add,id:"sede-estranea"}));
   await deny(request(admin,{...add,revision:0}));
   await deny(request(admin,{...add,email:"indirizzo errato"}));
   await deny(request(admin,{...add,email:"bar.comunnuovo@tapandplay.it"}));
@@ -90,9 +91,122 @@ test("Solo la direzione abilita gli operatori di Comun Nuovo e il ruolo resta di
   await deny(request(admin,add));
   await deny(run(day,client));
   await deny(run(day,op,{centerId:other}));
-  await deny(run(day,admin,{centerId:other}));
+  assert.equal((await ok(run(day,admin,{centerId:other}))).name,"Altra sede");
   assert.equal((await ok(run(day,admin))).date,today);
   assert.equal((await ok(run(day))).date,today);
+});
+
+test("Invito del gestore, verifica del destinatario, accesso al banco e revoca solo per la sede corrente",async()=>{
+  const {request,run,read,store,clock,enable}=fixture();
+  const routing=async user=>venueAccess(await store.all(),user,clock.now);
+  assert.deepEqual(await routing(op),{managed:false});
+  await enable();
+  assert.deepEqual(await routing(op),{managed:true,operatorOnly:true,operatorCenter:cn});
+  const before=read();
+  const asManager={...client,role:"player"};
+  const second=read(other);
+  second.data.members.push({...asManager,role:"manager"});
+  const staff={...op,id:"tp-staff",email:"staff@example.invalid"};
+  second.data.members.push({...staff,role:"staff"});
+  assert.ok(await store.save(second.data,second.revision));
+  const directoryRequest=(a,input)=>directory(store,a,{id:other,revision:read(other).revision,...input},
+    {clock,users:()=>{throw Error("Non consultare l’elenco globale")},desk:{read:()=>{throw Error("Account bar fuori sede")}}});
+  const list=a=>ok(directoryRequest(a,{type:"list"}));
+  const item=a=>list(a).then(data=>data.items.find(row=>row.id===other));
+  const desk={desk:true,id:"desk-cn",role:"operator",email:"bar.comunnuovo@tapandplay.it"};
+  for(const user of [staff,desk,op])await deny(directoryRequest(user,{...add,admin:true,role:"owner"}));
+  await deny(request(asManager,add));
+  await deny(directoryRequest(asManager,{type:"desk.rotate",id:cn,version:1}));
+  await deny(directoryRequest(owner,{...add,email:asManager.email}));
+  await deny(directoryRequest(asManager,{...add,revision:0}));
+  assert.deepEqual(await ok(directoryRequest(asManager,{...add,email:op.email.toUpperCase(),userId:client.id})),{ok:true,invited:true});
+  const invite=(await item(owner)).operators[0];
+  assert.deepEqual(await routing(op),{managed:true,operatorOnly:true});
+  assert.ok(!invite.active&&!invite.expired);
+  assert.equal(invite.email,op.email);
+  assert.equal((await item(staff)).operators,undefined);
+  assert.equal((await item(asManager)).desk,undefined);
+  assert.equal((await item(op)),undefined);
+  const recipient=await list(op);
+  assert.deepEqual(recipient.invitations,[{id:other,name:"Altra sede",city:"Comun Nuovo",operatorId:invite.id,until:invite.inviteUntil}]);
+  hidden(recipient,"stats","users",owner.email,asManager.email,staff.email);
+  const accept={type:"operator.accept",operatorId:invite.id};
+  await bindOperator(store,op);
+  assert.equal(read(other).data.operators[0].userId,null);
+  await deny(run(day,op,{centerId:other}));
+  await deny(directoryRequest({...op,id:"tp-other",email:"altro@example.invalid"},{...accept,email:op.email}));
+  await deny(directoryRequest(op,{...accept,id:cn}));
+  await deny(directoryRequest(op,{...accept,operatorId:"errato"}));
+  await ok(directoryRequest(op,{...accept,userId:asManager.id,role:"owner"}));
+  await deny(directoryRequest(op,accept));
+  assert.equal(read(other).data.operators[0].userId,op.id);
+  assert.deepEqual(await routing(op),{managed:true,operatorOnly:true});
+  assert.deepEqual(venueAccess([read(other).data],op,clock.now),{managed:true,operatorOnly:true,operatorCenter:other});
+  assert.deepEqual((await list(op)).items.map(v=>v.role),["operator","operator"]);
+  hidden(await item(op),"contact","stats","members","operators","payments","desk","commission");
+  assert.equal((await ok(request(admin,{type:"list"}))).users.find(u=>u.email===op.email).centers,2);
+  await deny(run(day,desk,{centerId:other}));
+  await deny(run({type:"get"},op,{workspace:"manage",centerId:other}));
+  assert.equal((await ok(run(day,op,{centerId:other}))).name,"Altra sede");
+  const quoted=await ok(run({...slot,type:"quote"},op,{centerId:other}));
+  const confirmed=await ok(run(booking,op,{centerId:other,revision:quoted.revision}));
+  assert.equal(confirmed.bookings.length,1);
+  assert.equal(read(other).data.audit[0].actorId,op.id);
+  const revoke={type:"operator.remove",operatorId:invite.id};
+  await deny(directoryRequest(op,revoke));
+  await ok(directoryRequest(owner,revoke));
+  assert.deepEqual(await routing(op),{managed:true,operatorOnly:true,operatorCenter:cn});
+  await deny(run(day,op,{centerId:other}));
+  await deny(run(pay(confirmed.bookings[0].id),op,{centerId:other,revision:confirmed.revision}));
+  await deny(directoryRequest(op,accept));
+  assert.equal(read(other).data.bookings[0].paid,0);
+  assert.equal((await ok(run(day))).name,before.data.name);
+  assert.deepEqual(read(),before);
+});
+
+test("Un invito rifiutato, revocato o scaduto non concede alcun accesso, nemmeno dopo un nuovo invito",async()=>{
+  const {store,read,run,clock}=fixture([]);
+  const post=(account,input,when=clock)=>directory(store,account,{id:other,revision:read(other).revision,...input},{clock:when});
+  const invite=async()=>{
+    await ok(post(owner,add));
+    return {type:"operator.accept",operatorId:read(other).data.operators[0].id};
+  };
+  const first=await invite();
+  await ok(post(op,{...first,type:"operator.decline"}));
+  assert.deepEqual(read(other).data.operators,[]);
+  const second=await invite();
+  await deny(post(op,first));
+  await ok(post(owner,{...second,type:"operator.remove"}));
+  await deny(post(op,second));
+  const third=await invite();
+  const later=context(new Date(Date.parse(clock.now)+7*86400000));
+  await deny(post(op,third,later));
+  assert.equal((await ok(post(op,{type:"list"},later))).invitations,undefined);
+  const list=await ok(post(owner,{type:"list"},later));
+  assert.ok(list.items.find(x=>x.id===other).operators[0].expired);
+  await bindOperator(store,op);
+  await deny(run(day,op,{centerId:other}));
+});
+
+test("La revoca durante la conferma al banco invalida la scrittura in corso anche sulla seconda sede",async()=>{
+  const {store,read,run,clock}=fixture();
+  const post=(account,input)=>directory(store,account,{id:other,revision:read(other).revision,...input},{clock});
+  await ok(post(owner,add));
+  const operatorId=read(other).data.operators[0].id;
+  await ok(post(op,{type:"operator.accept",operatorId}));
+  const {revision}=await ok(run({...slot,type:"quote"},op,{centerId:other}));
+  const persist=store.save;
+  store.save=async(data,revision)=>{
+    if(data.bookings.some(b=>b.name===booking.name)){
+      store.save=persist;
+      await ok(post(owner,{type:"operator.remove",operatorId}));
+    }
+    return persist(data,revision);
+  };
+  assert.equal((await run(booking,op,{centerId:other,revision})).status,409);
+  assert.deepEqual(read(other).data.bookings,[]);
+  assert.deepEqual(read(other).data.operators,[]);
+  await deny(run(day,op,{centerId:other}));
 });
 
 test("Un invito in attesa si lega una sola volta all’ID verificato e la revoca è immediata",async()=>{

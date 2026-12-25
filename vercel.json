@@ -1,0 +1,5 @@
+{
+  "crons": [
+    { "path": "/api/portale/avvisi-cron", "schedule": "*/5 * * * *" }
+  ]
+}

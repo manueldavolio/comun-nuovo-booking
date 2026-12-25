@@ -1,6 +1,7 @@
 import {slots,quote} from './quotes.mjs';
 import {dayWindows,scheduled} from './schedule.mjs';
 import {gameButton,bindGameButton} from './games.mjs';
+import {cancellationText,defaultNotice} from './cancellation.mjs';
 const closure=(c,d)=>c.closures?.find(r=>r.from<=d&&d<=r.until)||
   (!dayWindows(c,d).length?{until:d,reason:"Chiusura settimanale",weekly:true}:null);
 function closedDay(h,r){
@@ -177,7 +178,8 @@ function checkout(h,selected,series=false){
   if(!h.u.id)return h.login();
   const {c,icon,eur,esc}=h;
   const {resourceId,start,end:finish,sport:s,date}=selected;
-  const base={asPlayer:true,resourceId,start,end:finish,sport:s,date};
+  const base={asPlayer:true,resourceId,start,end:finish,sport:s,date,expectedNotice:c.cancellationHours??defaultNotice};
+  const notice=cancellationText({...base,cancellationHours:base.expectedNotice},h.ctx.now,series);
   const form=h.modal(series?"Richiedi l’abbonamento":"Completa la prenotazione",`
     ${ticket(h,base)}
     ${series?`<div class="fields"><label>Frequenza<select name="interval"><option value="7">Ogni settimana</option><option value="14">Ogni due settimane</option></select></label><label>Fino al<input name="until" type="date" min="${plus(date,7)}" max="${plus(date,366)}" value="${plus(date,28)}" required></label></div>`:''}
@@ -186,6 +188,8 @@ function checkout(h,selected,series=false){
     ${!series?`<label>Dividi il pagamento<select name="parts">${range(30,i=>`<option value="${i+1}">${i?(i+1)+' quote':'Pago io'}</option>`).join("")}</select></label>${(c.points[h.u.id]||0)>=10&&c.settings.reward?`<label class="tick"><input type="checkbox" name="redeem">Usa 10 punti · sconto di ${eur(c.settings.reward)}</label>`:""}`:""}
     <label>Note facoltative<input name="note" maxlength="300"></label>
     <div id="ca-total" class="summary-top"></div>
+    <small><strong>Disdette</strong> · ${esc(notice)}</small>
+    ${h.tap?'<small><a href="/informazioni#condizioni" target="_blank" rel="noopener">Condizioni di prenotazione</a> · <a href="/informazioni#privacy" target="_blank" rel="noopener">Privacy</a></small>':''}
     ${h.guest?'<small>Ritrovi la prenotazione su questo dispositivo finché conservi i cookie e non esci dal profilo.</small>':''}
     <button type="submit" class="btn primary">${series?"Verifica le date":"Conferma prenotazione"}</button>`,
     async d=>{
@@ -229,7 +233,7 @@ function detail(h,b,just=false){
   const cancelled=b.status==='cancelled';
   const shut=closure(h.c,b.date);
   const f=h.modal(just?'Prenotazione confermata':'La tua prenotazione',`${ticket(h,b)}
-    <div class="spread"><b>Totale ${eur(b.total)}</b><span>${cancelled?'Annullata':b.total===b.paid?'Pagata':'Da pagare '+eur(b.total-b.paid)}</span></div>
+    <div class="spread"><b>Totale ${eur(b.total)}</b><span>${cancelled?(b.lateCancellation?'Disdetta tardiva':'Annullata'):b.total===b.paid?'Pagata':'Da pagare '+eur(b.total-b.paid)}</span></div>
     ${Object.entries(b.extras||{}).filter(([,n])=>n).map(([k,n])=>`<span>${label[k]} × ${n}</span>`).join("")}
     ${cancelled?"":b.shares.map(s=>`<div class="spread share-row"><span>Quota ${s.index} · ${eur(s.amount)}</span><div class="row">${checkoutBtn(h,s)}${!h.isolated&&b.parts>1&&s.paid<s.amount?`<button type="button" data-copy="${esc(s.id)}" class="btn">${icon("share",16)} Link</button>`:""}</div></div>`).join("")}
     ${!cancelled&&b.parts>1&&h.isolated?'<small>Puoi consultare le quote qui. I link per i giocatori sono disponibili nel portale pubblico.</small>':""}
@@ -237,7 +241,7 @@ function detail(h,b,just=false){
     ${gameButton(h,b)}
     ${!cancelled&&!shut&&h.c.food?.enabled&&b.date>=h.today?`<button type="button" class="btn primary" id="book-table">${icon("coffee",18)} Prenota un tavolo ${h.c.food.discount?" · −"+h.c.food.discount+"%":""}</button>`:""}
     ${!cancelled&&!shut&&!h.c.games?.some(g=>g.mine&&g.bookingId===b.id)?`<button type="button" id="invite-team" class="btn">${icon("users",18)} Organizza la partita</button>`:""}
-    ${!b.paid&&!cancelled&&b.date+b.start>h.today+h.time?`<button type="button" class="btn danger" id="cancel-booking">Disdici prenotazione</button>`:""}`);
+    ${!b.paid&&!cancelled&&b.date+b.start>h.today+h.time?`<small>${esc(cancellationText(b,h.ctx.now))}</small><button type="button" class="btn danger" id="cancel-booking">Disdici prenotazione</button>`:""}`);
   f.querySelectorAll("[data-amount]").forEach(el=>payBtn(h,el,{id:b.id,part:+el.dataset.amount}));
   f.querySelectorAll("[data-copy]").forEach(btn=>btn.onclick=async()=>{
     const url=new URL(h.portalUrl("book"));url.searchParams.set("quota",btn.dataset.copy);
@@ -246,7 +250,9 @@ function detail(h,b,just=false){
   });
   bindGameButton(h,f,b);
   const cancel=f.querySelector('#cancel-booking');
-  if(cancel)cancel.onclick=()=>h.modal("Confermi la disdetta?",ticket(h,b)+'<button class="btn danger">Conferma disdetta</button>',async()=>{await h.run({type:'cancel',asPlayer:true,id:b.id});h.go("mine")});
+  if(cancel)cancel.onclick=()=>h.modal("Confermi la disdetta?",ticket(h,b)+
+    '<p>'+esc(cancellationText(b,h.ctx.now))+'</p><p>L’orario si libera. Chi è in lista d’attesa avrà la priorità.</p>'+
+    '<button class="btn danger">Conferma disdetta</button>',async()=>{await h.run({type:'cancel',asPlayer:true,id:b.id});h.go("mine")});
   const table=f.querySelector('#book-table');if(table)table.onclick=()=>{h.foodBookingId=b.id;h.go('food')};
   const team=f.querySelector('#invite-team');if(team)team.onclick=()=>h.go('team');
 }
@@ -265,7 +271,7 @@ export function renderMine(h){
   const waits=c.waitlist.filter(w=>w.userId===u.id&&field(h,w.resourceId)&&['offered','waiting'].includes(w.status));
   const series=c.series.filter(s=>s.userId===u.id&&field(h,s.resourceId));
   return `<section class="mine stack"><div class="spread"><h1>Le mie prenotazioni</h1><button class="btn primary" id="new-me">${icon('plus',17)} Prenota</button></div><div class="tabs"><button class="${!past?"active":""}" id="upcoming">In programma</button><button class="${past?"active":""}" id="past">Storico</button></div>
-    ${items.map(b=>`<div class="card spread">${ticket(h,b)}<strong>${b.status==="cancelled"?"Annullata":b.paid>=b.total?"Pagata":eur(b.total-b.paid)+" da pagare"}</strong><button class="btn" data-detail="${esc(b.id)}">Dettagli e quote</button></div>`).join("")||'<div class="card muted">Nessuna prenotazione per questo periodo.</div>'}
+    ${items.map(b=>`<div class="card spread">${ticket(h,b)}<strong>${b.status==="cancelled"?(b.lateCancellation?"Disdetta tardiva":"Annullata"):b.paid>=b.total?"Pagata":eur(b.total-b.paid)+" da pagare"}</strong><button class="btn" data-detail="${esc(b.id)}">Dettagli e quote</button></div>`).join("")||'<div class="card muted">Nessuna prenotazione per questo periodo.</div>'}
     ${waits.length?'<h2>Lista di attesa</h2>':''}
     ${waits.map(w=>`<div class="card spread">${ticket(h,w)}${w.status==='offered'?`<button class="btn primary" data-accept="${esc(w.id)}">Conferma entro le ${new Date(w.expiresAt).toLocaleTimeString("it-IT",{hour:'2-digit',minute:'2-digit',timeZone:'Europe/Rome'})}</button>`:"In attesa"}<button class="btn" data-leave="${esc(w.id)}">Esci dalla lista</button></div>`).join("")}
     ${series.length?'<h2>Abbonamenti</h2>':''}

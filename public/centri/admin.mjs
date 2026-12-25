@@ -1,4 +1,5 @@
 import {dayWindows,scheduled,normalizeSchedule} from './schedule.mjs';
+import {defaultNotice,hoursLabel,isLate,maxNotice,startsAt} from './cancellation.mjs';
 /** Multi-centre back office. Dates and times are civil Europe/Rome strings. */
 const adminPanel = (() => {
   let h, c, esc, eur, icon, key, day, view, page, zoom, range, scroll, filter, morning;
@@ -53,6 +54,7 @@ const adminPanel = (() => {
   const live = () => c.bookings.filter(b=>b.status!=='cancelled');
   const sorted = rows => [...rows].sort((a,b)=>(a.date+a.start).localeCompare(b.date+b.start));
   const label = b => b.name || b.note || 'Blocco';
+  const agendaName = b => (b.noShowAt?'Assente · ':'')+label(b);
   const cls = b => b.status==='block'?'a-stop':due(b)>0?'a-open':'a-paid';
   const state = b => b.status==='block'?'Blocco':verify(b)?'Da verificare':due(b)>0?'Da pagare':'Pagata';
   const decimal = val => ((val||0)/100).toFixed(2);
@@ -72,7 +74,7 @@ const adminPanel = (() => {
   const tabs = (action,items,current) => `<div class="a-tabs">${Object.entries(items).map(([v,t])=>`<button type="button" class="a-tab ${current===v?'a-on':''}" aria-pressed="${current===v}" data-a="${action}" data-id="${v}">${esc(t)}</button>`).join('')}</div>`;
   const line = (main,sub,end='',lead='') => `<div class="a-line">${lead}<div class="a-grow"><strong>${esc(main)}</strong><div class="a-sub">${esc(sub)}</div></div>${end}</div>`;
   const card = body => '<section class="a-card">'+body+'</section>';
-  const bookingLine = b => line(label(b),field(b)+' · '+(b.sport || b.note || state(b)),
+  const bookingLine = b => line(agendaName(b),field(b)+' · '+(b.sport || b.note || state(b)),
     badge(b.status==='block'?'Blocco':due(b)?eur(due(b))+balanceLabel([b]):'Pagata',cls(b))+btn('info','Apri',b.id,'a-slim'),
     `<span class="a-time">${short(b.date)}<br>${b.start} – ${b.end}</span>`);
   const actions = (body) => '<div class="a-row">'+body+'</div>';
@@ -204,11 +206,11 @@ const adminPanel = (() => {
           const top=distance(visibleStart-from,fit?1:3);
           const height=fit?`max(1px,${distance(minutes,-2)})`:`${Math.max(1,minutes*step/30-6)}px`;
           const price=b.status==='confirmed'?eur(b.total):'';
-          const details=[label(b),b.start+'–'+b.end,state(b),b.note].filter(Boolean).join(' · ');
-          return `<button type="button" data-a="${b.hold?'nav':'info'}" data-id="${b.hold?'offers':esc(b.id)}" draggable="${!shut&&b.status==='confirmed'}"
+          const details=[agendaName(b),b.start+'–'+b.end,state(b),b.note].filter(Boolean).join(' · ');
+          return `<button type="button" data-a="${b.hold?'nav':'info'}" data-id="${b.hold?'offers':esc(b.id)}" draggable="${!shut&&!b.noShowAt&&b.status==='confirmed'}"
             class="a-event ${cls(b)} ${!fit&&minutes*step/30<59?'a-short':''}${min(b.start)<from?' a-continued':''}" style="top:${top};height:${height}"
             title="${esc(details)}" ${fit?`aria-label="${esc([r.name,details,price].filter(Boolean).join(' · '))}"`:''}>
-            <span class="a-when">${b.start}${fit?'–':' – '}${b.end}</span><strong>${esc(label(b))}</strong>
+            <span class="a-when">${b.start}${fit?'–':' – '}${b.end}</span><strong>${esc(agendaName(b))}</strong>
             ${(fit||minutes*step/30>77)&&price?`<span class="a-amount"><span>${esc(b.sport)} · </span>${price}${due(b)===0?' ✓':''}</span>`:''}</button>`;
         }).join('')}
         ${day===h.today&&clock>=0&&clock<last-from?`<div class="a-now" style="top:${distance(clock)}"></div>`:''}
@@ -242,7 +244,7 @@ const adminPanel = (() => {
       ${week?`<div class="a-week">${arr(7,i=>{
         const date=plus(start,i), group=rows.filter(b=>b.date===date);
         return `<button type="button" class="a-card" data-a="day" data-id="${date}"><strong>${fmt(date,{weekday:'short',day:'numeric',month:'short'})}</strong>
-        ${closed(date)?badge('Chiuso · '+closed(date).reason,'a-stop'):''}<small>${group.length} impegni</small>${group.map(b=>`<span class="a-pill ${cls(b)}">${b.start} · ${esc(field(b))}<br>${esc(label(b))}</span>`).join('')}</button>`;
+        ${closed(date)?badge('Chiuso · '+closed(date).reason,'a-stop'):''}<small>${group.length} impegni</small>${group.map(b=>`<span class="a-pill ${cls(b)}">${b.start} · ${esc(field(b))}<br>${esc(agendaName(b))}</span>`).join('')}</button>`;
       }).join('')}</div>`:view==='agenda'?card(rows.map(bookingLine).join('')||empty(period.split&&!morning?'Nessun impegno dalle 16:00.':'Nessun impegno in questa giornata.')):grid(rows,period)}
       </div>
       <p class="a-sub">Orari italiani${week||shut?'':' · '+windowText(day)}. Seleziona un impegno per modificarlo o spostarlo.</p>
@@ -263,9 +265,9 @@ const adminPanel = (() => {
     }).join('');
     return all||card(empty('Crea un abbonamento o attendi una richiesta dei giocatori.'));
   }
-  function clientGroups() {
+  function clientGroups(withLate=false) {
     const groups=new Map();
-    for(const b of sorted(c.bookings.filter(b=>b.status==='confirmed'))) {
+    for(const b of sorted(c.bookings.filter(b=>b.status==='confirmed'||withLate&&b.lateCancellation))) {
       const k=b.userId || ((b.phone||'').replace(/\D/g,'')+'|'+b.name.trim().toLowerCase());
       if(!groups.has(k))groups.set(k,[]);
       groups.get(k).push(b);
@@ -273,12 +275,14 @@ const adminPanel = (() => {
     return [...groups.values()].sort((a,b)=>a[0].name.localeCompare(b[0].name));
   }
   function clients() {
-    const groups=clientGroups();
+    const groups=clientGroups(true);
     return `<input class="a-input" data-client-search type="search" placeholder="Cerca per nome o telefono" aria-label="Cerca per nome o telefono">
       ${card(groups.map((rows,i)=>{
-        const b=rows.at(-1), debt=sum(rows,due);
-        return line(b.name,[b.phone,rows.length+' prenotazioni',b.userId?(c.points[b.userId]||0)+' punti':''].filter(Boolean).join(' · '),
-          badge(debt?eur(debt)+balanceLabel(rows):'Saldato',debt?'a-open':'a-paid')+btn('client','Storico',i,'a-slim'));
+        const b=rows.at(-1),active=rows.filter(x=>x.status==='confirmed'),debt=sum(active,due);
+        const late=rows.length-active.length,absent=active.filter(x=>x.noShowAt).length;
+        return line(b.name,[b.phone,active.length===1?'1 prenotazione':active.length+' prenotazioni',b.userId?(c.points[b.userId]||0)+' punti':'',
+          late&&(late===1?'1 disdetta tardiva':late+' disdette tardive'),absent&&(absent===1?'1 assenza':absent+' assenze')].filter(Boolean).join(' · '),
+          (active.length?badge(debt?eur(debt)+balanceLabel(active):'Saldato',debt?'a-open':'a-paid'):'')+btn('client','Storico',i,'a-slim'));
       }).join('')||empty('I clienti compaiono dopo la prima prenotazione.'))}`;
   }
   function cash() {
@@ -363,6 +367,9 @@ const adminPanel = (() => {
   function settings() {
     return card(`<div class="a-split"><h3>Impianti del centro</h3>${btn('resource','Aggiungi campo','','a-slim','plus')}</div>`+
       c.resources.map(r=>line(r.name+(r.active?'':' · Inattivo'),r.sports.map(s=>s+' '+eur(r.rates[s])+'/h').join(' · '),btn('resource','Modifica',r.id,'a-slim'))).join(''))+
+      card('<h3>Disdette</h3>'+line('Preavviso · '+hoursLabel(c.cancellationHours??defaultNotice),
+        'Per le nuove prenotazioni. Le disdette sotto la soglia sono segnalate come tardive e liberano comunque il campo.',
+        btn('cancellationPolicy','Modifica','','a-slim','edit')))+
       card(`<div class="a-split"><h3>Servizi e premi</h3>${btn('extras','Tariffe','','a-slim','edit')}</div>`+
         Object.entries({...extras,reward:'Premio ogni 10 punti'}).map(([k,t])=>line(t,'',eur(c.settings[k]))).join(''))+
       card(`<div class="a-split"><h3>Offerte last minute</h3>${btn('offer','Nuova offerta','','a-slim','plus')}</div>
@@ -409,10 +416,13 @@ const adminPanel = (() => {
     const payments=c.payments.filter(p=>p.bookingId===b.id);
     const amount=!stopped&&due(b)>0;
     const shares=(b.shares||[]).filter(s=>s.paid<s.amount);
+    const attendance=!stopped&&managers()&&startsAt(b)<=Date.parse(h.ctx.now)
+      ?btn('noShow',b.noShowAt?'Rimuovi assenza':'Segna assenza',b.id,'','users'):'';
     const form=dialog(stopped?'Blocco campo':'Prenotazione',
       summary(b)+(verify(b)?note(verifyNote):'')+(text?`<p>${text}</p>`:'')+
       (stopped?'':stats([['Totale',eur(b.total)],['Incassato',eur(b.paid)],['Residuo',eur(due(b))]]))+
-      actions(btn('move','Modifica',b.id,'','edit')+(b.paid?'':btn('cancel',stopped?'Rimuovi blocco':'Disdici',b.id,'a-danger','trash'))+(stopped?'':btn('receipt','Ricevuta',b.id,'','download')))+
+      (b.noShowAt?note('Assenza registrata il '+esc(stamp(b.noShowAt))+'. Rimuovila per modificare o disdire la prenotazione.'):'')+
+      actions((b.noShowAt?'':btn('move','Modifica',b.id,'','edit'))+(b.paid||b.noShowAt?'':btn('cancel',stopped?'Rimuovi blocco':'Disdici',b.id,'a-danger','trash'))+attendance+(stopped?'':btn('receipt','Ricevuta',b.id,'','download')))+
       (payments.length?'<div>'+payments.map(p=>line(stamp(p.at),labels[p.method]+(p.part?' · Quota '+p.part:''),eur(p.amount))).join('')+'</div>':'')+
       (amount?'<h3>Registra pagamento</h3>'+
         (b.shares?.length>1?choices('share','Quota',opt('0','Intero saldo',0)+shares.map(s=>opt(s.index,'Quota '+s.index+' · '+eur(s.amount-s.paid))).join('')):'')+
@@ -498,6 +508,7 @@ const adminPanel = (() => {
        ${b?.paid?'':btn('standard','Usa tariffa calcolata','','a-slim')}</div>`+
        (moving?'':input('note','Nota o motivo dello sconto','','text','maxlength="500"')))+
       '<div data-conflict aria-live="polite"></div>'+
+      (block||moving?'':'<small>Disdetta · Preavviso di '+hoursLabel(c.cancellationHours??defaultNotice)+'</small>')+
       submit(moving?'Conferma modifica':block?'Blocca campo':multi?'Verifica le date':'Salva prenotazione'),
       async d=>{
         const a=read();
@@ -620,10 +631,11 @@ const adminPanel = (() => {
     update();
   }
   function ledger(rows) {
-    const open=rows.filter(b=>due(b)>0);
-    const details=rows.map(b=>open.includes(b)?
+    const open=rows.filter(b=>b.status==='confirmed'&&due(b)>0);
+    const details=rows.map(b=>b.status==='cancelled'?
+      line(short(b.date)+' · '+b.start+' – '+b.end,field(b)+' · '+stamp(b.cancelledAt),badge('Disdetta tardiva','a-stop')):open.includes(b)?
       `<label class="a-check a-line"><input type="checkbox" name="dates" value="${esc(b.id)}" ${!verify(b)&&b.date.slice(0,7)===day.slice(0,7)?'checked':''}>
-      <span class="a-grow">${short(b.date)} · ${b.start} – ${b.end}<br>${esc(field(b))}</span>${eur(due(b))}${btn('info','Apri',b.id,'a-slim')}</label>`:
+      <span class="a-grow">${short(b.date)} · ${b.start} – ${b.end}<br>${esc(field(b))}${b.noShowAt?' · Assente':''}</span>${eur(due(b))}${btn('info','Apri',b.id,'a-slim')}</label>`:
       bookingLine(b)).join('');
     const form=dialog('Storico e saldo',
       (open.some(verify)?note('Verifica i pagamenti già ricevuti. Le date importate non sono preselezionate.'):'')+
@@ -652,7 +664,8 @@ const adminPanel = (() => {
   }
   function trash() {
     return card(sorted(c.bookings.filter(b=>b.status==='cancelled')).reverse().map(b=>line(label(b)+' · '+field(b),
-      short(b.date)+' · '+b.start+' – '+b.end+' · '+(b.reason||'Disdetta'),btn('restore','Ripristina',b.id,'a-slim','refresh')))
+      short(b.date)+' · '+b.start+' – '+b.end+' · '+(b.reason||'Disdetta')+(b.customerCancellation?' · Richiesta del cliente il '+stamp(b.cancelledAt):''),
+      (b.lateCancellation?badge('Disdetta tardiva','a-stop'):'')+btn('restore','Ripristina',b.id,'a-slim','refresh')))
       .join('')||empty('Nessuna prenotazione nel cestino.'));
   }
   function history() {
@@ -732,7 +745,19 @@ const adminPanel = (() => {
       case 'info':return showBooking(b);
       case 'receipt':return receipt(b);
       case 'print':return window.print();
-      case 'cancel':return dialog('Conferma disdetta',summary(b)+input('reason','Motivo facoltativo','','text','maxlength="200"')+submit('Sposta nel cestino'),d=>h.run({type,id,reason:d.reason}));
+      case 'cancellationPolicy':return dialog('Preavviso di disdetta',
+        input('hours','Ore di preavviso',c.cancellationHours??defaultNotice,'number','required min="0" max="'+maxNotice+'" step="1"')+
+        note('Da 0 a '+maxNotice+' ore. Imposta 0 per disattivare la segnalazione. La regola vale per le nuove prenotazioni. Nessuna penale automatica.')+
+        submit('Salva preavviso'),d=>h.run({type,hours:Number(d.hours)}));
+      case 'noShow':return dialog(b.noShowAt?'Rimuovi assenza':'Il cliente non si è presentato?',summary(b)+
+        note('La segnalazione è interna al centro. La prenotazione e gli importi restano invariati.')+
+        submit(b.noShowAt?'Rimuovi assenza':'Conferma assenza'),()=>h.run({type,id,absent:!b.noShowAt}));
+      case 'cancel':return dialog('Conferma disdetta',summary(b)+
+        (b.status==='confirmed'&&startsAt(b)>Date.parse(h.ctx.now)?
+          check('customerRequest','Disdetta richiesta dal cliente')+
+          (isLate(b,h.ctx.now)?note('Se è il cliente a disdire, la richiesta sarà segnalata come tardiva. Preavviso previsto · '+hoursLabel(b.cancellationHours)):''):'')+
+        input('reason','Motivo facoltativo','','text','maxlength="200"')+submit('Sposta nel cestino'),
+        d=>h.run({type,id,reason:d.reason,customerRequest:!!d.customerRequest}));
       case 'restore':return dialog('Ripristina',summary(b)+submit('Conferma ripristino'),()=>h.run({type,id}));
       case 'review':return review(s,'approveSeries');
       case 'reject':return dialog('Rifiuta richiesta',summary(s)+submit('Conferma rifiuto'),()=>h.run({type:'rejectSeries',id}));
@@ -746,7 +771,7 @@ const adminPanel = (() => {
           async d=>{const r=await h.run({type:pause?'pauseSeries':'resumeSeries',id,...d});h.close();h.toast(r.count+' date aggiornate')});
       }
       case 'dates':return ledger(sorted(c.bookings.filter(b=>b.seriesId===id&&b.status==='confirmed')));
-      case 'client':return ledger(clientGroups()[Number(id)]);
+      case 'client':return ledger(clientGroups(true)[Number(id)]);
       case 'close':{
         const amount=sum(c.payments.filter(p=>!p.closingId&&p.method==='cash'),p=>p.amount);
         return dialog('Chiusura cassa',note('Chiude tutti i pagamenti dal turno precedente. Contanti attesi '+eur(amount))+

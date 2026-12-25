@@ -341,3 +341,41 @@ test("Il CSV è confinato alla sede, non crea incassi o notifiche e non modifica
   assert.deepEqual(read(id),after);
   assert.deepEqual(read(cn),unrelated);
 });
+
+test("Due centri, quattro prenotanti in contemporanea e due agende isolate",async()=>{
+  const {approved,read,store,manage,play,book,others,catalog}=fixture();
+  const first=await approved("Centro Nord",owner);
+  const second=await approved("Centro Sud",luca);
+  const a={...alice,id:"tp-0dcdaf54-9db6-47cd-95c3-052cea14d053",name:"Anna Test",email:"anna@example.invalid"};
+  const b={...luca,id:"tp-103b2225-1588-4fc6-918a-869fe33d5796",name:"Bruno Test",email:"bruno@example.invalid"};
+  // Both writers per court must reach compare-and-swap before any commit.
+  let writes=0,release;
+  const barrier=new Promise(resolve=>{release=resolve});
+  const save=store.save;
+  store.save=async(...args)=>{
+    if(++writes===4)release();
+    await barrier;
+    return save(...args);
+  };
+  const races=await Promise.all([book(alice,first),book(b,first),book(a,second),book(b,second)]);
+  store.save=save;
+  for(const [offset,id,manager,foreign,pair] of [[0,first,owner,luca,[alice,b]],[2,second,luca,owner,[a,b]]]){
+    const results=races.slice(offset,offset+2);
+    assert.deepEqual(results.map(r=>r.status).sort(),[200,409]);
+    const winner=pair[results.findIndex(r=>r.ok)],loser=pair.find(x=>x!==winner);
+    const bookings=read(id).data.bookings;
+    assert.equal(bookings.length,1);
+    assert.equal(bookings[0].userId,winner.id);
+    await denied(manage(foreign,id));
+    assert.equal((await ok(manage(manager,id))).center.bookings.length,1);
+    await denied(play(loser,id,{type:"cancel",id:bookings[0].id}));
+    await denied(book(loser,id));
+    assert.equal(others.filter(x=>x.centerId===id).length,1);
+    await ok(play(winner,id,{type:"cancel",id:bookings[0].id}));
+    assert.ok((await catalog()).venues.find(v=>v.id===id).fields[0].options.some(x=>x.start===slot.start));
+    await ok(book(loser,id));
+    assert.equal(read(id).data.bookings.filter(x=>x.status==="confirmed").length,1);
+  }
+  assert.equal(others.length,4);
+  assert.equal(read(cn).data.bookings.length,0);
+});

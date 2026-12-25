@@ -30,3 +30,28 @@ self.addEventListener("fetch",event=>{
     }
   })));
 });
+
+self.addEventListener("install",event=>event.waitUntil(self.skipWaiting()));
+self.addEventListener("push",event=>event.waitUntil((async()=>{
+  let item;
+  try{item=event.data.json()}catch{return}
+  if(!/^tp-[0-9a-f]{24}$/.test(item?.tag)||item.kind!=="test"&&!/^(?:comun-nuovo|tp-venue-[a-f0-9-]{36})$/i.test(item.center))return;
+  // A queued message for an old subscription must not surface after logout or a change of account.
+  const sub=await self.registration.pushManager.getSubscription();
+  if(!sub)return;
+  const hash=await crypto.subtle.digest("SHA-256",new TextEncoder().encode(sub.endpoint));
+  if(Array.from(new Uint8Array(hash),n=>n.toString(16).padStart(2,"0")).join("")!==item.device)return;
+  const body=item.kind==="test"?"Gli avvisi su questo dispositivo funzionano.":item.kind==="games"?"Ci sono partite aperte nella tua zona.":
+    item.kind==="staff"?"Hai un aggiornamento dal centro sportivo.":"Hai un nuovo avviso su Tap&Play.";
+  const view=["mine","admin","games","board"].includes(item.view)?item.view:"mine";
+  await self.registration.showNotification("Tap&Play",{body,tag:item.tag,icon:"/gioca/icon-192.png",
+    data:{view,center:item.center}});
+})()));
+self.addEventListener("notificationclick",event=>{
+  event.notification.close();
+  const {center,view}=event.notification.data||{};
+  const url=new URL("/area",self.location.origin);
+  if(["mine","admin","games","board"].includes(view))url.searchParams.set("vista",view);
+  if(/^(?:comun-nuovo|tp-venue-[a-f0-9-]{36})$/i.test(center))url.searchParams.set("center",center);
+  event.waitUntil(self.clients.openWindow(url.href));
+});

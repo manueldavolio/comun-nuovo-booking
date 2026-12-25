@@ -21,7 +21,7 @@ export function alertBatch(items,device,now){
   return items.filter(n=>!n.read&&!delivered.has(n.id)&&n.at>device.since&&n.at<=now&&Date.parse(now)-Date.parse(n.at)<86400000);
 }
 async function signal(s,data){
-  if(!active(s)||!system()||Notification.permission!=='granted')return;
+  if(s.h.tap||!active(s)||!system()||Notification.permission!=='granted')return;
   let registration;
   try{registration=await navigator.serviceWorker?.getRegistration(s.h.single?"/centri/apri":location.href)}catch{}
   if(!active(s)||s.data!==data)return;
@@ -69,6 +69,7 @@ export function syncAlerts(h){
     stopAlerts();
     const s={id:scope(h),h,version:0};
     live=s;
+    if(h.tap)s.renew=import('./tap-push.mjs').then(m=>active(s)&&m.renewPush(h.u.id)).catch(()=>{});
     s.onVisible=()=>poll(s);
     s.timer=setInterval(s.onVisible,45000);
     document.addEventListener('visibilitychange',s.onVisible);
@@ -134,9 +135,18 @@ export async function alertSettings(h){
   const sports=unique([...h.centers.flatMap(c=>c.sports||[]),p.sport]);
   const staff=h.centers.some(c=>['owner','manager','staff'].includes(c.role));
   const tick=(key,title,desc)=>`<div><label class="tick"><input type="checkbox" name="${key}" ${p[key]?'checked':''}>${title}</label><small>${desc}</small></div>`;
-  const device=devices(s),allowed=system()&&Notification.permission!=='denied';
+  let push,device=devices(s),allowed=system()&&Notification.permission!=='denied';
+  if(h.tap){
+    try{
+      await s.renew;
+      push=await import('./tap-push.mjs');
+      device=await push.inspectPush(h.u.id);
+    }catch{device={hint:'Avvisi sul dispositivo momentaneamente non disponibili. Riprova più tardi.'}}
+    if(!active(s)||!loading.isConnected)return;
+    allowed=!!device.available;
+  }
   const f=h.modal('Preferenze notifiche',`
-    <p>Ricevi gli avvisi nella campanella di Campi Aperti. Lo storico del centro rimane disponibile.</p>
+    <p>Ricevi gli avvisi nella campanella di ${h.tap?'Tap&amp;Play':'Campi Aperti'}. Lo storico del centro rimane disponibile.</p>
     ${staff?tick('staff','Centri che gestisco','Nuove prenotazioni, variazioni, disdette e richieste allo staff.'):''}
     ${tick('bookings','Le mie prenotazioni','Conferme, modifiche, promemoria e aggiornamenti sulle iscrizioni.')}
     ${tick('games','Partite aperte in zona','Quando manca un giocatore o si libera un posto.')}
@@ -146,13 +156,14 @@ export async function alertSettings(h){
       <label>Sport<select name="sport"><option value="">Tutti gli sport</option>${sports.map(s=>`<option value="${e(s)}" ${s===p.sport?'selected':''}>${e(s)}</option>`).join('')}</select></label>
     </div>
     <div><label class="tick"><input type="checkbox" name="device" ${allowed?'':'disabled'} ${allowed&&device.enabled&&Notification.permission==='granted'?'checked':''}> Avvisi su questo dispositivo</label>
-    <small>${allowed?'Serve il permesso del browser.':system()?'Consenso negato. Puoi riattivarlo nelle impostazioni del browser.':'Questo browser non supporta gli avvisi di sistema.'} Gli avvisi del dispositivo funzionano con l’app aperta. Al rientro trovi le novità nella campanella.</small></div>
+    <small>${h.tap?e(device.hint):allowed?'Serve il permesso del browser. Gli avvisi funzionano con l’app aperta.':system()?'Consenso negato. Puoi riattivarlo nelle impostazioni del browser.':'Questo browser non supporta gli avvisi di sistema.'}</small></div>
+    ${h.tap&&device.enabled?button("test","Invia una notifica di prova")+'<small data-test-result role="status"></small>':''}
     <button class="btn primary" type="submit">Salva preferenze</button>`,async (values,form)=>{
       if(!active(s))throw Error('Riapri le preferenze con il tuo account.');
       const prefs={staff:staff&&!!values.staff,bookings:!!values.bookings,games:!!values.games,
         cities:new FormData(form).getAll('cities'),sport:values.sport||''};
       if(prefs.games&&(!prefs.cities.length||prefs.cities.length>20))throw Error('Seleziona da 1 a 20 comuni.');
-      if(values.device&&!prefs.staff&&!prefs.bookings&&!prefs.games)throw Error('Seleziona almeno un tipo di avviso.');
+      if(values.device&&!prefs.staff&&!prefs.bookings&&!prefs.games&&!(h.tap&&!staff&&p.staff))throw Error('Seleziona almeno un tipo di avviso.');
       let enabled=false;
       s.saving=true;
       try{
@@ -162,12 +173,43 @@ export async function alertSettings(h){
         if(!active(s)||!form.isConnected)return false;
         const result=await refresh(s,{type:'alerts.save',prefs,version:data.revision});
         if(!result||!form.isConnected)return false;
+        if(h.tap){
+          let message='Preferenze salvate';
+          try{
+            if(device.available){
+              if(values.device&&!enabled)message='Avvisi in campanella salvati. Consenti le notifiche nel browser per riceverle anche a sito chiuso.';
+              else {
+                await push.setPush(h.u.id,device,enabled);
+                if(enabled)message='Avvisi attivi anche a sito chiuso';
+                else if(device.enabled)message='Notifiche disattivate su questo dispositivo';
+              }
+            }
+          }catch(err){
+            if(active(s)&&form.isConnected){
+              h.close();
+              h.modal('Avvisi del dispositivo',`<p>Le preferenze della campanella sono salvate.</p><p role="status">${e(err.name==='Error'?err.message:'Non riesco ad aggiornare questo dispositivo. Verifica le autorizzazioni del browser e riprova.')}</p>${button('retry','Riapri preferenze',true)}`).querySelector('[data-al=retry]').onclick=()=>alertSettings(h);
+            }
+            return false;
+          }
+          if(active(s)&&form.isConnected){h.close();h.toast(message)}
+          return false;
+        }
         const stored=save(s.id+':device',{enabled,since:result.now,ids:result.items.map(i=>i.id)});
         h.close();
         h.toast(values.device&&(!stored||!enabled)?'Preferenze salvate. Gli avvisi restano disponibili nella campanella.':'Preferenze salvate');
         return false;
       }finally{s.saving=false}
     });
+  const test=f.querySelector('[data-al=test]');
+  if(test)test.onclick=async()=>{
+    if(!active(s))return;
+    const result=f.querySelector('[data-test-result]');
+    test.disabled=true;
+    result.textContent='Prova in corso…';
+    try{await push.testPush(h.u.id,device);result.textContent='Richiesta inviata. Controlla le notifiche su questo dispositivo.'}
+    catch(err){result.textContent=err.message||'Riprova tra poco.'}
+    finally{test.disabled=false}
+  };
   const update=()=>{f.querySelector('[data-area]').hidden=!f.elements.namedItem('games').checked};
   f.elements.namedItem('games').onchange=update;update();
 }

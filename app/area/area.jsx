@@ -4,6 +4,7 @@ import {useEffect,useState} from "react";
 import {session,loginPage,logout,operatorAgenda} from "../gioca/account";
 import Centri from "./centri";
 import Operatore from "./operatore";
+import {localClub,venueId} from "../../lib/portale/venues.mjs";
 import "./area.css";
 
 const styles=["base","admin","games","team","manage","network","onboard","food","studio","finance"];
@@ -36,15 +37,18 @@ export default function Area(){
       const view=params.get("vista");
       const staff=["admin","settings","finance","kitchen","assistant","studio","import","staff-profile"].includes(view);
       const personalOperator=account.role!=="admin"&&account.operatorOnly===true;
-      if(account.desk===true||personalOperator&&(staff||!view||view==="operatore")||
-        view==="operatore"&&params.get("center")==="comun-nuovo"&&(account.managed||account.role==="admin")){
-        if(location.pathname+location.search+location.hash!==operatorAgenda)
-          history.replaceState(history.state,"",operatorAgenda);
-        setOperator(account);
+      const requested=view==="operatore"?params.get("center"):null;
+      const centerId=account.desk?localClub:requested||account.operatorCenter;
+      if(venueId(centerId)&&(account.desk||personalOperator&&(staff||!view)||
+        view==="operatore"&&(account.managed||account.role==="admin"))){
+        const destination=operatorAgenda+"&center="+encodeURIComponent(centerId);
+        if(location.pathname+location.search+location.hash!==destination)
+          history.replaceState(history.state,"",destination);
+        setOperator({account,centerId});
         return;
       }
       const initialNew=params.get("centro")==="nuovo";
-      if(initialNew||view==="centri"||view==="operatore"||(!view&&account.managed)||(staff&&(!account.managed||!params.has("center")))){
+      if(initialNew||view==="centri"||view==="operatore"||(!view&&account.managed)||(staff&&(personalOperator||!account.managed||!params.has("center")))){
         setDashboard({account,initialNew});
         return;
       }
@@ -64,7 +68,7 @@ export default function Area(){
       reset();
     };
   },[]);
-  if(operator)return <Operatore account={operator}/>;
+  if(operator)return <Operatore {...operator}/>;
   if(dashboard)return <Centri {...dashboard}/>;
   return <>
     {styles.map(style=><link key={style} rel="stylesheet" href={"/centri/"+style+".css"}/>)}

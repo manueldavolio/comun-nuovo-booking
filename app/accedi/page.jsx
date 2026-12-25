@@ -144,6 +144,7 @@ export default function Accesso() {
             : manager ? <p>{newCenter ? "Usa il tuo account Tap&Play per registrare la struttura." : "Inserisci l’email e la password del tuo account gestore o operatore."}</p>
             : verify ? <p role="status">Inserisci il codice ricevuto su <strong>{email}</strong> per verificare il tuo account.</p>
             : signup && newCenter ? <p>Verifica la tua email con un codice. Dopo aver creato il tuo account potrai inserire i dati del centro.</p>
+            : signup && returnMode==="gestore" ? <p>Usa l’email indicata dal gestore. Dopo la verifica troverai l’invito in I miei centri.</p>
             : needsCode ? <p>Ti invieremo un codice via email per verificare il tuo account.</p>
             : <p>Prenota un campo e gestisci le tue partite.</p>}
           <form key={mode + verify} onSubmit={submit} aria-busy={busy}>
@@ -164,6 +165,7 @@ export default function Accesso() {
               </>}
               {!account && (!needsCode || verify) && <Password create={verify}/>}
               {!account && !needsCode && <button className="ta-forgot" type="button" onClick={() => change("recupero")}>Password dimenticata?</button>}
+              {signup&&!account&&<p className="ta-consent">Prima di continuare leggi l’<a href="/informazioni#privacy" target="_blank" rel="noopener">informativa privacy</a>. Creando l’account accetti le <a href="/informazioni#condizioni" target="_blank" rel="noopener">condizioni di utilizzo</a>.</p>}
               {error && <p role="alert">{error}</p>}
               <button className="ta-submit" type="submit">{busy ? "Attendi…" : action}</button>
               {account ? <>
@@ -176,11 +178,17 @@ export default function Accesso() {
               </>
                 : verify ? <button type="button" onClick={() => change(mode)}>Torna indietro per reinviare il codice</button>
                 : needsCode ? <button type="button" onClick={() => change(returnMode)}>{signup && newCenter ? "Hai già un account? Accedi" : "Torna all’accesso"}</button>
-                : manager ? <a className="ta-center" href="/accedi?modo=registrati&centro=nuovo">Registra il tuo centro</a>
+                : manager ? <div className="ta-links">
+                  <a href="/accedi?modo=registrati&vista=centri">Registrati come operatore</a>
+                  <a className="ta-center" href="/accedi?modo=registrati&centro=nuovo">Registra il tuo centro</a>
+                </div>
                 : <div className="ta-register">Non hai un account? <button type="button" onClick={() => change("registrati")}>Registrati</button></div>}
             </fieldset>
           </form>
         </>}
+        <nav className="ta-info" aria-label="Informazioni"><a href="/informazioni#privacy">Privacy</a>
+          <a href="/informazioni#condizioni">Condizioni</a>
+          <a href="/informazioni#assistenza">Assistenza e account</a></nav>
       </section>
     </main>
   </div>;

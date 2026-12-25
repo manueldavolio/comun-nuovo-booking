@@ -14,6 +14,7 @@ const sports=["Calcetto","Calcio a 7","Calcio","Padel","Tennis","Pickleball","Ba
 const currency=new Intl.NumberFormat("it-IT",{style:"currency",currency:"EUR",minimumFractionDigits:0});
 const money=n=>currency.format((n??0)/100);
 const percent=bps=>((bps??0)/100).toLocaleString("it-IT");
+const expiry=iso=>new Date(iso).toLocaleString("it-IT",{dateStyle:"short",timeStyle:"short",timeZone:"Europe/Rome"});
 const norm=s=>s.trim().toLocaleLowerCase("it-IT").normalize("NFD").replace(/[\u0300-\u036f]/g,"");
 const href=(view,id)=>"/area?"+new URLSearchParams({vista:view,center:id});
 const blankRate=()=>({sport:"",price:""});
@@ -119,7 +120,7 @@ function Operators({item,selected,select,deskAction,onDesk}){
   if(selected)return <div className="tc-stack">
     <h3>Revocare l’accesso a {selected.name}?</h3>
     <p>{selected.email}</p>
-    <p>L’operatore perderà l’accesso all’agenda di {item.name}. Le prenotazioni resteranno valide.</p>
+    <p>{selected.active?"L’operatore perderà subito l’accesso all’agenda di "+item.name+". Le prenotazioni resteranno valide.":"L’invito verrà rimosso. Potrai crearne un altro quando vuoi."}</p>
   </div>;
   return <>
     <div><h3>{item.name}</h3>
@@ -142,19 +143,20 @@ function Operators({item,selected,select,deskAction,onDesk}){
       <h3>Accessi personali</h3>
       {item.operators?.length?item.operators.map(row=><div key={row.id} className="tc-spread">
         <div><strong>{row.name}</strong><p>{row.email}</p>
-          <span className={"tc-state "+(row.active?"live":"pending")}>{row.active?"Abilitato":"In attesa di registrazione"}</span>
+          <span className={"tc-state "+(row.active?"live":row.expired?"rejected":"pending")}>{row.active?"Abilitato":row.expired?"Invito scaduto":row.inviteUntil?"In attesa fino al "+expiry(row.inviteUntil):"In attesa di registrazione"}</span>
         </div>
-        <button type="button" className="tc-link tc-red" onClick={()=>select(row)}>Revoca</button>
+        <button type="button" className="tc-link tc-red" onClick={()=>select(row)}>{row.expired?"Rimuovi":"Revoca"}</button>
       </div>):<p>Nessun operatore aggiunto.</p>}
     </div>
+    {item.operators?.some(row=>row.expired)&&<p>Per rinnovare un invito scaduto, rimuovilo e aggiungi di nuovo l’operatore.</p>}
     <div><h3>Nuovo operatore</h3>
-      <p>Ogni dipendente usa il proprio account su tapandplay.it. Se deve registrarsi, usa l’email indicata qui. Poi sceglie <strong>Accesso gestore</strong>.</p>
+      <p>Ogni dipendente accede con la propria email verificata su Tap&amp;Play. Se non ha un account può registrarsi con l’indirizzo indicato qui.</p>
     </div>
     <div className="tc-pair">
       <label>Nome e cognome<input name="name" autoComplete="off" required maxLength={70}/></label>
       <label>Email personale<input type="email" name="email" autoComplete="off" required maxLength={254}/></label>
     </div>
-    <p>Avvisa tu il dipendente. Il portale non invia inviti automatici e non serve condividere password.</p>
+    <p>Avvisa tu il dipendente. {item.directGrant?"Dovrà scegliere Accesso gestore.":<>Ha 7 giorni per entrare da <strong>Accesso gestore</strong> e accettare l’invito in <strong>I miei centri</strong>.</>} Il portale non invia email d’invito.</p>
   </>;
 }
 
@@ -313,11 +315,36 @@ function ActionDialog({action,close,save,reload}){
   </dialog>;
 }
 
+function Invitation({invite,reload}){
+  const [busy,setBusy]=useState(false),[error,setError]=useState("");
+  async function respond(accept){
+    if(busy)return;
+    setBusy(true);setError("");
+    try{
+      await reload({type:accept?"operator.accept":"operator.decline",id:invite.id,operatorId:invite.operatorId});
+    }catch(err){
+      setError(err.message);setBusy(false);
+    }
+  }
+  return <article className="tc-card tc-stack tc-welcome">
+    <div><span className="tc-state pending">Invito operatore</span></div>
+    <div><h2>{invite.name} · {invite.city}</h2>
+      <p>Il centro ti invita a consultare l’agenda, inserire prenotazioni e registrare i saldi al banco. Accetta solo se riconosci il centro.</p>
+    </div>
+    <small>Invito valido fino al {expiry(invite.until)} · Ora italiana</small>
+    <div className="tc-row">
+      <button className="tc-button" disabled={busy} onClick={()=>respond(true)}>Accetta invito</button>
+      <button className="tc-link tc-red" disabled={busy} onClick={()=>respond(false)}>Rifiuta</button>
+    </div>
+    {error&&<p role="alert">{error}</p>}
+  </article>;
+}
+
 function Venue({item,admin,open}){
   const {id,name,city,address,status,fields=[],listed,stats}=item;
   if(item.role==="operator")return <article className="tc-card tc-stack">
     <div><span className="tc-state">Operatore</span></div>
-    <h2>{name}</h2>
+    <div><h2>{name}</h2><p className="tc-row tc-location"><Icon name="pin" size={16}/>{address} · {city}</p></div>
     <a className="tc-button" href={href("operatore",id)}><Icon name="calendar"/>Apri agenda</a>
   </article>;
   const approved=status==="approved";
@@ -344,7 +371,7 @@ function Venue({item,admin,open}){
       {manage&&<button type="button" className="tc-button tc-secondary" onClick={()=>open("calendar",item)}><Icon name="clock"/>Orari e chiusure</button>}
       {manage&&<a className="tc-button tc-secondary" href={href("import",id)}><Icon name="download"/>Importa CSV</a>}
     </div>
-    {admin&&id==="comun-nuovo"&&<div className="tc-row tc-controls">
+    {manage&&<div className="tc-row tc-controls">
       <button className="tc-button tc-secondary" onClick={()=>open("operators",item)}><Icon name="users"/>Operatori</button>
       <a className="tc-link" href={href("operatore",id)}>Apri come operatore<Icon name="arrow" size={16}/></a>
     </div>}
@@ -426,11 +453,22 @@ function Directory({account,initialNew}){
     setCreated(payload.type==="apply"?response.id:"");
     close();
     change("centers");
-    setMessage(payload.type==="calendar"?"Orari e chiusure aggiornati.":payload.type==="desk.disable"?"Account del bar disattivato.":payload.type==="operator.add"?"Operatore aggiunto. Ricordagli di usare la stessa email per accedere.":payload.type==="operator.remove"?"Accesso operatore revocato.":payload.type==="apply"?"Richiesta inviata. Il centro è in attesa di verifica.":payload.type==="resubmit"?"Richiesta inviata di nuovo.":payload.type==="commission"?"Commissione aggiornata. Nessun addebito effettuato.":"Stato del centro aggiornato.");
+    const messages={
+      calendar:"Orari e chiusure aggiornati.",
+      "desk.disable":"Account del bar disattivato.",
+      "operator.add":response.invited?"Invito creato. Avvisa il dipendente di accettarlo su Tap&Play da Accesso gestore entro 7 giorni.":"Operatore aggiunto. Ricordagli di usare la stessa email per accedere.",
+      "operator.remove":"Accesso operatore revocato.",
+      "operator.accept":"Invito accettato. Apri l’agenda dalla scheda del centro.",
+      "operator.decline":"Invito rifiutato.",
+      apply:"Richiesta inviata. Il centro è in attesa di verifica.",
+      resubmit:"Richiesta inviata di nuovo.",
+      commission:"Commissione aggiornata. Nessun addebito effettuato."
+    };
+    setMessage(messages[payload.type]||"Stato del centro aggiornato.");
     reload();
     window.scrollTo(0,0);
   }
-  const items=data?.items||[],users=data?.users||[];
+  const items=data?.items||[],users=data?.users||[],invitations=data?.invitations||[];
   const operatorOnly=!admin&&(items.length?items.every(item=>item.role==="operator"):account.role==="operator");
   const showingUsers=admin&&tab==="users";
   const text=norm(query);
@@ -444,6 +482,7 @@ function Directory({account,initialNew}){
       <header className="tc-wrap tc-spread">
         <a href="/" className="tc-mark" aria-label="Tap&Play home"><img src={brand.mark} width="36" alt=""/><span>{brand.name}</span></a>
         <nav className="tc-row"><a href="/area?vista=mine"><Icon name="user"/>Area giocatore</a>
+          <a href="/informazioni#assistenza">{admin?"Richieste di assistenza":"Assistenza"}</a>
           <button onClick={()=>logout().catch(err=>setError(err.message))}>Esci</button></nav>
       </header>
       <div className="tc-wrap tc-head tc-spread">
@@ -464,6 +503,7 @@ function Directory({account,initialNew}){
       {error&&<div role="alert" className="tc-spread"><span>{error}</span><button className="tc-link" onClick={reload}>Ricarica</button></div>}
       {!data&&!error&&<p role="status">Caricamento dei centri…</p>}
       {data&&<>
+        {invitations.map(invite=><Invitation key={invite.operatorId} invite={invite} reload={save}/>)}
         {admin&&data.stats&&<Summary stats={data.stats}/>}
         {admin&&<nav aria-label="Sezioni della direzione" className="tc-tabs">
           <button aria-pressed={!showingUsers} onClick={()=>change("centers")}>Centri ({items.length})</button>
@@ -481,7 +521,7 @@ function Directory({account,initialNew}){
             <p>{row.centers===1?"1 centro":row.centers+" centri"}</p></div>
         </article>)}</section>:<div className="tc-grid">{visible.map(item=><Venue item={item} admin={admin} key={item.id} open={open}/>)}</div>}
         {!visible.length&&operatorOnly&&<p>Nessuna agenda disponibile.</p>}
-        {!visible.length&&!operatorOnly&&<div className="tc-card tc-empty">
+        {!visible.length&&!operatorOnly&&(!invitations.length||items.length>0)&&<div className="tc-card tc-empty">
           <Icon name={items.length||showingUsers?"search":"court"} size={34}/>
           <h2>{!showingUsers&&!items.length?"Registra il tuo primo centro":"Nessun risultato"}</h2>
           <p>{!showingUsers&&!items.length?"Inserisci i campi e le tariffe per aprire la tua agenda. Potrai gestire più centri con lo stesso account.":"Prova a cambiare i filtri di ricerca."}</p>

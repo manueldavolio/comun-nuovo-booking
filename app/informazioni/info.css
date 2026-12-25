@@ -1,0 +1,39 @@
+@font-face{font-family:PortalGeist;src:url("/portale/geist-latin.woff2") format("woff2");font-weight:100 900;font-display:swap}
+.ti{font:450 16px/1.6 PortalGeist,Arial,sans-serif;letter-spacing:-.014em;min-height:100svh;color:#152541;background:#f4f7fc;overflow-wrap:anywhere}
+.ti *{box-sizing:border-box}
+.ti :is(a,button,summary){cursor:pointer;touch-action:manipulation}
+.ti :is(a,button,select,input,textarea,summary):focus-visible{outline:3px solid #6699f6;outline-offset:3px}
+.ti :is(h1,h2,h3,h4,p){margin:0}
+.ti header{background:#07142d;color:white;padding:18px max(5%,(100% - 800px)/2) 28px}
+.ti header>div,.ti .ti-tools,.ti nav,.ti-logo,.ti-check{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+.ti .ti-logo{font-size:25px;font-weight:900;font-style:italic;letter-spacing:-.06em;gap:6px}
+.ti h1,.ti h2,.ti h3,.ti h4{font-weight:770;line-height:1.18;letter-spacing:-.04em}
+.ti h1{font-size:clamp(31px,6vw,46px);margin:38px 0 20px}
+.ti h2{font-size:clamp(23px,5vw,29px);color:#07142d}
+.ti h3{margin-top:24px;font-size:20px}
+.ti a{font-weight:650;color:#144dcc;text-decoration:underline;text-underline-offset:3px}
+.ti header a{color:white;text-decoration:none}
+.ti nav{justify-content:flex-start;gap:8px 20px;font-size:15px}
+.ti nav a{color:#c3f547;padding:6px 0}
+.ti main{width:min(92%,800px);margin:0 auto;padding:24px 0}
+.ti section{background:white;border:1px solid #dee5ee;padding:clamp(16px,4vw,36px);border-radius:20px;margin-bottom:20px;scroll-margin-top:16px}
+.ti p{margin:12px 0;color:#41516a}
+.ti footer,.ti small{font-size:14px;color:#516179}
+.ti footer{text-align:center}
+.ti-support{padding-top:10px;border-top:1px solid #dde4ee;margin-top:24px}
+.ti form,.ti fieldset{display:grid;min-width:0;margin:0;padding:0;border:0;gap:14px}
+.ti form{margin-top:14px}
+.ti :is(label,summary){font-weight:650}
+.ti :is(input,textarea,select,button){font:inherit}
+.ti :is(textarea,select){display:block;font-weight:450;border:1px solid #bdc9dc;padding:11px;width:100%;margin-top:6px;border-radius:10px;resize:vertical;color:#152541;background:white}
+.ti .ti-check{flex-wrap:nowrap;align-items:flex-start;justify-content:flex-start}
+.ti input[type=checkbox]{width:21px;height:21px;flex:none;accent-color:#144dd3}
+.ti button,.ti a.ti-button{display:inline-flex;align-items:center;justify-content:center;min-height:44px;background:#144fdd;border:0;border-radius:10px;padding:10px 16px;font-weight:680;line-height:1.25;color:white;text-decoration:none}
+.ti button:disabled{opacity:.55}
+.ti .ti-text{padding:5px 0;color:#144dcc;background:transparent;justify-self:start}
+.ti [role=alert]{color:#a41432}
+.ti [role=status]{color:#11633c}
+.ti article,.ti details{margin:14px 0;padding:14px;background:#f1f6fd;border-radius:14px}
+.ti details article{background:white}
+.ti article p{white-space:pre-wrap}
+.ti h4{font-size:18px;margin-top:4px}

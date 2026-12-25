@@ -213,3 +213,5 @@ body:has(.tp-sheet[open]){overflow:hidden}
 .tp .tp-play-now a:first-child{background:var(--lime);color:#07142d}
 .tp .tp-play-now a:hover{filter:brightness(.93)}
 @media(max-width:560px){.tp .tp-play-now a{font-size:14px;padding:8px 11px}.tp .tp-play-now{margin-top:15px}}
+.tp footer .tp-legal{display:flex;flex-wrap:wrap;gap:6px 24px;border-top:1px solid #ffffff26;margin-top:18px;padding-top:10px;font-size:14px}
+.tp footer .tp-legal a{min-height:40px}
