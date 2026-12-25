@@ -87,7 +87,7 @@ function Booking({choice,preview,close}){
   const owned = "/centri/apri?"+new URLSearchParams({...args,provaOrario:"1"});
   return <Sheet close={close}>
     <span className="tp-tag"><Icon name={symbol(item.sport)} size={16}/>{item.sport}</span>
-    <h2 id="tp-modal-title">{field.name}</h2><p>{venue.name} · {venue.city}</p>
+    <h2 id="tp-modal-title">{field.name}</h2><p>{venue.name}</p>
     <div className="tp-summary">
       <b><Icon name="calendar"/>{formatDay(date,true)}</b>
       <b><Icon name="clock"/>{item.start} – {item.end} · {minutes} min</b>
@@ -124,6 +124,7 @@ function Filters({options,today,form,change,submit,loading,venues}){
   const set = key => e=>change({...form,[key]:e.target.value});
   return <form className="tp-filters" onSubmit={submit} aria-label="Cerca campi">
     <label className="tp-select"><Icon name={symbol(form.sport)} size={23}/><span>Sport
+      <strong aria-hidden="true">{form.sport}</strong>
       <select value={form.sport} onChange={set("sport")} aria-label="Sport">{options.map(s=><option key={s}>{s}</option>)}</select></span><Icon name="chevronDown" size={17}/></label>
     <label className="tp-select"><Icon name="pin" size={23}/><span>Dove
       <input type="search" aria-label="Comune o centro" list="tp-locations" autoComplete="off" maxLength={85} placeholder="Città o centro" value={form.city} onChange={set("city")}/></span>
@@ -132,6 +133,7 @@ function Filters({options,today,form,change,submit,loading,venues}){
       <strong>{form.date?formatDay(form.date):"Scegli giorno"}</strong>
       <input type="date" lang="it" required min={today} max={next(today,365)} aria-label="Giorno" value={form.date} onChange={set("date")} onClick={e=>{try{e.currentTarget.showPicker?.()}catch{}}}/></span><Icon name="chevronDown" size={17}/></label>
     <label className="tp-select"><Icon name="clock" size={22}/><span>Orario
+      <strong aria-hidden="true">{intervals.find(([from])=>from===form.when)?.[1]}</strong>
       <select aria-label="Orario" value={form.when} onChange={set("when")}>{intervals.map(([v,label])=><option value={v} key={v}>{label}</option>)}</select></span><Icon name="chevronDown" size={17}/></label>
     <button className="tp-btn tp-search" disabled={loading}><Icon name="search"/>{loading?"Cerco…":"Cerca campi"}</button>
   </form>;
@@ -192,7 +194,7 @@ export default function Portal({initial,preview}) {
       <header className="tp-wrap tp-head">
         <Brand/>
         <nav className="tp-nav" aria-label="Principale">{nav}</nav>
-        <div className="tp-row"><a href={site("mine")} className="tp-account" target="_blank" rel="noreferrer"><Icon name="ticket" size={19}/><span>Le mie <span>prenotazioni</span></span></a>
+        <div className="tp-row"><a href={site("mine")} className="tp-account" aria-label="Le mie prenotazioni" target="_blank" rel="noreferrer"><Icon name="ticket" size={19}/><span>Le mie <span>prenotazioni</span></span></a>
         <button className="tp-mobile" onClick={()=>setMenu(!menu)} aria-label="Menu" aria-expanded={menu}><Icon name={menu?"close":"menu"} size={24}/></button></div>
         {menu&&<nav className="tp-drop" aria-label="Menu mobile">{nav}</nav>}
       </header>
@@ -230,7 +232,7 @@ export default function Portal({initial,preview}) {
                   {v.id==="comun-nuovo"&&<img src="/centri/hall.webp" width="112" height="84" alt=""/>}
                   <div><h3>{v.name}</h3>
                     <a className="tp-address" target="_blank" rel="noreferrer" href={"https://www.google.com/maps/search/?api=1&query="+encodeURIComponent(v.name+" "+v.address+" "+v.city)}><Icon name="pin" size={15}/>{v.address}, {v.city}<Icon name="external" size={13}/></a>
-                    {data.closedUntil&&!v.until&&<small className="tp-closure">Chiuso fino al {formatDay(data.closedUntil).split(" ").slice(1).join(" ")} compreso</small>}
+                    {data.closedUntil&&!v.until&&<small className="tp-closure">Riapre il {formatDay(next(data.closedUntil),true).split(" ").slice(1).join(" ")}</small>}
                   </div>
                 </div>
                 {v.until?<div className="tp-closed">
