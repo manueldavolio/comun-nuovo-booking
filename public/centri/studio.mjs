@@ -20,7 +20,7 @@ const studioUI=(()=>{
     const place=[i.field,i.sport].filter(Boolean).join(" · ");
     return `<article class="st-panel st-${i.type}" data-st-id="${esc(i.id)}">
       <div class="st-art"><div class="st-category">${icon(kinds[i.type][1],18)} ${kinds[i.type][0]}</div>
-      <span class="st-status">${i.paused&&active?'Centro chiuso':active&&!i.available&&!off&&offer?'Occupato':status}</span>
+      <span class="st-status">${i.restricted?'Non pubblicabile':i.paused&&active?'Centro chiuso':active&&!i.available&&!off&&offer?'Occupato':status}</span>
       <div class="st-date">${h.date(i.date)}</div><b>${i.start}–${i.end}</b></div>
       <div class="st-body">
         <h2>${esc(i.title)}</h2>${place?`<small>${esc(place)}</small>`:''}
@@ -46,7 +46,7 @@ const studioUI=(()=>{
   function render(h){
     const admin=isAdmin(h),key=h.c.id+h.tab;
     if(scope!==key){scope=key;filter="all"}
-    const items=(h.c.studio||[]).filter(i=>admin||i.status==='live'&&(i.mine||!i.paused&&(i.type==='tournament'||future(h,i)&&(i.type!=='offer'||i.available))));
+    const items=(h.c.studio||[]).filter(i=>admin||i.status==='live'&&!i.restricted&&(i.mine||!i.paused&&(i.type==='tournament'||future(h,i)&&(i.type!=='offer'||i.available))));
     const visible=items.filter(i=>filter==='archive'?i.status==='closed':i.status!=='closed'&&(filter==='all'||i.type===filter||filter==='mine'&&i.mine));
     const filters={all:"Tutte",...Object.fromEntries(Object.entries(kinds).map(([k,v])=>[k,v[0]])),...(admin?{archive:"Archivio"}:h.u.id?{mine:"Le mie iscrizioni"}:{})};
     return `<section class="stack" id="ca-studio">
@@ -58,7 +58,7 @@ const studioUI=(()=>{
   }
   function editor(h,i={},copy=false){
     const {esc}=h,id=copy?"":i.id,locked=id&&(i.blockId||i.count);
-    const resources=h.c.resources.filter(r=>r.active!==false);
+    const resources=h.c.resources.filter(r=>r.active!==false&&r.public!==false);
     const f=h.modal(id?"Modifica iniziativa":"Nuova iniziativa",`
       <label>Categoria<select name="category">${Object.entries(kinds).map(([k,v])=>`<option value="${k}" ${i.type===k?'selected':''}>${v[0]}</option>`).join("")}</select></label>
       <label>Titolo<input name="title" maxlength="65" required value="${esc(i.title||'')}" placeholder="Es. Un’ora di calcetto in offerta"></label>
@@ -93,13 +93,15 @@ const studioUI=(()=>{
       f.querySelector("#st-price").textContent=off?"Prezzo campo (€)":t?"Quota squadra (€)":"Quota a persona (€)";
       f.querySelector("#st-places").textContent=t?"Squadre (2–24)":"Posti totali";
       const date=field("date").value,closed=h.c.closures?.some(x=>x.from<=date&&date<=x.until);
-      f.querySelector('[value="live"]').disabled=!!closed;
-      f.querySelector("#st-hint").textContent=closed?"Centro chiuso in questa data. Scegli un altro giorno per pubblicare.":off?"L’offerta vale per l’intera fascia selezionata. Il campo rimane libero fino alla prenotazione.":r&&field("reserve").checked?"Il calendario verrà bloccato solo alla pubblicazione.":"Le quote si raccolgono al centro. La pubblicazione non occupa il campo.";
+      const duration=(field("end").valueAsNumber-field("start").valueAsNumber)/60000;
+      const invalid=off&&Array.isArray(h.c.publicMinutes)&&!h.c.publicMinutes.includes(duration);
+      f.querySelector('[value="live"]').disabled=!!closed||invalid;
+      f.querySelector("#st-hint").textContent=closed?"Centro chiuso in questa data. Scegli un altro giorno per pubblicare.":invalid?"Durate prenotabili online in minuti · "+h.c.publicMinutes.join(", "):off?"L’offerta vale per l’intera fascia selezionata. Il campo rimane libero fino alla prenotazione.":r&&field("reserve").checked?"Il calendario verrà bloccato solo alla pubblicazione.":"Le quote si raccolgono al centro. La pubblicazione non occupa il campo.";
     };
     refresh();
     if(locked)for(const k of ["category","resourceId","sport","date","start","end","reserve",...(i.count?["price"]:[])])field(k).disabled=true;
     field("category").onchange=()=>{if(field("category").value==="bar")field("resourceId").value="";refresh()};
-    for(const k of ["resourceId","reserve","date"])field(k).onchange=refresh;
+    for(const k of ["resourceId","reserve","date","start","end"])field(k).onchange=refresh;
   }
   function signup(h,i,manual=false){
     if(!h.u.id)return h.login();

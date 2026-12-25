@@ -1,0 +1,45 @@
+#courts[data-collaudo] {--co-limit:1320px; --co-pad:clamp(14px,3vw,40px)}
+[data-collaudo] .co-loading {padding:var(--co-pad)}
+[data-collaudo] .co-bar {
+  position:sticky;top:0;z-index:12;background:var(--paper);border-bottom:1px solid var(--line)
+}
+[data-collaudo] .co-bar>div,[data-collaudo] .co-main {
+  width:100%;max-width:var(--co-limit);margin:auto;padding-inline:var(--co-pad)
+}
+[data-collaudo] .co-bar>div {padding-block:10px;font-weight:720}
+[data-collaudo] .co-bar span {display:flex;align-items:center;gap:7px}
+[data-collaudo] .co-lock {
+  color:#713602;background:#ffedbb;border:1px solid #ebc162;border-radius:20px;
+  padding:6px 13px;font-size:14px;font-weight:800;white-space:nowrap;display:inline-flex;
+  align-items:center;gap:6px
+}
+[data-collaudo] .co-main {padding-block:clamp(16px,3vw,32px) 60px}
+[data-collaudo] .co-head {display:grid;gap:5px}
+[data-collaudo] .co-summary {padding:14px 18px;font-size:14px;overflow-wrap:anywhere}
+[data-collaudo] .co-summary summary {font-weight:720;cursor:pointer}
+[data-collaudo] .co-summary details,[data-collaudo] .co-summary>small {margin-top:8px}
+[data-collaudo] .co-summary .a-row {gap:6px 20px}
+[data-collaudo] .co-exceptions {max-height:38vh;overflow:auto;overscroll-behavior:contain}
+[data-collaudo] .co-record {padding:12px 0;overflow-wrap:anywhere}
+[data-collaudo] .co-record+.co-record {border-top:1px solid var(--line)}
+[data-collaudo] .co-record p {font-size:14px;margin-top:3px}
+[data-collaudo] .co-panel {padding-top:8px;min-width:0}
+[data-collaudo] .a-cell {pointer-events:none;cursor:default}
+[data-collaudo] .co-closed {background:repeating-linear-gradient(-45deg,transparent 0 7px,var(--light-rule) 7px 9px)}
+[data-collaudo] .a-event {cursor:pointer}
+[data-collaudo] .co-dialog {
+  background:var(--paper);color:var(--ink);border:1px solid var(--line);
+  border-radius:18px;padding:0;width:min(560px,94vw);max-height:85dvh;overflow:auto
+}
+[data-collaudo] .co-dialog::backdrop {background:#0b1c3e80}
+[data-collaudo] .co-dialog header {
+  position:sticky;top:0;background:var(--paper);padding:14px 20px;border-bottom:1px solid var(--line)
+}
+[data-collaudo] .co-dialog section {padding:12px 20px 20px}
+[data-collaudo] .co-dialog h2 {margin:10px 0 4px;overflow-wrap:anywhere}
+@media(max-width:500px){
+  [data-collaudo] .co-bar>div {font-size:14px;gap:6px}
+  [data-collaudo] .co-bar span svg {display:none}
+  [data-collaudo] .co-lock {font-size:13px;padding:5px 9px}
+  [data-collaudo] .co-summary {padding:12px}
+}

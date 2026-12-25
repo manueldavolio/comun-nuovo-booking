@@ -17,10 +17,11 @@ const cap=v=>v.charAt(0).toUpperCase()+v.slice(1);
 const time=m=>String(Math.floor(m/60)).padStart(2,'0')+':'+String(m%60).padStart(2,'0');
 const end=(start,dur=minutes)=>time(+start.slice(0,2)*60+ +start.slice(-2)+dur);
 const range=(n,fn)=>Array.from({length:n},(_,i)=>fn(i));
-const field=(h,id)=>h.c.resources.find(r=>r.id===id);
+const field=(h,id)=>h.c.resources.find(r=>r.id===id&&r.public!==false);
+const durations=c=>[60,90,120,150,180,240,300,360,420,480,540,600].filter(n=>!Array.isArray(c.publicMinutes)||c.publicMinutes.includes(n));
 const label={heating:"Riscaldamento",video:"Riprese BGT",referee:"Arbitro",pizza:"Pizze",drink:"Bevande"};
 const ico={heating:"flame",video:"video",referee:"flag",pizza:"pizza",drink:"coffee"};
-const activeSports=c=>[...new Set(c.resources.filter(r=>r.active).flatMap(r=>r.sports))];
+const activeSports=c=>[...new Set(c.resources.filter(r=>r.active&&r.public!==false).flatMap(r=>r.sports))];
 function ticket(h,b){
   return `<div class="summary-top"><b>${h.esc(field(h,b.resourceId)?.name)} · ${h.esc(b.sport)}</b><span>${cap(h.date(b.date))} · ${b.start}–${b.end}</span></div>`;
 }
@@ -75,11 +76,12 @@ function recap(h){
 }
 export function renderBook(h){
   const {esc,c,icon,eur}=h;
-  const sports=activeSports(c);
+  const allowed=durations(c),sports=allowed.length?activeSports(c):[];
+  if(!allowed.includes(minutes)){minutes=allowed[0]||60;reset()}
   if(!day||day<h.today){day=h.time>='22:00'?plus(h.today,1):h.today;offset=0;reset()}
   if(!sports.includes(sport)){sport=sports[0];reset()}
   const shut=closure(c,day);
-  const courts=c.resources.filter(r=>r.active&&r.sports.includes(sport));
+  const courts=c.resources.filter(r=>r.active&&r.public!==false&&r.sports.includes(sport));
   if(chosen){
     const r=courts.find(r=>r.id===chosen.resourceId);
     chosen=r&&getSlots(h,r).includes(chosen.start)?pick(h,r,chosen.start):null;
@@ -97,7 +99,7 @@ export function renderBook(h){
       ${monthPanel(h)}
       ${h.centers.length>1?'<button class="link ca-compare" id="compare-centers">'+icon('search',17)+' Confronta i centri</button>':''}
       ${shut?closedDay(h,shut):`<div class="spread available"><h2>Orari disponibili</h2>
-       <label class="duration">${icon('clock',18)}<select id="duration" aria-label="Durata">${[60,90,120,150,180,240,300,360,420,480,540,600].map(n=>`<option value="${n}" ${minutes===n?'selected':''}>${n} min</option>`).join("")}</select></label>
+       <label class="duration">${icon('clock',18)}<select id="duration" aria-label="Durata">${allowed.map(n=>`<option value="${n}" ${minutes===n?'selected':''}>${n} min</option>`).join("")}</select></label>
       </div>
       ${courts.map(r=>places(h,r)).join("")}`}
     </section>
@@ -148,7 +150,9 @@ export function bookOffer(h,i){
   const r=field(h,i.resourceId);
   if(!r?.active||!i.available)return h.toast("Questa proposta non è disponibile.");
   const min=s=>+s.slice(0,2)*60+ +s.slice(-2);
-  day=i.date;minutes=min(i.end)-min(i.start);sport=i.sport;period='all';
+  const duration=min(i.end)-min(i.start);
+  if(!durations(h.c).includes(duration))return h.toast("Durata non disponibile online.");
+  day=i.date;minutes=duration;sport=i.sport;period='all';
   offset=7*Math.floor((Date.parse(day)-Date.parse(h.today))/604800000);
   reset();expanded.add(r.id);
   if(!getSlots(h,r).includes(i.start))return h.toast("Questo orario è già occupato.");
@@ -242,10 +246,10 @@ export async function openShare(h,code){
 }
 export function renderMine(h){
   const {u,c,esc,icon,eur}=h;
-  const mine=c.bookings.filter(b=>b.userId===u.id);
+  const mine=c.bookings.filter(b=>b.userId===u.id&&field(h,b.resourceId));
   const items=mine.filter(b=>(b.status==='cancelled'||b.date+b.end<h.today+h.time)===past).sort((a,b)=>(past?-1:1)*(a.date+a.start).localeCompare(b.date+b.start));
-  const waits=c.waitlist.filter(w=>w.userId===u.id&&['offered','waiting'].includes(w.status));
-  const series=c.series.filter(s=>s.userId===u.id);
+  const waits=c.waitlist.filter(w=>w.userId===u.id&&field(h,w.resourceId)&&['offered','waiting'].includes(w.status));
+  const series=c.series.filter(s=>s.userId===u.id&&field(h,s.resourceId));
   return `<section class="mine stack"><div class="spread"><h1>Le mie prenotazioni</h1><button class="btn primary" id="new-me">${icon('plus',17)} Prenota</button></div><div class="tabs"><button class="${!past?"active":""}" id="upcoming">In programma</button><button class="${past?"active":""}" id="past">Storico</button></div>
     ${items.map(b=>`<div class="card spread">${ticket(h,b)}<strong>${b.status==="cancelled"?"Annullata":b.paid>=b.total?"Pagata":eur(b.total-b.paid)+" da pagare"}</strong><button class="btn" data-detail="${esc(b.id)}">Dettagli e quote</button></div>`).join("")||'<div class="card muted">Nessuna prenotazione per questo periodo.</div>'}
     ${waits.length?'<h2>Lista di attesa</h2>':''}

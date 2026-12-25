@@ -2,12 +2,13 @@
 import {slots,quote} from "./quotes.mjs";
 const time=n=>String(Math.floor(n/60)).padStart(2,'0')+':'+String(n%60).padStart(2,'0');
 const ms=t=>Number(t.slice(0,2))*60+Number(t.slice(-2));
+const durations=c=>[60,90,120].filter(n=>!Array.isArray(c.publicMinutes)||c.publicMinutes.includes(n));
 export function suggestions(h,date,percent,minutes,period){
-  if(!date||!Number.isInteger(percent)||percent<0||percent>100||![60,90,120].includes(minutes))return [];
+  if(!date||!Number.isInteger(percent)||percent<0||percent>100||!durations(h.c).includes(minutes))return [];
   const {c}=h,player={role:'player',id:''},items=[];
   const days=['giornata','mattina','pomeriggio','sera'];
   if(!days.includes(period))return items;
-  for(const r of c.resources.filter(r=>r.active)){
+  for(const r of c.resources.filter(r=>r.active&&r.public!==false)){
     const times=slots(c,player,{date,minutes,resourceId:r.id},h.ctx)
       .filter(start=>period==='giornata'||period===(start<'12:00'?'mattina':start<'17:00'?'pomeriggio':'sera'));
     for(const sport of r.sports){
@@ -35,7 +36,7 @@ export function generate(h,open){
     <div class="fields"><label>Giorno<input type="date" name="date" min="${h.today}" value="${next}" required></label>
     <label>Sconto (%)<input type="number" name="discount" min="0" max="100" step="1" value="15" required></label></div>
     <div class="fields" data-options><label>Fascia<select name="period"><option value="sera">Serata</option><option value="pomeriggio">Pomeriggio</option><option value="mattina">Mattina</option><option value="giornata">Tutto il giorno</option></select></label>
-    <label>Durata<select name="minutes"><option value="60">60 minuti</option><option value="90">90 minuti</option><option value="120">120 minuti</option></select></label></div>
+    <label>Durata<select name="minutes">${durations(h.c).map(n=>`<option value="${n}">${n} minuti</option>`).join("")}</select></label></div>
     <div data-menu hidden class="stack">${h.c.food.menu.filter(p=>p.active).map(p=>`<label class="tick"><input type="checkbox" name="dish" value="${h.esc(p.id)}"> ${h.esc(p.name)} · ${h.eur(p.price)}</label>`).join("")||"Inserisci prima una voce nel menu."}</div>
     <div class="stack" id="st-suggestions" aria-live="polite"></div>`);
   const box=f.querySelector('#st-suggestions');

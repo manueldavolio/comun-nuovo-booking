@@ -5,7 +5,7 @@ const label=(h,b)=>h.date(b.date)+' · '+b.start+'–'+b.end;
 const isEligible=(h,b)=>h.u?.id&&b.userId===h.u.id&&b.status==='confirmed'&&future(h,b)&&
   !own(h,b)&&!(h.c.matches||[]).some(m=>m.bookingId===b.id)&&
   !(h.c.closures||[]).some(x=>x.from<=b.date&&b.date<=x.until)&&
-  h.c.resources.some(r=>r.id===b.resourceId&&r.active&&r.sports.includes(b.sport));
+  h.c.resources.some(r=>r.id===b.resourceId&&r.public!==false&&r.active&&r.sports.includes(b.sport));
 const eligible=h=>h.c.bookings.filter(b=>isEligible(h,b)).sort((a,b)=>(a.date+a.start).localeCompare(b.date+b.start));
 const field=(h,b)=>b.field||h.c.resources.find(r=>r.id===b.resourceId)?.name||'Campo';
 const action=(cmd,text,tone='')=>`<button type="button" class="btn ${tone}" data-game-action="${cmd}">${text}</button>`;

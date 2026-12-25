@@ -80,6 +80,7 @@ const teamPanel=(()=>{
   }
   function arrange(t) {
     const bookings=c.bookings.filter(b=>b.status==="confirmed"&&b.userId===h.u.id&&isFuture(b)&&b.sport===t.sport&&
+      c.resources.some(r=>r.id===b.resourceId&&r.public!==false)&&
       !c.closures?.some(x=>x.from<=b.date&&b.date<=x.until)&&!c.matches.some(m=>m.bookingId===b.id)&&
       !c.games?.some(g=>g.bookingId===b.id));
     if(!bookings.length) return card(`<h3>${e(t.name)}</h3><p>Per convocare la squadra prenota un campo a tuo nome per ${e(t.sport)}.</p>${button("Prenota campo","book")}`);
@@ -152,7 +153,7 @@ const teamPanel=(()=>{
     h=helper;c=h.c;e=h.esc;
     if(key!==c.id+"/"+h.u.id){ key=c.id+"/"+h.u.id; tab="board"; filter=""; }
     me=c.profiles.find(p=>p.mine);
-    sports=[...new Set(c.resources.filter(r=>r.active).flatMap(r=>r.sports))];
+    sports=[...new Set(c.resources.filter(r=>r.active&&r.public!==false).flatMap(r=>r.sports))];
     return `<div class="tm tm-stack" id="tm-app"><div class="tm-row tm-between"><div><p class="tm-overline">${e(c.name)}</p><h1>Squadre e partite</h1></div>
        ${me?button("Organizza una partita","mine"):""}</div>
        <nav class="tm-tabs">${Object.entries(buttons).map(([id,label])=>button(label,id,"",tab!==id)).join("")}</nav>
