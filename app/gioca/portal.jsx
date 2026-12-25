@@ -1,0 +1,261 @@
+"use client";
+
+import { useState, useEffect, useRef } from "react";
+import { icons } from "../../public/centri/icons.mjs";
+import { brand } from "./brand.mjs";
+
+const art = {
+  ...icons,
+  football: '<circle cx="12" cy="12" r="10"/><path d="m12 7 5 4-2 5H9l-2-5z" fill="currentColor"/><path d="M12 7V2M7 11 2.5 9m14.5 2 4.5-2M9 16l-3 4m9-4 3 4"/>',
+  racket: '<circle cx="12" cy="12" r="10"/><path d="M3 8a9 9 0 0 1 13 13M8 3a9 9 0 0 0 13 13"/>',
+  pitch: '<rect x="2" y="5" width="20" height="14" rx="2"/><path d="M12 5v14M2 9h3v6H2m20-6h-3v6h3"/><circle cx="12" cy="12" r="3"/>',
+  dumbbell: '<path d="m6 5-2 2 13 13 2-2M4 3 2 5l5 5 2-2zm11 13 2-2 5 5-2 2zM9 9l2-2-6-6m10 14-2 2 6 6M2 7l-1 1 5 5m16 4 1-1-5-5"/>'
+};
+function Icon({name, size=20}) {
+  // Only static, bundled line icons. Venue-supplied values never become markup.
+  return <svg aria-hidden="true" width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.85" strokeLinecap="round" strokeLinejoin="round" dangerouslySetInnerHTML={{__html:art[name] || art.pitch}}/>;
+}
+const formatDay = (day, full=false) => new Date(day+"T12:00Z").toLocaleDateString("it-IT",{
+  timeZone:"Europe/Rome", weekday:full?"long":"short",day:"numeric",month:full?"long":"short"
+});
+const next = (day,n=1) => new Date(Date.parse(day)+86400000*n).toISOString().slice(0,10);
+const money = cents => (cents/100).toLocaleString("it-IT",{style:"currency",currency:"EUR",minimumFractionDigits:cents%100?2:0});
+const symbol = sport => ({Calcetto:'football',Tennis:'racket',Evento:'calendar',Palestra:'dumbbell'})[sport] || 'pitch';
+const normalize = value => value.trim().toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g,"");
+const site = (view, params={}) => brand.booking+"?"+new URLSearchParams({vista:view,...params});
+const intervals = [["","Tutto il giorno"],["09:00","Mattina · 9–12"],["12:00","Pomeriggio · 12–16"],["16:00","Dalle 16"],["19:00","Dalle 19"],["21:00","Dalle 21"]];
+const inTime = (time,from) => time>=from && (from==="09:00"?time<"12:00":from==="12:00"?time<"16:00":true);
+function Brand(){
+  return <a className="tp-logo" href="#inizio" aria-label={brand.name+" home"}><img src={brand.mark} width="42" height="38" alt=""/><span>{brand.name}</span></a>;
+}
+function Sheet({children, close}){
+  const ref = useRef(null);
+  useEffect(()=>{
+    const d = ref.current;
+    d.showModal();
+    return ()=>d.close();
+  },[]);
+  return <dialog ref={ref} className="tp-sheet" aria-labelledby="tp-modal-title" onCancel={close} onClick={e=>{if(e.target===ref.current) close()}}>
+    <div><button type="button" className="tp-x" onClick={close} aria-label="Chiudi"><Icon name="close"/></button>{children}</div>
+  </dialog>;
+}
+function Propose(){
+  const [message,setMessage] = useState("");
+  function prepare(e){
+    e.preventDefault();
+    const d = new FormData(e.currentTarget);
+    setMessage(["Buongiorno, vorrei proporre un centro per "+brand.name+".","Centro sportivo: "+d.get("name").trim(),"Comune: "+d.get("city").trim(),"Campi e sport: "+d.get("fields").trim()].join("\n"));
+  }
+  return <>
+    <span className="tp-tag"><Icon name="bank" size={16}/> Per i gestori</span>
+    <h2 id="tp-modal-title">Proponi il tuo centro</h2>
+    <p>Entra nella rete di {brand.name}. Prima di pubblicare il centro, verifichiamo insieme campi, prezzi e disponibilità.</p>
+    <form onSubmit={prepare} onInput={()=>setMessage("")} className="tp-propose">
+      <label>Nome del centro<input name="name" required maxLength={90} pattern=".*\S.*" placeholder="Centro sportivo"/></label>
+      <label>Comune<input name="city" required maxLength={70} pattern=".*\S.*" placeholder="Città o paese"/></label>
+      <label>Campi e sport<input name="fields" required maxLength={180} pattern=".*\S.*" placeholder="Es. 2 campi da tennis, 1 da calcetto"/></label>
+      {!message?<button className="tp-btn">Prepara la richiesta <Icon name="arrow"/></button>:<>
+        <p role="status">La richiesta è pronta. Apri la tua app di posta e conferma l’invio a {brand.contact}.</p>
+        <a className="tp-btn" href={"mailto:"+brand.contact+"?subject="+encodeURIComponent(brand.name+" · nuovo centro")+"&body="+encodeURIComponent(message)}><Icon name="mail"/> Apri email</a>
+      </>}
+    </form>
+  </>;
+}
+
+function Field({field,sport,when,select}){
+  const [expanded,setExpanded] = useState(false);
+  const picks=field.options.filter(o=>o.sport===sport && inTime(o.start,when));
+  const later=picks.filter(o=>o.start>="16:00");
+  const subset=expanded?picks:(!when&&later.length?later:picks).slice(0,6);
+  const low=Math.min(...picks.map(o=>o.total));
+  const variable=picks.some(o=>o.total!==low);
+  return <section className="tp-field">
+    <div className="tp-spread">
+      <div className="tp-row"><span className="tp-sport"><Icon name={symbol(sport)} size={22}/></span>
+        <div><h4>{field.name}</h4><small>{sport} · {field.indoor?"Al coperto":"All’aperto"}</small></div></div>
+      {picks.length>0&&<b className="tp-price">{variable&&<small>da </small>}{money(low)}</b>}
+    </div>
+    {!picks.length?<p className="tp-none">Nessun orario libero in questa fascia.</p>:<div className="tp-times">
+      {subset.map(o=><button key={o.start} onClick={()=>select(o)} aria-label={field.name+", "+o.start+", "+money(o.total)}>{o.start}{variable&&<small>{money(o.total)}</small>}</button>)}
+      {(expanded||picks.length>subset.length)&&<button className="tp-expand" aria-expanded={expanded} onClick={()=>setExpanded(!expanded)}>{expanded?"Riduci":"+"+(picks.length-subset.length)+" orari"}</button>}
+    </div>}
+  </section>;
+}
+function Booking({choice,preview,close}){
+  const {venue,field,item,date,minutes}=choice;
+  const args = {vista:"book",da:"portale",campo:field.id,sport:item.sport,data:date,ora:item.start,durata:minutes};
+  const owned = "/centri/apri?"+new URLSearchParams({...args,provaOrario:"1"});
+  return <Sheet close={close}>
+    <span className="tp-tag"><Icon name={symbol(item.sport)} size={16}/>{item.sport}</span>
+    <h2 id="tp-modal-title">{field.name}</h2><p>{venue.name} · {venue.city}</p>
+    <div className="tp-summary">
+      <b><Icon name="calendar"/>{formatDay(date,true)}</b>
+      <b><Icon name="clock"/>{item.start} – {item.end} · {minutes} min</b>
+      <b><Icon name="wallet"/>Pagamento al bar</b>
+      <div className="tp-spread">Totale campo<strong>{money(item.total)}</strong></div>
+    </div>
+    <a className="tp-btn" href={preview?owned:site('book',args)}>{preview?"Prova il riepilogo al centro":"Continua la prenotazione"} <Icon name="arrow"/></a>
+    {preview?<p className="tp-disclaimer">In anteprima il campo resta libero. Per prenotare davvero, <a href={site('book')} target="_blank" rel="noreferrer">apri il sito del centro</a> e seleziona di nuovo giorno e ora.</p>:
+    <p className="tp-disclaimer">Il centro ricontrollerà disponibilità e prezzo prima della conferma.</p>}
+  </Sheet>;
+}
+function Matches({venues,preview,open}){
+  const entries = venues.flatMap(venue=>venue.games.map(game=>({venue,game}))).sort((a,b)=>(a.game.date+a.game.start).localeCompare(b.game.date+b.game.start));
+  return <section className="tp-matches" id="partite">
+    <div className="tp-kicker"><Icon name="users" size={19}/> Partite aperte</div>
+    {entries.length?<>
+      <h2>Scendi in campo</h2>
+      <p>Unisciti a una partita a cui mancano giocatori.</p>
+      {entries.map(({venue,game:g})=><a key={venue.id+g.id} className="tp-match" href={site("games",{da:"portale",partita:g.id})}>
+        <strong>{g.sport} · {formatDay(g.date)} alle {g.start}</strong>
+        <small>{venue.city} · {g.field} · {g.level}</small>
+        <span>{g.remaining===1?"1 posto libero":g.remaining+" posti liberi"} <Icon name="arrow" size={16}/></span>
+      </a>)}
+      {preview&&<small>Iscrizioni sul sito del centro.</small>}
+    </>:<>
+      <h2>Ti manca qualcuno?</h2>
+      <p>Apri una partita dalle tue prenotazioni e trova i giocatori che ti servono.</p>
+      <button className="tp-btn tp-light" onClick={open}>Apri una partita <Icon name="arrow" size={18}/></button>
+      <div className="tp-emptygame"><i/> Nessuna partita aperta in zona</div>
+    </>}
+  </section>;
+}
+function Filters({options,today,form,change,submit,loading,venues}){
+  const set = key => e=>change({...form,[key]:e.target.value});
+  return <form className="tp-filters" onSubmit={submit} aria-label="Cerca campi">
+    <label className="tp-select"><Icon name={symbol(form.sport)} size={23}/><span>Sport
+      <select value={form.sport} onChange={set("sport")} aria-label="Sport">{options.map(s=><option key={s}>{s}</option>)}</select></span><Icon name="chevronDown" size={17}/></label>
+    <label className="tp-select"><Icon name="pin" size={23}/><span>Dove
+      <input type="search" aria-label="Comune o centro" list="tp-locations" autoComplete="off" maxLength={85} placeholder="Città o centro" value={form.city} onChange={set("city")}/></span>
+      <datalist id="tp-locations">{venues.map(v=><option key={v.id} value={v.city}>{v.name}</option>)}</datalist></label>
+    <label className="tp-select tp-date"><Icon name="calendar" size={22}/><span>Giorno
+      <strong>{form.date?formatDay(form.date):"Scegli giorno"}</strong>
+      <input type="date" lang="it" required min={today} max={next(today,365)} aria-label="Giorno" value={form.date} onChange={set("date")} onClick={e=>{try{e.currentTarget.showPicker?.()}catch{}}}/></span><Icon name="chevronDown" size={17}/></label>
+    <label className="tp-select"><Icon name="clock" size={22}/><span>Orario
+      <select aria-label="Orario" value={form.when} onChange={set("when")}>{intervals.map(([v,label])=><option value={v} key={v}>{label}</option>)}</select></span><Icon name="chevronDown" size={17}/></label>
+    <button className="tp-btn tp-search" disabled={loading}><Icon name="search"/>{loading?"Cerco…":"Cerca campi"}</button>
+  </form>;
+}
+export default function Portal({initial,preview}) {
+  const [data,setData] = useState(initial);
+  const buildFilters = d => ({sport:d?.venues[0]?.fields[0]?.sports[0]||"",city:d?.venues[0]?.city||"",date:d?.date||"",when:""});
+  const [form,setForm] = useState(()=>buildFilters(initial));
+  const [applied,setApplied] = useState(form);
+  const [loading,setLoading] = useState(false);
+  const [error,setError] = useState(!initial);
+  const [modal,setModal] = useState(null);
+  const [menu,setMenu] = useState(false);
+  const request = useRef(null);
+  const results = useRef(null);
+  const all = data?.venues || [];
+  const sports = [...new Set(all.flatMap(v=>v.fields.flatMap(f=>f.sports)))];
+  const region = normalize(applied.city);
+  const venues = all.filter(v=>normalize([v.city,v.name,v.address,v.id==="comun-nuovo"?"Bergamo BG":""].join(" ")).includes(region));
+  const list = venues.filter(v=>v.fields.some(f=>f.sports.includes(applied.sport)));
+  const date = data?.date;
+  const duration = data?.minutes||60;
+
+  async function search(criteria,minutes=duration,scroll=true) {
+    request.current?.abort();
+    const run=new AbortController();
+    request.current=run;
+    const timeout=setTimeout(()=>run.abort(),15000);
+    setLoading(true);
+    try{
+      const params=new URLSearchParams({minutes});
+      if(criteria.date)params.set("date",criteria.date);
+      const response=await fetch("/api/portale?"+params,{cache:"no-store",signal:run.signal});
+      if(!response.ok)throw Error();
+      const fresh=await response.json();
+      if(request.current!==run)return;
+      const fields=criteria.sport?{...criteria,date:fresh.date}:buildFilters(fresh);
+      setData(fresh);setApplied(fields);setForm(fields);setError(false);
+    }catch{if(request.current===run)setError(true)}
+    finally{
+      clearTimeout(timeout);
+      if(request.current===run){
+        setLoading(false);
+        if(scroll)requestAnimationFrame(()=>results.current?.scrollIntoView({block:"start"}));
+      }
+    }
+  }
+  useEffect(()=>()=>{request.current?.abort();request.current=null},[]);
+  const showDay = value=>search({...applied,date:value},duration,false);
+  const showHost = ()=>{setMenu(false);setModal("host")};
+  const nav=<>
+    <a href="#cerca" onClick={()=>setMenu(false)}>Trova un campo</a>
+    <a href="#partite" onClick={()=>setMenu(false)}>Partite aperte</a>
+    <button onClick={showHost}>Per i centri</button>
+  </>;
+  return <div id="inizio" className="tp">
+    <div className="tp-night">
+      <header className="tp-wrap tp-head">
+        <Brand/>
+        <nav className="tp-nav" aria-label="Principale">{nav}</nav>
+        <div className="tp-row"><a href={site("mine")} className="tp-account" target="_blank" rel="noreferrer"><Icon name="ticket" size={19}/><span>Le mie <span>prenotazioni</span></span></a>
+        <button className="tp-mobile" onClick={()=>setMenu(!menu)} aria-label="Menu" aria-expanded={menu}><Icon name={menu?"close":"menu"} size={24}/></button></div>
+        {menu&&<nav className="tp-drop" aria-label="Menu mobile">{nav}</nav>}
+      </header>
+      <div className="tp-wrap tp-hero">
+        <div>
+          {preview&&<span className="tp-pre"><i/>Anteprima privata</span>}
+          <h1>Il tuo campo,<br/><em>a un tap.</em></h1>
+          <p>Prenota un campo o unisciti a una partita vicino a te.</p>
+        </div>
+      </div>
+    </div>
+    <main className="tp-wrap">
+      <div id="cerca">
+        {data&&sports.length>0&&<Filters options={sports} venues={all} form={form} change={setForm} submit={e=>{e.preventDefault();search(form)}} today={data.today} loading={loading}/>}
+      </div>
+      <div className="tp-content" ref={results} aria-busy={loading}>
+        {error?<section className="tp-fallback" role="alert">
+          <h2>Orari non disponibili</h2><p>Non siamo riusciti a leggere l’agenda. Riprova tra poco.</p>
+          <button className="tp-btn" onClick={()=>search(buildFilters(null))} disabled={loading}><Icon name="refresh"/> Riprova</button>
+        </section>:<>
+          <div className="tp-column">
+            <section id="orari" aria-label="Risultati della ricerca">
+              <div className="tp-title tp-spread">
+                <h2>Campi {applied.sport==="Calcetto"?"da calcetto":applied.sport==="Tennis"?"da tennis":applied.sport?"· "+applied.sport.toLowerCase():"e spazi"}</h2>
+                <div className="tp-switch" aria-label="Durata">{[60,90].map(t=><button key={t} aria-pressed={t===duration} disabled={loading} onClick={()=>search(applied,t,false)}>{t} min</button>)}</div>
+              </div>
+              <div className="tp-spread tp-day">
+                <strong aria-live="polite">{formatDay(date,true)}</strong>
+                <div className="tp-row"><button aria-label="Giorno precedente" disabled={loading||date<=data.today} onClick={()=>showDay(next(date,-1))}><Icon name="chevronLeft" size={17}/></button>
+                  <button disabled={loading||date>=next(data.today,365)} aria-label="Giorno successivo" onClick={()=>showDay(next(date))}><Icon name="chevronRight" size={17}/></button></div>
+              </div>
+              {!list.length&&<div className="tp-fallback"><h3>Nessun centro trovato</h3><p>Prova con un altro comune o consulta tutti i centri disponibili.</p>{all.length>0&&<button className="tp-link" onClick={()=>search({...buildFilters(data),city:""})}>Mostra tutti i centri <Icon name="arrow" size={17}/></button>}</div>}
+              {list.map(v=><article key={v.id} className="tp-club">
+                <div className="tp-identity">
+                  {v.id==="comun-nuovo"&&<img src="/centri/hall.webp" width="112" height="84" alt=""/>}
+                  <div><h3>{v.name}</h3>
+                    <a className="tp-address" target="_blank" rel="noreferrer" href={"https://www.google.com/maps/search/?api=1&query="+encodeURIComponent(v.name+" "+v.address+" "+v.city)}><Icon name="pin" size={15}/>{v.address}, {v.city}<Icon name="external" size={13}/></a>
+                    {data.closedUntil&&!v.until&&<small className="tp-closure">Chiuso fino al {formatDay(data.closedUntil).split(" ").slice(1).join(" ")} compreso</small>}
+                  </div>
+                </div>
+                {v.until?<div className="tp-closed">
+                  <b>Centro chiuso fino a {formatDay(v.until,true)} compreso.</b>
+                  {v.reopens<=next(data.today,365)&&<button className="tp-link" onClick={()=>showDay(v.reopens)}>Vedi {formatDay(v.reopens,true)} <Icon name="arrow" size={16}/></button>}
+                </div>:v.fields.filter(f=>f.sports.includes(applied.sport)).map(f=><Field key={[f.id,date,applied.sport,applied.when,duration].join(':')} field={f} sport={applied.sport} when={applied.when} select={item=>!loading&&setModal({item,field:f,venue:v,date,minutes:duration})}/>)}
+                <div className="tp-payment"><Icon name="wallet" size={16}/> Pagamento al bar <span>·</span> Prezzi per campo</div>
+              </article>)}
+            </section>
+          </div>
+          <aside>
+            <Matches venues={venues} preview={preview} open={()=>setModal("open")}/>
+            <button className="tp-manager" onClick={showHost}><span className="tp-sport"><Icon name="bank" size={22}/></span><span>Gestisci un centro?<small>Proponi la tua struttura</small></span><Icon name="chevronRight" size={18}/></button>
+          </aside>
+        </>}
+      </div>
+    </main>
+    <footer><div className="tp-wrap tp-spread"><Brand/><button onClick={showHost}>Per i centri</button><a href={site("account")} target="_blank" rel="noreferrer">Profilo e notifiche <Icon name="external" size={14}/></a></div></footer>
+    {modal==="host"&&<Sheet close={()=>setModal(null)}><Propose/></Sheet>}
+    {modal==="open"&&<Sheet close={()=>setModal(null)}>
+      <span className="tp-tag"><Icon name="users" size={16}/>Partite aperte</span><h2 id="tp-modal-title">Cerca giocatori</h2>
+      <p>Sul sito del centro seleziona la tua prenotazione e premi «Apri partita». Indica quanti giocatori mancano e il livello di gioco.</p>
+      <a className="tp-btn" href={site("mine")} target="_blank" rel="noreferrer">Le mie prenotazioni <Icon name="external" size={18}/></a>
+      <a className="tp-link" href="#cerca" onClick={()=>setModal(null)}>Devo ancora prenotare il campo</a>
+    </Sheet>}
+    {typeof modal==="object"&&modal&&<Booking choice={modal} preview={preview} close={()=>setModal(null)}/>}
+  </div>;
+}

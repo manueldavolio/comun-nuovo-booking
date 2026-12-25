@@ -11,7 +11,9 @@ function closedDay(h,r){
   </div>`;
 }
 let day='',sport='',minutes=60,chosen=null,offset=0,expanded=new Set(),period='evening',past=false;
+let portalBooking=false,preview=false;
 const plus=(date,n)=>new Date(Date.parse(date)+n*86400000).toISOString().slice(0,10);
+const offsetFor=(h,d)=>Math.max(0,Math.floor((Date.parse(d)-Date.parse(h.today))/86400000)-2);
 const fmt=(date,opts)=>new Date(date+'T12:00Z').toLocaleDateString('it-IT',{...opts,timeZone:'UTC'});
 const cap=v=>v.charAt(0).toUpperCase()+v.slice(1);
 const time=m=>String(Math.floor(m/60)).padStart(2,'0')+':'+String(m%60).padStart(2,'0');
@@ -25,10 +27,47 @@ const activeSports=c=>[...new Set(c.resources.filter(r=>r.active&&r.public!==fal
 function ticket(h,b){
   return `<div class="summary-top"><b>${h.esc(field(h,b.resourceId)?.name)} · ${h.esc(b.sport)}</b><span>${cap(h.date(b.date))} · ${b.start}–${b.end}</span></div>`;
 }
-export function resetBooking(){day=sport='';minutes=60;offset=0;chosen=null;expanded.clear();period="evening";past=false}
+export function resetBooking(){day=sport='';minutes=60;offset=0;chosen=null;expanded.clear();period="evening";past=false;portalBooking=preview=false}
 function reset(){chosen=null;expanded.clear()}
 function getSlots(h,r){return slots(h.c,h.player,{resourceId:r.id,date:day,minutes},h.ctx)}
 function pick(h,r,start){const a={resourceId:r.id,sport,date:day,start,end:end(start)};return {...a,...quote(h.c,h.player,a,h.ctx)}}
+// Only consume the entry link once. Subsequent refreshes use the player's current selection.
+export function openPortalLink(h,params,root){
+  if(!h.single||h.staff||params.get('da')!=='portale'||params.get('vista')!==h.tab||
+      params.has('paid')||params.has('quota'))return;
+  const one=key=>params.getAll(key).length===1?params.get(key):null;
+  if(h.tab==='games'&&params.has('partita')){
+    const id=one('partita');
+    const game=h.c.games?.find(g=>g.id===id&&!g.paused&&!g.closed&&g.remaining>0&&g.date+g.start>h.today+h.time);
+    const card=game&&[...root.querySelectorAll('article[data-game-id]')].find(el=>el.dataset.gameId===id);
+    if(card)card.scrollIntoView({block:'center'});
+    else h.toast('Questa partita non ha più posti disponibili. Controlla le altre partite aperte.');
+    return;
+  }
+  if(h.tab!=='book')return;
+  preview=params.getAll('provaOrario').includes('1');
+  if(!['campo','sport','data','ora','durata'].some(key=>params.has(key))){
+    if(preview)h.render();
+    return;
+  }
+  const r=field(h,one('campo')),s=one('sport'),d=one('data'),start=one('ora');
+  const duration=durations(h.c).find(n=>String(n)===one('durata'));
+  // Match the catalogue's 365-day window and reject dates normalised by Date.parse.
+  if(!r?.active||!r.sports.includes(s)||!duration||!/^\d{4}-\d{2}-\d{2}$/.test(d)||
+     d<h.today||d>plus(h.today,365)||!Number.isFinite(Date.parse(d))||plus(d,0)!==d||
+     !/^(?:09|1\d|2[0-2]):(?:00|30)$/.test(start)||end(start,duration)>'23:00'){
+    if(preview)h.render();
+    h.toast('La selezione del portale non è disponibile. Scegli un campo e un orario.');
+    return;
+  }
+  day=d;offset=offsetFor(h,d);sport=s;minutes=duration;portalBooking=true;
+  reset();expanded.add(r.id);
+  // renderBook checks current slots and recalculates the entire quote before displaying it.
+  chosen={resourceId:r.id,start};
+  h.render();
+  if(!chosen)h.toast('Questo orario non è più disponibile. Scegli un altro orario o giorno.');
+  root.querySelector(chosen?'.recap':'.gm-closed, .available')?.scrollIntoView({block:'center'});
+}
 function monthPanel(h){
   const first=plus(h.today,offset);
   const title=cap(fmt(day,{month:'long',year:'numeric'}));
@@ -60,7 +99,7 @@ function places(h,r){
 function recap(h){
   const {esc,eur,icon,c}=h;
   return `<aside class="recap stack">
-    <div class="card stack booking-box"><h2>La tua prenotazione</h2>
+    <div class="card stack${portalBooking&&chosen?'':' booking-box'}"><h2>${preview?'Anteprima della prenotazione':'La tua prenotazione'}</h2>
       <div class="recap-info">
       <div>${icon('pin')}<span>${esc(c.name)}<small>${esc(c.address)} · ${esc(c.city)}</small></span></div>
       <div>${icon('calendar')}${cap(h.date(day))}</div>
@@ -92,6 +131,7 @@ export function renderBook(h){
     <p>${esc(c.name)} <span>·</span> ${esc(c.address)}</p>
     </div></section>
     ${h.launchpad?.(h)||""}
+    ${preview?'<p class="summary-top" role="status">Anteprima · Nessun campo verrà prenotato.</p>':''}
     ${h.demo&&c.id==='comun-'+h.u.id?`<aside class="nt-trial spread"><span><strong>Calendario di prova</strong> · Le prenotazioni qui sono simulate.</span><button class="link" data-nav="realHours">${icon('calendar',17)} Orari reali di Comun Nuovo</button></aside>`:""}
     ${!sports.length?`<div class="card stack empty"><h2>Nessun campo disponibile</h2><p>${h.isStaff?"Configura il primo campo in Gestione › Campi e tariffe.":"Prova in un altro centro."}</p><button class="btn primary" id="empty">${h.isStaff?'Gestisci i campi':'Cambia centro'}</button></div>`:`
     <div class="ca-columns"><section class="card booking-panel">
@@ -109,7 +149,7 @@ export function renderBook(h){
 function setDay(h,d,scroll=false){
   if(!d||d<h.today)return;
   day=d;reset();
-  if(scroll)offset=Math.max(0,Math.floor((Date.parse(d)-Date.parse(h.today))/86400000)-2);
+  if(scroll)offset=offsetFor(h,d);
   h.render();
 }
 export function bindBook(h){
@@ -161,6 +201,11 @@ export function bookOffer(h,i){
 }
 function checkout(h,selected,series=false){
   if(!selected)return;
+  if(preview){
+    h.modal('Anteprima della prenotazione',`<p>Nessun campo è stato prenotato. Per prenotare davvero, apri il sito del centro e seleziona di nuovo campo, giorno e orario.</p>
+      <a class="btn primary" href="https://prenotazionicomunnuovo.vercel.app/centri/apri?vista=book">Vai alle prenotazioni di Comun Nuovo</a>`);
+    return;
+  }
   if(!h.u.id)return h.login();
   const {c,icon,eur,esc}=h;
   const {resourceId,start,end:finish,sport:s,date}=selected;
@@ -291,7 +336,7 @@ function compareCenters(h){
       try{
         await h.selectCenter(item.id,"book");
         if(h.c.id!==item.id)return;
-        day=item.date;minutes=item.minutes;sport=item.sport;offset=Math.max(0,Math.floor((Date.parse(day)-Date.parse(h.today))/86400000)-2);
+        day=item.date;minutes=item.minutes;sport=item.sport;offset=offsetFor(h,day);
         const r=field(h,item.resourceId);
         if(!r?.active||!r.sports.includes(sport)||!getSlots(h,r).includes(item.start)){
           h.render();h.toast("Disponibilità cambiata. Scegli un altro campo.");return;

@@ -11,7 +11,7 @@ import {renderAdmin,bindAdmin} from './admin.mjs';
 import {renderTeam,bindTeam} from './team.mjs';
 import {renderImport,bindImport} from './import.mjs';
 import {quote,slots} from './quotes.mjs';
-import {renderBook,bindBook,renderMine,bindMine,openShare,resetBooking,bookOffer} from './player.mjs';
+import {renderBook,bindBook,renderMine,bindMine,openShare,openPortalLink,resetBooking,bookOffer} from './player.mjs';
 import {renderSettings,bindSettings,renderAssistant,bindAssistant} from './manage.mjs';
 
 const $=q=>document.querySelector(q);
@@ -386,9 +386,13 @@ async function init(){
     }
     const wanted=h.single?centers[0].id:params.get("center")||(d.demo&&params.get('prova')?params.get('prova')+'-'+d.auth.id:localStorage.getItem(venueKey));
     const vista=params.get("vista");
+    // Capture the entry path before rendering replaces the URL with the current tab.
+    const portalEntry=h.single&&!h.staff&&location.pathname===publicEntry&&params.get('da')==='portale'&&
+      ['book','games'].includes(vista)&&!params.has('paid')&&!params.has('quota');
     if(h.single){
       const start=h.staff?(staffViews.includes(vista)?vista:'admin'):params.has('paid')?'mine':publicViews.includes(vista)?vista:'book';
       await selectCenter(wanted,start);
+      if(portalEntry&&!signal.aborted&&selected===wanted)openPortalLink(h,params,root);
     }else{
       await selectCenter(centers.find(x=>x.id===wanted)?.id||centers[0].id,params.has("paid")?"mine":["games","board","food","bgt","partner","admin","network","studio","finance","kitchen","settings","team","assistant","import",...(d.auth.id?["mine","account"]:[])].includes(vista)?vista:"book");
     }
@@ -397,7 +401,7 @@ async function init(){
       const item=[...root.querySelectorAll("[data-st-id]")].find(el=>el.dataset.stId===id);
       if(item)item.scrollIntoView({block:"center"});else toast("Questa proposta non è più disponibile.");
     }
-    const pending=h.staff?null:JSON.parse(sessionStorage.getItem("ca-share")||"null");
+    const pending=h.staff||portalEntry?null:JSON.parse(sessionStorage.getItem("ca-share")||"null");
     const code=params.get("quota")||(pending?.center===selected?pending.code:null);
     if(!h.staff&&code&&wanted===selected){
       if(h.u.id)sessionStorage.removeItem("ca-share");
