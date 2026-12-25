@@ -65,11 +65,12 @@ function Agenda({fields,items,inspect}){
   })}</div>;
 }
 
-function Grid({fields,items,morning,create,inspect,closed,from,until,starts}){
+function Grid({fields,items,morning,create,inspect,closed,from,until,starts,zoom}){
   const first=morning||until<=960?from:Math.max(from,960);
   const slots=times.filter(t=>minute(t)>=first&&minute(t)<until);
-  return <div className="op-grid-scroll" role="region" aria-label="Calendario dei campi" tabIndex={0}>
-    <div className="op-grid" style={{gridTemplateColumns:"54px repeat("+fields.length+", minmax(152px, 1fr))"}}>
+  const percent=n=>100*n/(until-first)+"%";
+  return <div className={"op-grid-scroll "+(zoom?"op-zoom":"op-fit")} style={{"--rows":slots.length}} role="region" aria-label="Calendario dei campi" tabIndex={0}>
+    <div className="op-grid" style={{gridTemplateColumns:"var(--axis) repeat("+fields.length+",minmax(var(--court),1fr))"}}>
       <div className="op-axis"><strong>Ora</strong>{slots.map(t=><span key={t}>{t}</span>)}</div>
       {fields.map(f=>{
         const entries=items.filter(b=>b.resourceId===f.id);
@@ -83,10 +84,14 @@ function Grid({fields,items,morning,create,inspect,closed,from,until,starts}){
             {entries.map((b,i)=>{
               const top=Math.max(first,minute(b.start)),bottom=Math.min(until,minute(b.end));
               if(bottom<=top)return null;
-              const real=isBooking(b), position={top:(top-first)*2+"px",height:(bottom-top)*2+"px"};
-              return real?<button type="button" key={b.id} className={"op-slot"+(due(b)?"":" op-settled")} style={position} onClick={()=>inspect(b)}>
-                <span>{span(b)}</span><strong>{b.name}</strong><span>{due(b)?"Da pagare "+money(due(b)):"Pagato"}</span>
-              </button>:<div key={i} style={position} className="op-slot op-block"><span>{span(b)}</span>Non disponibile</div>;
+              const real=isBooking(b), position={top:percent(top-first),height:percent(bottom-top)};
+              const payment=due(b)?"Da pagare "+money(due(b)):"Pagato";
+              const label=[f.name,span(b),real?b.name:"Non disponibile",real?payment:""].filter(Boolean).join(" · ");
+              return real?<button type="button" key={b.id} className={"op-slot"+(due(b)?"":" op-settled")} title={label} aria-label={label} style={position} onClick={()=>inspect(b)}>
+                <span className="op-range">{span(b)}</span><strong>{b.name}</strong>
+                <span className="op-payment">{payment}</span>
+                <span className="op-mini-payment">{due(b)?money(due(b)):"Pagato"}</span>
+              </button>:<div key={i} style={position} className="op-slot op-block" title={label}><span className="op-range">{span(b)}</span><strong>Blocco</strong></div>;
             })}
           </div>
         </div>;
@@ -176,7 +181,8 @@ function PaymentForm({day,booking:b,busy,run,error,clear}){
 export default function Operatore({account}){
   const [day,setDay]=useState(null);
   const [filter,setFilter]=useState("");
-  const [grid,setGrid]=useState(false);
+  const [grid,setGrid]=useState(true);
+  const [zoom,setZoom]=useState(false);
   const [morning,setMorning]=useState(false);
   const [busy,setBusy]=useState(false);
   const [sheet,setSheet]=useState(null);
@@ -293,7 +299,7 @@ export default function Operatore({account}){
   }
   const formProps={day,busy,run,error,clear:()=>setError("")};
   const logo=<><img src={brand.mark} width="32" alt=""/><span>{brand.name}</span></>;
-  return <div className="op">
+  return <div className={grid?"op op-table":"op"}>
     <header><div className="op-wrap op-row">
       {account.desk?<div className="op-logo">{logo}</div>:<a className="op-logo" href="/" aria-label={brand.name+" home"}>{logo}</a>}
       <nav>{!account.desk&&<a href="/area?vista=centri">Centri</a>}
@@ -320,21 +326,32 @@ export default function Operatore({account}){
               <button type="button" disabled={busy} onClick={()=>select(day.today)}>Oggi</button>
             </div>
             <div className="op-switch" role="group" aria-label="Vista">
-              <button type="button" aria-pressed={!grid} onClick={()=>setGrid(false)}><Icon name="list"/>Agenda</button>
+              <button type="button" aria-pressed={!grid} onClick={()=>{setGrid(false);setZoom(false)}}><Icon name="list"/>Agenda</button>
               <button type="button" aria-pressed={grid} onClick={()=>setGrid(true)}><Icon name="calendar"/>Giornata</button>
               <button type="button" className="op-square" aria-label="Aggiorna giornata" disabled={busy} onClick={()=>select(day.date)}><Icon name="refresh"/></button>
             </div>
           </div>
-          <div className="op-chips" role="group" aria-label="Filtra per campo">
+          {!grid&&<div className="op-chips" role="group" aria-label="Filtra per campo">
             <button type="button" aria-pressed={!filter} onClick={()=>setFilter("")}>Tutti i campi</button>
             {day.resources.map(f=><button type="button" key={f.id} aria-pressed={filter===f.id} onClick={()=>setFilter(f.id)}>{f.name}</button>)}
-          </div>
+          </div>}
           {day.closure&&<p className="op-closed"><strong>Centro chiuso</strong> · {day.closure}</p>}
+          <div className={grid?"op-table-tools":undefined}>
+          {grid&&<select aria-label="Filtra per campo" value={filter} onChange={e=>{setFilter(e.target.value);setZoom(false)}}>
+            <option value="">Tutti i campi</option>
+            {day.resources.map(f=><option key={f.id} value={f.id}>{f.name}</option>)}
+          </select>}
           {from<960&&until>960&&<button type="button" className="op-morning" aria-expanded={morning} onClick={()=>setMorning(!morning)}>
-            <Icon name="sun"/><strong>Mattina</strong> {hour(from)}–16:00
+            <Icon name="sun"/><strong>Mattina</strong> {!grid&&hour(from)+"–16:00"}
             <Icon name={morning?"minus":"plus"}/>
           </button>}
-          {grid&&fields.length?<Grid {...{fields,items,morning,create,inspect,from,until,starts}} closed={!!day.closure||busy}/>:<>
+          {grid&&<button type="button" className="op-scale" onClick={()=>setZoom(!zoom)} aria-label={zoom?"Adatta":"Ingrandisci"}>
+            <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true">
+              <circle cx="10" cy="10" r="7"/><path d="m15 15 6 6M7 10h6"/>{!zoom&&<path d="M10 7v6"/>}
+            </svg>{zoom?"Adatta":"Ingrandisci"}
+          </button>}
+          </div>
+          {grid&&fields.length?<Grid {...{fields,items,morning,create,inspect,from,until,starts,zoom}} closed={!!day.closure||busy}/>:<>
             {morning&&until>960&&from<960&&<Agenda fields={fields} items={early} inspect={inspect}/>}
             <h2 className="op-late">Dalle {hour(until<=960?from:Math.max(from,960))} alle {hour(until)}</h2>
             <Agenda fields={fields} items={until<=960?early:late} inspect={inspect}/>
