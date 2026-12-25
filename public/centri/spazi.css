@@ -1,0 +1,16 @@
+.sz-root{overflow-wrap:anywhere}
+.sz-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(224px,100%),1fr));align-items:end;gap:14px}
+.sz-grid .tick{padding:10px 0}
+.sz-root summary{cursor:pointer;font-weight:650;color:var(--blue)}
+.sz-label{font-size:.87rem;background:var(--soft);border-radius:8px;padding:5px 9px}
+.sz-times{display:grid;grid-template-columns:repeat(auto-fit,minmax(82px,1fr));gap:7px}
+details .sz-times{margin-top:12px}
+#courts .sz-times .btn{display:grid;gap:4px;padding:10px 5px;text-align:center;background:var(--soft);color:var(--blue)}
+#courts .sz-times .btn:hover{border-color:var(--blue)}
+.sz-times .btn small{color:var(--ink);font-size:.87rem}
+#sz-items{scroll-margin:90px 0}
+.sz-gifts{padding:0;list-style:none;margin:0}
+.sz-gifts li{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;padding:14px 0;border-bottom:1px solid var(--line)}
+.sz-code{font-variant-numeric:tabular-nums;letter-spacing:.04em}
+@media(max-width:570px){.sz-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:12px 8px}.sz-grid label,.sz-grid select,.sz-grid input{min-width:0}.sz-grid label{font-size:.88rem}}
+@media(max-width:345px){.sz-grid{grid-template-columns:minmax(0,1fr)}}

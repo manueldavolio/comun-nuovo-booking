@@ -244,6 +244,7 @@ function mgExamples(h) {
 export function renderAssistant(h){
   if(!h.isStaff)return '';
   return `<div id="mg-assistant" class="mg mg-stack">
+    ${h.c.analisi&&(h.lab||h.rete)?'<button data-nav="analisi" class="btn primary">Analisi del centro e simulatore</button>':""}
     ${mgHead(h,'Assistente')}
     <div class="mg-grid mg-ask">
       <section class="mg-box">

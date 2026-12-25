@@ -215,6 +215,7 @@ export default function Portal({initial,preview}) {
           {preview&&<span className="tp-pre"><i/>Anteprima privata</span>}
           <h1>Il tuo campo,<br/><em>a un tap.</em></h1>
           <p>Prenota un campo o unisciti a una partita vicino a te.</p>
+          {preview&&<div className="tp-play-now"><a href="/gioca/area?vista=stasera"><Icon name="bolt"/>Stasera gioco</a><a href="/gioca/area?vista=lastminute"><Icon name="flame"/>Last Minute</a></div>}
         </div>
       </div>
     </div>
@@ -260,7 +261,7 @@ export default function Portal({initial,preview}) {
           </div>
           <aside>
             <Matches venues={venues} preview={preview} open={()=>setModal("open")}/>
-            {preview&&<a href="/gioca/prova" className="tp-manager"><span className="tp-sport"><Icon name="trophy" size={22}/></span><span>Prova Tap&amp;Play<small>Chat, ranking e Academy</small></span><Icon name="chevronRight" size={18}/></a>}
+            {preview&&<a href="/gioca/prova" className="tp-manager"><span className="tp-sport"><Icon name="trophy" size={22}/></span><span>Prova Tap&amp;Play<small>Amichevoli, League e Academy</small></span><Icon name="chevronRight" size={18}/></a>}
             <button className="tp-manager" onClick={showHost}><span className="tp-sport"><Icon name="bank" size={22}/></span><span>Gestisci un centro?<small>Proponi la tua struttura</small></span><Icon name="chevronRight" size={18}/></button>
           </aside>
         </>}

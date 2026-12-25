@@ -1,10 +1,11 @@
 "use client";
 import {useEffect,useRef,useState} from "react";
+import {makeQR,scanQR} from "../qr";
 import {laboratorio} from "../../../lib/portale/prova.mjs";
 import {brand} from "../brand.mjs";
 import "./prova.css";
 
-const styles = ["base","admin","games","team","manage","network","onboard","food","studio","finance","community","sport","academy"];
+const styles = ["base","admin","spazi","club","passaporto","servizi","analisi","richieste","scopri","stasera","sfide","lastminute","games","team","manage","network","onboard","food","studio","finance","community","sport","academy"];
 const users = [["gestore","Gestore"],["alex","Alex"],["sam","Sam"]];
 const when = date => new Date(date+"T12:00Z").toLocaleDateString("it-IT",{day:"numeric",month:"long"});
 export default function Prova(){
@@ -24,7 +25,7 @@ export default function Prova(){
       blank(!data.archivi().length);
       select(new URLSearchParams(location.search).get("center")||"");
       window.courtsAuth={
-        single:false, token:async()=>"", logout:async()=>data.cambia("gestore"),
+        single:false, makeQR,scanQR,token:async()=>"", logout:async()=>data.cambia("gestore"),
         prova: async input=>{
           const response=await data.esegui(input);
           if(response.ok && input.action.type==="newCenter") blank(false);
@@ -61,7 +62,7 @@ export default function Prova(){
     busy(true);
     try{
       const {centerId}=await lab.current.esempio(true);
-      go("gestore",centerId,"academy");
+      go("gestore",centerId,"scopri");
     }catch(e){fail(e.message);busy(false)}
   }
   return <>
@@ -85,10 +86,10 @@ export default function Prova(){
     </section>
     {empty&&who==="gestore"&&<section className="lab-setup">
       <span>INIZIA DA QUI</span><h1>Prova il tuo centro</h1>
-      <p>Trovi tre campi, un corso di tennis e una partita di calcetto. Passa da Alex a Sam per provare la chat. Puoi anche registrare un centro da zero.</p>
+      <p>Prova tre campi, una partita a cui manca un portiere, una League e i corsi. Cambia tra Gestore, Alex e Sam per vedere cosa succede.</p>
       <div><button disabled={loading} onClick={example}>{loading?"Preparo i campi…":"Crea centro di esempio"}</button></div>
     </section>}
-    {!empty&&sample&&<p className="lab-info">Promo del {sample}. {who==="gestore"?"Passa ad Alex e apri Community per provare la chat.":"Apri Community per la chat o Academy per il corso di tennis."}</p>}
+    {!empty&&sample&&<p className="lab-info">Promo del {sample}. {who==="gestore"?"Passa a Sam e apri Amichevoli e League per proporre una sfida.":"Apri Stasera gioco per cercare un portiere."}</p>}
     <div id="courts" data-lab="" data-player={who!=="gestore"?"yes":"no"}>
       <main className="ca-main" role="status">Apro la prova…</main>
     </div>

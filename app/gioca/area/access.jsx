@@ -1,10 +1,12 @@
 "use client";
 import {useEffect,useState} from "react";
 import {createClient} from "@supabase/supabase-js";
+import {calendar} from "./calendar";
+import {makeQR,scanQR} from "../qr";
 import {pushDevice} from "./device";
 import "./area.css";
 
-const styles=["base","admin","games","team","manage","network","onboard","food","studio","finance","sport","academy","community"];
+const styles=["base","admin","spazi","club","passaporto","servizi","analisi","richieste","scopri","stasera","sfide","lastminute","games","team","manage","network","onboard","food","studio","finance","sport","academy","community"];
 let auth;
 function accounts(){
   if(!auth)auth=createClient(process.env.NEXT_PUBLIC_SUPABASE_URL,process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY,
@@ -20,7 +22,7 @@ function Courts({user}){
       localStorage.removeItem("tp-venue");
       location.replace("/gioca/area");
     };
-    window.courtsAuth={single:false,token,logout,device:enabled=>pushDevice(enabled,token)};
+    window.courtsAuth={single:false,token,calendar,makeQR,scanQR,logout,device:enabled=>pushDevice(enabled,token)};
     const script=document.createElement("script");script.type="module";script.src="/centri/index.mjs";
     script.onload=()=>window.dispatchEvent(new Event("start-centri"));
     script.onerror=()=>{const main=document.querySelector("#courts main");if(main)main.textContent="Ricarica la pagina per aprire il calendario."};

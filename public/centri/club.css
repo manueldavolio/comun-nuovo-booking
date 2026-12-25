@@ -1,0 +1,14 @@
+#cl-root{gap:20px;overflow-wrap:anywhere}
+#cl-root h2+p,#cl-root .cl-grid p{margin:5px 0 0;color:var(--muted)}
+#cl-root .cl-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(345px,100%),1fr));gap:16px;align-items:start}
+#cl-root .cl-grid h3{font-size:1.26rem}
+#cl-root .cl-cat{font-size:.9rem;color:var(--blue)}
+#cl-root .btn{min-height:44px}
+#cl-root .cl-admin{padding-top:14px;border-top:1px solid var(--line)}
+#cl-root .cl-code,.ca-modal .cl-summary{background:var(--soft);border-radius:14px;padding:13px;font-variant-numeric:tabular-nums}
+#cl-root .cl-code strong{font:700 clamp(15px,4.7vw,22px)/1.5 ui-monospace,monospace;letter-spacing:.045em}
+@media(max-width:500px){
+ #cl-root .card{padding:16px}
+ #cl-root .row .btn{flex-grow:1;padding-inline:10px}
+ #cl-root .cl-grid{gap:12px}
+}

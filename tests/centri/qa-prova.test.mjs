@@ -103,7 +103,8 @@ test('Percorso di esempio completo con chat, corso e due giocatori',async()=>{
   const owner=await view("gestore");
   assert.equal(owner.sport.cancelHours,6);
   assert.equal(owner.community.rooms.length,0);
-  assert.equal(owner.academy.courses.length,1);
+  assert.equal(owner.academy.courses.length,2);
+  assert.ok(owner.academy.courses.some(c=>c.individual));
   assert.equal((await view("sam")).community.rooms[0].messages.length,1);
   assert.match((await view("alex")).community.rooms[0].messages[0].text,/pallone/);
 });

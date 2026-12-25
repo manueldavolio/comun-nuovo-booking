@@ -1,0 +1,18 @@
+.an-root{overflow-wrap:anywhere}
+.an-grid{display:grid;grid-template-columns:minmax(320px,.9fr) minmax(0,1.3fr);gap:18px;align-items:start}
+.an-figures{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.an-figures>div{border:1px solid var(--line);border-radius:14px;background:var(--soft);display:grid;align-content:space-between;gap:8px;padding:14px}
+.an-figures b{font-size:clamp(1rem,2.4vw,1.45rem);letter-spacing:-.04em}
+.an-presets,.an-chart{display:grid;gap:9px}
+#courts .an-presets button{display:grid;gap:5px;text-align:left;border-radius:12px;padding:12px 14px;background:var(--soft);border:1px solid transparent}
+#courts .an-presets button:hover,#courts .an-presets button:focus-visible{border-color:var(--blue)}
+.an-presets b,.an-status{color:var(--blue)}
+.an-chart>div{display:grid;grid-template-columns:54px minmax(0,1fr) minmax(66px,max-content);gap:10px;align-items:center;font-size:.86rem;font-variant-numeric:tabular-nums}
+.an-chart b{text-align:right}
+.an-chart div>div{background:var(--soft);height:12px;border-radius:6px;overflow:hidden}
+.an-chart i{display:block;background:var(--blue);height:100%;border-radius:6px}
+.an-list{list-style:none;padding:0;margin:0}
+.an-list li{padding:10px 0;border-top:1px solid var(--line)}
+#an-answer,.an-status{scroll-margin:100px 0}
+@media(max-width:770px){.an-grid{grid-template-columns:minmax(0,1fr);gap:12px}.an-figures>div{padding:11px}}
+@media(max-width:400px){.an-root .fields{gap:7px}.an-chart>div{gap:7px;font-size:.8rem}}

@@ -1,3 +1,14 @@
+import {renderSpazi,bindSpazi} from './spazi.mjs';
+import {renderClub,bindClub} from './club.mjs';
+import {renderPassaporto,bindPassaporto} from './passaporto.mjs';
+import {renderServizi,bindServizi} from './servizi.mjs';
+import {renderAnalisi,bindAnalisi} from './analisi.mjs';
+import {renderRichieste,bindRichieste} from './richieste.mjs';
+import {shortcuts} from "./scopri.mjs";
+import {renderScopri,bindScopri} from './scopri.mjs';
+import {renderStasera,bindStasera} from './stasera.mjs';
+import {renderSfide,bindSfide} from './sfide.mjs';
+import {renderLastminute,bindLastminute} from './lastminute.mjs';
 import {renderCommunity,bindCommunity} from './community.mjs';
 import {renderSport,bindSport} from './sport.mjs';
 import {renderAcademy,bindAcademy} from './academy.mjs';
@@ -68,6 +79,7 @@ function sessionUrl(vista){
   return url.href;
 }
 function sections(host,staff=false){
+  if(host.rete||host.lab)return shortcuts(host,staff);
   if(!host.single)return launchpad(host,staff);
   const links=staff?
     [['assistant','sparkles','Assistente'],['import','download','Importa BGT'],['settings','settings','Centro']]:
@@ -200,7 +212,7 @@ async function run(action){
   finally{busy=false}
 }
 async function reload(force=false){
-  if(!selected||!force&&(busy||document.hidden||$("dialog[open]")||["academy","sport","settings","assistant","import","team","network","kitchen","finance","studio","food","bgt"].includes(tab)))return;
+  if(!selected||!force&&(busy||document.hidden||$("dialog[open]")||["scopri","spazi","passaporto","club","servizi","analisi","richieste","sfide","academy","sport","settings","assistant","import","team","network","kitchen","finance","studio","food","bgt"].includes(tab)))return;
   const id=selected,rev=version,d=await api({type:"get"});
   if(id===selected&&rev===version&&(force||(!busy&&!$("dialog[open]")))){
     const changed=d.revision!==rev||d.time!==h.time||d.u.role!==h.u.role||d.u.id!==h.u.id;
@@ -319,17 +331,18 @@ function render(){
   if(!root||!current)return;
   stopHours();
   const panels=["admin","settings","assistant","import","studio","network","finance","kitchen"];
+  if(tab==="analisi"&&!current.analisi)tab="scopri";
   if(!h.isStaff&&panels.includes(tab)&&!(tab==="network"&&h.director))tab="book";
   if(tab==="finance"&&!current.finance||tab==="food"&&!current.food?.enabled||h.single&&tab==='kitchen'&&!current.food)tab=h.staff?'admin':'book';
   history.replaceState(null,"",sessionUrl(tab));
   h.tab=tab;
   const admin=panels.includes(tab);
-  const nav=h.single?singleNav():[["book","calendar","Prenota"],["mine","ticket","Prenotazioni"],["team","users","Squadre"],...(h.isStaff?[["admin","brief","Gestione"]]:[]),["account","user","Profilo"]];
+  const nav=h.single?singleNav():[["book","calendar","Prenota"],["mine","ticket","Prenotazioni"],(h.lab||h.rete)?["scopri","menu","Servizi"]:["team","users","Squadre"],...(h.isStaff?[["admin","brief","Gestione"]]:[]),["account","user","Profilo"]];
   const activeTab=admin&&(!h.single||!nav.some(([key])=>key===tab))?"admin":tab;
   const tabs=nav.map(([key,i,label])=>`<button class="${key===activeTab?"active":""}" ${key===activeTab?'aria-current="page"':''} data-nav="${key}">${icon(i)}${label}</button>`).join("");
   const theme=document.documentElement.dataset.theme==="dark";
   document.documentElement.style.setProperty("--brand",current.color);
-  const renderers={community:renderCommunity,sport:renderSport,academy:renderAcademy,games:renderGames,board:renderStudio,studio:renderStudio,food:renderFood,kitchen:renderFood,finance:renderFinance,network:renderNetwork,bgt:renderNetwork,partner:renderNetwork,book:renderBook,mine:renderMine,admin:renderAdmin,team:renderTeam,account:renderSettings,settings:renderSettings,assistant:renderAssistant,import:renderImport};
+  const renderers={spazi:renderSpazi,club:renderClub,passaporto:renderPassaporto,servizi:renderServizi,analisi:renderAnalisi,richieste:renderRichieste,scopri:renderScopri,stasera:renderStasera,sfide:renderSfide,lastminute:renderLastminute,community:renderCommunity,sport:renderSport,academy:renderAcademy,games:renderGames,board:renderStudio,studio:renderStudio,food:renderFood,kitchen:renderFood,finance:renderFinance,network:renderNetwork,bgt:renderNetwork,partner:renderNetwork,book:renderBook,mine:renderMine,admin:renderAdmin,team:renderTeam,account:renderSettings,settings:renderSettings,assistant:renderAssistant,import:renderImport};
   const unread=h.alertUnread;
   const switchPortal=h.staff?`<a class="ca-access" href="${guestEntry}">${icon('external',16)}Portale</a>`:
     `<a class="ca-access" href="${adminEntry}">${icon('shield',16)}Gestore</a>`;
@@ -341,10 +354,11 @@ function render(){
     <button class="square notification ${unread?"new":""}" data-nav="alerts" aria-label="Avvisi">${icon("bell")}</button>
     <button class="square profile" data-nav="account" aria-label="Profilo">${icon("user")}</button></div>
     </div></div>
-    <main class="ca-main ${tab==="book"?"booking-main":""}">${(admin||["community","sport","academy"].includes(tab))&&h.isStaff?sections(h,true):["community","sport","academy","games","food","board","bgt","partner"].includes(tab)||h.single&&tab==='team'?sections(h):""}
+    <main class="ca-main ${tab==="book"?"booking-main":""}">${tab==="scopri"?"":(admin||["scopri","stasera","sfide","lastminute","servizi","analisi","club","spazi","richieste","passaporto","community","sport","academy"].includes(tab))&&h.isStaff?sections(h,true):["scopri","stasera","sfide","lastminute","servizi","analisi","club","spazi","richieste","passaporto","community","sport","academy","games","food","board","bgt","partner"].includes(tab)||h.single&&tab==='team'?sections(h):""}
     ${rete&&h.isStaff&&current.application?`<p class="card" role="status"><b>${esc(({pending:"Verifica in corso",approved:"Centro approvato",rejected:"Correzioni richieste",suspended:"Centro sospeso"})[current.application.status])}</b> · ${esc(current.application.reason||(current.listed?"Visibile nel catalogo di prova.":"Centro privato. Controlla la visibilità in Portale."))}</p>`:""}
     ${["settings","studio"].includes(tab)?managerTools(h):""}
     ${h.guest&&tab==='mine'?guestNote():''}
+    ${(lab||rete)&&tab==="mine"?`<div class="row"><button class="btn" data-nav="servizi">Pass QR, calendario e maltempo</button>${current.food?.enabled?'<button class="btn" data-nav="club">Terzo tempo e pacchetti</button>':""}</div>`:""}
     ${h.staff&&tab==='account'?staffProfile():renderers[tab](h)}</main>
     <footer class="ca-footer">${h.single?'':`<div class="nt-partner">${isolated?office?'<a href="/">Torna alla prova</a>':'<a href="/?gestione=1">Gestione privata</a>':''}<button data-nav="partner">Partner · BGT &amp; ASI</button>${!h.isStaff&&h.director?'<button data-nav="network">Direzione rete</button>':''}</div>`}${lab?"Prova privata · Nessun addebito":h.demo?"Versione di prova · archivio separato · nessun addebito":office?"Gestione privata · archivio separato da Comun Nuovo":"Campi Aperti · Orari italiani"}</footer>
     <nav class="ca-nav ca-mobile">${tabs}</nav>`;
@@ -362,7 +376,7 @@ function render(){
     if(["mine","account"].includes(key)&&!h.u.id)return login();
     go(key);
   });
-  const binds={community:bindCommunity,sport:bindSport,academy:bindAcademy,games:bindGames,board:bindStudio,studio:bindStudio,food:bindFood,kitchen:bindFood,finance:bindFinance,network:bindNetwork,bgt:bindNetwork,partner:bindNetwork,book:bindBook,mine:bindMine,admin:bindAdmin,team:bindTeam,settings:bindSettings,account:bindSettings,assistant:bindAssistant,import:bindImport};
+  const binds={spazi:bindSpazi,club:bindClub,passaporto:bindPassaporto,servizi:bindServizi,analisi:bindAnalisi,richieste:bindRichieste,scopri:bindScopri,stasera:bindStasera,sfide:bindSfide,lastminute:bindLastminute,community:bindCommunity,sport:bindSport,academy:bindAcademy,games:bindGames,board:bindStudio,studio:bindStudio,food:bindFood,kitchen:bindFood,finance:bindFinance,network:bindNetwork,bgt:bindNetwork,partner:bindNetwork,book:bindBook,mine:bindMine,admin:bindAdmin,team:bindTeam,settings:bindSettings,account:bindSettings,assistant:bindAssistant,import:bindImport};
   bindManagerTools(h);binds[tab](h);
   if(tab==='bgt'&&isolated)bindHours(h);
   const strip=root.querySelector('.nt-links');
@@ -417,7 +431,7 @@ async function init(){
       await selectCenter(wanted,start);
       if(portalEntry&&!signal.aborted&&selected===wanted)openPortalLink(h,params,root);
     }else{
-      await selectCenter(centers.find(x=>x.id===wanted)?.id||centers[0].id,params.has("paid")?"mine":["community","sport","academy","games","board","food","bgt","partner","admin","network","studio","finance","kitchen","settings","team","assistant","import",...(d.auth.id?["mine","account"]:[])].includes(vista)?vista:"book");
+      await selectCenter(centers.find(x=>x.id===wanted)?.id||centers[0].id,params.has("paid")?"mine":["scopri","stasera","sfide","lastminute","servizi","analisi","club","spazi","richieste","passaporto","community","sport","academy","games","board","food","bgt","partner","admin","network","studio","finance","kitchen","settings","team","assistant","import",...(d.auth.id?["mine","account"]:[])].includes(vista)?vista:"book");
     }
     if(rete&&portalEntry&&!signal.aborted&&selected===wanted)openPortalLink(h,params,root);
     if(rete&&params.has("registra"))newCenter();

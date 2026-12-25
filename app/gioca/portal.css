@@ -180,3 +180,9 @@ body:has(.tp-sheet[open]){overflow:hidden}
 .tp .tp-times .tp-promo{color:#075b40;background:#e1faec;border-color:#95dab3;flex-basis:94px}
 .tp .tp-times .tp-promo small,.tp .tp-save{color:#075b40;font-weight:650}
 .tp .tp-times .tp-promo:hover,.tp .tp-times .tp-promo:hover small{color:white;background:#096548}
+
+.tp-play-now{display:flex;gap:9px;flex-wrap:wrap;margin-top:20px}
+.tp .tp-play-now a{display:inline-flex;align-items:center;gap:7px;min-height:44px;border-radius:14px;background:#102646d9;border:1px solid #ffffff44;color:white;padding:10px 18px;font-size:15px;font-weight:740;text-decoration:none}
+.tp .tp-play-now a:first-child{background:var(--lime);color:#07142d}
+.tp .tp-play-now a:hover{filter:brightness(.93)}
+@media(max-width:560px){.tp .tp-play-now a{font-size:14px;padding:8px 11px}.tp .tp-play-now{margin-top:15px}}

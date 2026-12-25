@@ -1,0 +1,124 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import {clubAction,clubView} from "../../lib/centri/club.mjs";
+import {seedFood,foodView,foodAction} from "../../lib/centri/food.mjs";
+import {availableTables,renderClub} from "../../public/centri/club.mjs";
+
+function setup(){
+  let seq=0;
+  const x={id:()=>"id-"+(++seq),today:"2027-01-03",time:"12:00",now:"2027-01-03T11:00:00Z"};
+  const u={role:"manager",id:"admin"},p={role:"player",id:"player-a",name:"Alex"},q={role:"player",id:"player-b",name:"Sam"},desk={id:"desk",role:"staff"};
+  const c={name:"Centro",members:[u,desk],bookings:[],notifications:[],closures:[],resources:[{id:"r",active:true,name:"Campo",sports:["Calcetto"]}]};
+  const b={id:"court",userId:p.id,resourceId:"r",sport:"Calcetto",date:"2027-01-08",start:"21:00",end:"22:00",status:"confirmed"};
+  c.bookings.push(b);seedFood(c,x);
+  const go=(user,cmd,d)=>clubAction(c,user,{type:"club."+cmd,...d},x);
+  const view=user=>clubView(c,user,x).club;
+  const h=user=>({u:user,c:{name:c.name,bookings:c.bookings,closures:c.closures,club:view(user),...foodView(c,user,x)},today:x.today,time:x.time,esc:v=>String(v).replaceAll("<","&lt;"),eur:n=>String(n)});
+  const pack=(kind="Terzo tempo")=>go(u,"package",{kind,title:"Pizza e limonata",menu:["m0","m4"]}).id;
+  const reserve={date:b.date,start:"22:00",bookingId:b.id,guests:4,phone:"00000000",expected:4140};
+  const partner=(data={})=>go(u,"partner",{kind:"ASD",name:"ASD di prova",benefit:"Prova di gruppo",until:b.date,...data}).id;
+  const join=(id,person=p)=>go(person,"activate",{code:view(u).partners.find(s=>s.id===id).invitation,consent:true});
+  return {x,c,b,u,p,q,desk,go,view,h,pack,reserve,partner,join};
+}
+
+test("Club · il terzo tempo prenota posti e prodotti reali del menu senza cambiare la partita",()=>{
+  const {c,b,p,q,go,h,pack,reserve}=setup();
+  const id=pack(),before=structuredClone(b);
+  assert.throws(()=>go(q,"reserve",{...reserve,id}));
+  assert.throws(()=>go(p,"reserve",{...reserve,id,start:"21:30"}));
+  assert.throws(()=>go(p,"reserve",{...reserve,id,expected:1}));
+  assert.throws(()=>go(p,"reserve",{...reserve,id,bookingId:""}));
+  assert.equal(c.food.reservations.length,0);
+  assert.deepEqual(availableTables(h(p),b.date,reserve.guests,b.end),[{start:"22:00",end:"23:30",left:40}]);
+  go(p,"reserve",{...reserve,id,items:[],desk:true,discount:100});
+  assert.deepEqual(b,before);
+  const r=c.food.reservations[0];
+  assert.equal(r.userId,p.id);
+  assert.equal(r.discount,10);
+  assert.equal(r.total,4140);
+  assert.deepEqual(r.items.map(i=>[i.id,i.qty]),[["m0",4],["m4",4]]);
+  assert.equal(h(q).c.food.reservations.length,0);
+  assert.equal(availableTables(h(p),b.date,37,b.end).length,0);
+  assert.throws(()=>go(p,"reserve",{...reserve,id}),/già associato/);
+});
+test("Club · feste e cene autonome rispettano disponibilità, orari, chiusure, variazioni del menu",()=>{
+  const {c,p,q,u,go,pack,reserve,view}=setup();
+  for(const kind of ["Festa","Cena di squadra","Aperitivo"])pack(kind);
+  const id=view(p).packages[0].id;
+  const data={...reserve,id,bookingId:"",expected:4600};
+  c.food.capacity=5;
+  c.closures.push({from:data.date,until:data.date});
+  assert.throws(()=>go(p,"reserve",data),/chiuso/);
+  c.closures=[];
+  assert.throws(()=>go(p,"reserve",{...data,start:"22:30"}),/orario/);
+  const r=go(p,"reserve",data);
+  assert.throws(()=>go(q,"reserve",data),/insufficienti/);
+  foodAction(c,p,{type:"food.status",id:r.id,status:"cancelled"},{today:"2027-01-03",time:"13:00",id:()=>"n",now:"2027-01-03T12:00:00Z"});
+  c.food.menu[0].price++;
+  assert.throws(()=>go(p,"reserve",data),/prezzo/);
+  c.food.menu[0].active=false;
+  assert.equal(view(p).packages.length,0);
+  assert.equal(view(u).packages[0].ready,false);
+  assert.throws(()=>go(p,"reserve",data),/menu/);
+});
+test("Club · stati, permessi, nessuna visibilità pubblica per soci e codici",()=>{
+  const {p,q,u,desk,go,partner,view,h}=setup();
+  for(const actor of [p,desk,{...q,role:"owner"}]){
+    assert.throws(()=>go(actor,"partner",{}),/riservata/);
+    assert.throws(()=>go(actor,"package",{}),/riservata/);
+  }
+  const id=partner({name:"<svg>"});
+  assert.equal(view(p).partners.length,0);
+  const code=view(u).partners[0].invitation;
+  assert.throws(()=>go(p,"activate",{code}),/conferma/);
+  go(u,"rotate",{id});
+  assert.throws(()=>go(p,"activate",{code,consent:true}));
+  const fresh=view(u).partners[0].invitation;
+  assert.notEqual(fresh,code);
+  go(p,"activate",{code:fresh,consent:true});
+  assert.throws(()=>go(p,"activate",{code:fresh,consent:true}),/già attiva/);
+  assert.doesNotMatch(JSON.stringify(view(p)),new RegExp(fresh));
+  assert.equal(view(q).partners.length,0);
+  assert.equal(view(desk).partners.length,0);
+  assert.doesNotMatch(renderClub(h(p)),/<svg>/);
+  assert.equal(view(u).partners[0].members,1);
+  assert.doesNotMatch(JSON.stringify(view(u)),/player-a/);
+});
+test("Club · riscatto monouso, associazione allo sponsor e validazione effettiva al banco",()=>{
+  const {p,q,u,desk,go,partner,view,join}=setup();
+  const sponsorId=partner({kind:"Sponsor",name:"Sponsor locale"}),id=partner({kind:"CRAL",sponsorId});
+  assert.equal(view(p).partners.length,1);
+  assert.throws(()=>go(p,"claim",{id,consent:true}));
+  join(id);
+  assert.equal(view(p).partners[1].sponsor,"Sponsor locale");
+  go(p,"claim",{id,consent:true});
+  const code=view(p).partners[1].code;
+  assert.ok(code);
+  for(const user of [u,q,desk])assert.doesNotMatch(JSON.stringify(view(user)),new RegExp(code));
+  assert.throws(()=>go(q,"verify",{code}));
+  go(u,"partnerToggle",{id:sponsorId});
+  assert.throws(()=>go(desk,"verify",{code}));
+  go(u,"partnerToggle",{id:sponsorId});
+  assert.equal(go(desk,"verify",{code}).id,id);
+  assert.throws(()=>go(desk,"redeem",{id,code}));
+  go(desk,"redeem",{id,code,confirm:true});
+  assert.equal(view(u).partners[1].uses,1);
+  assert.throws(()=>go(desk,"redeem",{id,code,confirm:true}));
+  go(p,"exit",{id});join(id);
+  assert.throws(()=>go(p,"claim",{id,consent:true}));
+});
+test("Club · sport aziendale, la disdetta del campo o l’uscita annullano il requisito",()=>{
+  const {p,q,desk,go,partner,b,view,join,x}=setup();
+  const id=partner({kind:"Azienda",sport:"Calcetto"});
+  join(id);join(id,q);
+  assert.throws(()=>go(q,"claim",{id,consent:true,bookingId:b.id}));
+  go(p,"claim",{id,bookingId:b.id,consent:true});
+  const code=view(p).partners[0].code;
+  b.status="cancelled";
+  assert.equal(view(p).partners[0].recheck,true);
+  assert.throws(()=>go(desk,"redeem",{id,code,confirm:true}));
+  b.status="confirmed";go(p,"exit",{id});
+  assert.throws(()=>go(desk,"verify",{code}));
+  x.today="2027-01-09";
+  assert.throws(()=>go(q,"claim",{id,consent:true,bookingId:b.id}));
+});

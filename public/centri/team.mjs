@@ -116,15 +116,25 @@ const teamPanel=(()=>{
       actions+=form("respond",`<input type="hidden" name="playerId" value="${e(p.id)}"><div class="tm-row">${!m.paused&&p.answer!=="yes"?'<button class="tm-button" value="yes">Presente</button>':""}${p.answer!=="no"?'<button class="tm-button tm-secondary" value="no">Assente</button>':""}</div>`,m.id);
     }
     const goals=m.score?.goals.find(g=>g.id===p.id)?.count||0;
-    return person(p,actions,`<small>${e(team(p.side)?.name)}${goals?" · "+goals+" gol":""}${p.id===m.score?.mvp?" · MVP":""}</small>`);
+    const assists=m.score?.assists?.find(g=>g.id===p.id)?.count||0;
+    return person(p,actions,`<small>${e(team(p.side)?.name)}${goals?" · "+goals+" gol":""}${assists?" · "+assists+" assist":""}${p.id===m.score?.mvp||m.score?.teamMvp?.includes(p.id)?" · MVP":""}</small>`);
   }
-  function result(m) {
-    const played=m.players.filter(p=>p.answer==="yes");
-    return fold(m.score?"Rettifica risultato":"Registra risultato",form("score",
-      pair(numeric("home","Casa",150,m.score?.home),numeric("away","Ospiti",150,m.score?.away))+
-      select("mvp","MVP",[["","Nessun MVP"],...played.map(p=>[p.id,p.name+" · "+team(p.side).name])],m.score?.mvp,false)+
-      played.map(p=>numeric("goals_"+p.id,"Gol · "+p.name+" ("+team(p.side).name+")",150,m.score?.goals.find(g=>g.id===p.id)?.count)).join("")+
-      submit("Salva risultato"),m.id));
+  function result(m,side=null) {
+    const played=m.players.filter(p=>p.answer==="yes"&&(!side||p.side===side));
+    const mvp=side?played.find(p=>m.score?.teamMvp?.includes(p.id))?.id:m.score?.mvp;
+    return fold(side?"Gol, assist e MVP della squadra":m.score?"Rettifica risultato":"Registra risultato",form(side?"stats":"score",
+      (side?"":pair(numeric("home","Casa",150,m.score?.home),numeric("away","Ospiti",150,m.score?.away)))+
+      select("mvp","MVP",[["","Nessun MVP"],...played.map(p=>[p.id,p.name+" · "+team(p.side).name])],mvp,false)+
+      played.map(p=>"<strong>"+e(p.name+" · "+team(p.side).name)+"</strong>"+pair(
+        numeric("goals_"+p.id,"Gol",150,m.score?.goals.find(g=>g.id===p.id)?.count),
+        numeric("assists_"+p.id,"Assist",150,m.score?.assists?.find(g=>g.id===p.id)?.count)
+      )).join("")+submit(side?"Salva statistiche":"Salva risultato"),m.id));
+  }
+  function scoring(m,t){
+    if(m.date+m.end>h.today+h.time)return "";
+    if(!h.c.sfide?.fixtures?.some(x=>x.matchId===m.id))return t.captain?result(m):"";
+    const side=t.captain?m.teamId:team(m.awayId)?.captain?m.awayId:null;
+    return !side?"":m.score?result(m,side):'<button data-nav="sfide" class="btn" type="button">Conferma in Sfide</button>';
   }
   function match(m) {
     const t=team(m.teamId);
@@ -137,7 +147,7 @@ const teamPanel=(()=>{
       <div>${m.players.filter(p=>p.mine).map(p=>attendance(m,p)).join("")}</div>
       ${m.players.some(p=>!p.mine)?fold("Convocati · "+present+" conferme",m.players.filter(p=>!p.mine).map(p=>attendance(m,p)).join("")):""}
       ${m.paused&&isFuture(m)?"<p>Centro chiuso in questa data. Le convocazioni sono sospese.</p>":t.captain&&isFuture(m)?options(m):""}
-      ${t.captain&&m.date+m.end<=h.today+h.time?result(m):""}`);
+      ${scoring(m,t)}`);
   }
   function mine() {
     if(!me) return profileStart();
@@ -198,7 +208,9 @@ const teamPanel=(()=>{
       }
       if(type==="services"){a.referee=data.has("referee");a.video=data.has("video")}
       if(type==="match"){a.playerIds=data.getAll("playerIds")}
-      if(type==="score") a.goals=Object.fromEntries([...data].filter(([k])=>k.startsWith("goals_")).map(([k,v])=>[k.slice(6),v]));
+      if(type==="score"||type==="stats")for(const key of ["goals","assists"]){
+        a[key]=Object.fromEntries([...data].filter(([k])=>k.startsWith(key+"_")).map(([k,v])=>[k.slice(key.length+1),v]));
+      }
       if(type==="respond") a.answer=ev.submitter?.value;
       if(type==="match"||type==="add") a.teamId=id;
       else if(id) a.matchId=id;

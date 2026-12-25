@@ -7,7 +7,7 @@ const active=s=>live===s&&scope(s.h)===s.id;
 const system=()=>typeof Notification!=='undefined'&&typeof Notification.requestPermission==='function'&&window.isSecureContext;
 const devices=s=>saved(s.id+':device',{});
 const shortDate=at=>new Date(at).toLocaleString('it-IT',{timeZone:'Europe/Rome',dateStyle:'short',timeStyle:'short'});
-const labels={games:'Partite aperte',bookings:'Le tue prenotazioni',staff:'Gestione centro'};
+const labels={lastminute:'Last Minute',games:'Partite aperte',bookings:'Le tue prenotazioni',staff:'Gestione centro'};
 const historyKey=s=>s.id+':center:'+s.h.c.id;
 function mark(s){
   if(!active(s))return;
@@ -87,7 +87,7 @@ function show(s,form,data){
     (items.length?items.map((n,i)=>`<div class="notice stack"><div>
       <small>${n.read?'':'Nuovo · '}${e(labels[n.category])} · ${e(n.center)}</small>
       <b>${e(n.text)}</b><small>${shortDate(n.at)}</small></div>
-      <div>${button('item'+i,n.tab==='academy'?'Apri Academy':n.tab==='games'?'Vedi le partite':n.tab==='admin'?'Apri agenda':n.tab==='board'?'Vai alla bacheca':'Vedi prenotazioni')}</div></div>`).join(''):
+      <div>${button('item'+i,n.tab==='lastminute'?'Vedi le offerte':n.tab==='stasera'?'Stasera gioco':n.tab==='sfide'?'Apri le sfide':n.tab==='richieste'?'Apri Cerco campo':n.tab==='club'?'Apri il club':n.tab==='servizi'?'Apri i servizi':n.tab==='academy'?'Apri Academy':n.tab==='games'?'Vedi le partite':n.tab==='admin'?'Apri agenda':n.tab==='board'?'Vai alla bacheca':'Vedi prenotazioni')}</div></div>`).join(''):
       '<p>Nessun nuovo avviso.</p>')+
     (retained.length?`<h3>Storico · ${e(h.c.name)}</h3>`+retained.map(n=>`<div class="notice"><b>${e(n.text)}</b><small>${shortDate(n.at)}</small></div>`).join(''):'');
   items.forEach((n,i)=>{
@@ -135,25 +135,26 @@ export async function alertSettings(h){
   const sports=unique([...h.centers.flatMap(c=>c.sports||[]),p.sport]);
   const staff=h.centers.some(c=>['owner','manager','staff'].includes(c.role));
   const tick=(key,title,desc)=>`<div><label class="tick"><input type="checkbox" name="${key}" ${p[key]?'checked':''}>${title}</label><small>${desc}</small></div>`;
-  const device=devices(s),allowed=system()&&Notification.permission!=='denied';
+  const device=devices(s),allowed=!h.lab&&system()&&Notification.permission!=='denied';
   const f=h.modal('Preferenze notifiche',`
     <p>Ricevi gli avvisi nella campanella di Campi Aperti. Lo storico del centro rimane disponibile.</p>
     ${staff?tick('staff','Centri che gestisco','Nuove prenotazioni, variazioni, disdette e richieste allo staff.'):''}
     ${tick('bookings','Le mie prenotazioni','Conferme, modifiche, promemoria e aggiornamenti sulle iscrizioni.')}
     ${tick('games','Partite aperte in zona','Quando manca un giocatore o si libera un posto.')}
+    ${h.lab||h.rete?tick('lastminute','Offerte Last Minute','Orari a prezzo ridotto nei comuni scelti, finché ci sono posti.'):''}
     <div class="card stack" data-area>
       <b>Comuni di interesse</b>
       <div style="max-height:23vh;overflow:auto;display:grid;gap:8px">${cities.map(c=>`<label class="tick"><input type="checkbox" name="cities" value="${e(c)}" ${(p.cities.length?p.cities.includes(c):c===h.c.city)?'checked':''}>${e(c)}</label>`).join('')}</div>
       <label>Sport<select name="sport"><option value="">Tutti gli sport</option>${sports.map(s=>`<option value="${e(s)}" ${s===p.sport?'selected':''}>${e(s)}</option>`).join('')}</select></label>
     </div>
     <div><label class="tick"><input type="checkbox" name="device" ${allowed?'':'disabled'} ${allowed&&device.enabled&&Notification.permission==='granted'?'checked':''}> Avvisi su questo dispositivo</label>
-    <small>${allowed?'Serve il permesso del browser.':system()?'Consenso negato. Puoi riattivarlo nelle impostazioni del browser.':'Questo browser non supporta gli avvisi di sistema.'} ${h.rete?"Puoi ricevere avvisi anche a sito chiuso. Su iPhone aggiungi prima l’app alla schermata Home.":"Gli avvisi del dispositivo funzionano con l’app aperta."} Al rientro trovi le novità nella campanella.</small></div>
+    <small>${allowed?'Serve il permesso del browser.':h.lab?'Questa prova utilizza solo gli avvisi nella campanella.':system()?'Consenso negato. Puoi riattivarlo nelle impostazioni del browser.':'Questo browser non supporta gli avvisi di sistema.'} ${h.rete?"Puoi ricevere avvisi anche a sito chiuso. Su iPhone aggiungi prima l’app alla schermata Home.":"Gli avvisi del dispositivo funzionano con l’app aperta."} Al rientro trovi le novità nella campanella.</small></div>
     <button class="btn primary" type="submit">Salva preferenze</button>`,async (values,form)=>{
       if(!active(s))throw Error('Riapri le preferenze con il tuo account.');
-      const prefs={staff:staff&&!!values.staff,bookings:!!values.bookings,games:!!values.games,
+      const prefs={staff:staff&&!!values.staff,bookings:!!values.bookings,games:!!values.games,lastminute:!!values.lastminute,
         cities:new FormData(form).getAll('cities'),sport:values.sport||''};
-      if(prefs.games&&(!prefs.cities.length||prefs.cities.length>20))throw Error('Seleziona da 1 a 20 comuni.');
-      if(values.device&&!prefs.staff&&!prefs.bookings&&!prefs.games)throw Error('Seleziona almeno un tipo di avviso.');
+      if((prefs.games||prefs.lastminute)&&(!prefs.cities.length||prefs.cities.length>20))throw Error('Seleziona da 1 a 20 comuni.');
+      if(values.device&&!prefs.staff&&!prefs.bookings&&!prefs.games&&!prefs.lastminute)throw Error('Seleziona almeno un tipo di avviso.');
       let enabled=false;
       s.saving=true;
       try{
@@ -173,6 +174,7 @@ export async function alertSettings(h){
         return false;
       }finally{s.saving=false}
     });
-  const update=()=>{f.querySelector('[data-area]').hidden=!f.elements.namedItem('games').checked};
+  const update=()=>{f.querySelector('[data-area]').hidden=!f.elements.namedItem('games').checked&&!f.elements.namedItem('lastminute')?.checked};
+  if(f.elements.namedItem('lastminute'))f.elements.namedItem('lastminute').onchange=update;
   f.elements.namedItem('games').onchange=update;update();
 }

@@ -1,0 +1,20 @@
+#courts .xp-shortcuts{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:5px;padding:5px;margin:0 0 18px;border:1px solid var(--line);border-radius:16px;background:var(--paper)}
+#courts .xp-shortcuts button{display:flex;align-items:center;justify-content:center;gap:6px;border-radius:11px;font-size:14px;font-weight:690;padding:11px 6px;min-height:44px;color:var(--ink);line-height:1.2}
+#courts .xp-shortcuts button svg{color:var(--blue);flex:none}
+#courts .xp-shortcuts button:hover,#courts .xp-shortcuts [aria-current]{background:var(--soft);box-shadow:inset 0 0 0 1px var(--blue)}
+#courts .xp-shortcuts [data-nav=stasera],#courts .xp-home [data-nav=stasera]{background:#0b1d3c;color:#fff}
+#courts .xp-shortcuts [data-nav=stasera] svg,#courts .xp-home [data-nav=stasera] small{color:#cbfb46}
+#courts .xp-shortcuts [data-nav=scopri]{background:var(--soft);color:var(--blue)}
+#courts .xp-over{color:var(--blue);font-size:13px;font-weight:800}
+#courts .xp-search{display:flex;align-items:center;gap:10px;padding:0 16px;border:1px solid var(--line);background:var(--paper);border-radius:14px;margin:15px 0}
+#courts .xp-search input{border:none;background:none;width:100%;margin:0}
+#courts .xp-home section{margin:22px 0}
+#courts .xp-home section h2{margin-bottom:10px}
+#courts .xp-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,310px),1fr));gap:10px}
+#courts .xp-grid button{border:1px solid var(--line);border-radius:16px;background:var(--paper);color:var(--ink);padding:16px;display:grid;grid-template-columns:42px 1fr 15px;align-items:center;gap:11px;text-align:left}
+#courts .xp-grid button:hover{border-color:var(--blue)}
+#courts .xp-grid button i{border-radius:12px;background:var(--soft);color:var(--blue);display:grid;place-items:center;height:42px}
+#courts .xp-grid small{display:block;color:var(--muted);margin-top:4px;font-size:13px}
+#courts .xp-home [hidden]{display:none}
+@media(max-width:950px){#courts .xp-shortcuts{grid-template-columns:repeat(3,minmax(0,1fr))}}
+@media(max-width:560px){#courts .xp-shortcuts{grid-template-columns:repeat(2,minmax(0,1fr))}#courts .xp-shortcuts button{justify-content:flex-start;padding:8px;font-size:13px;text-align:left}}

@@ -1,0 +1,96 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import {center,actor,context,execute,view} from "../../lib/centri/tapplay.mjs";
+import {passaportoView,passaportoAction} from "../../lib/centri/passaporto.mjs";
+import {renderPassaporto} from "../../public/centri/passaporto.mjs";
+
+function setup(){
+  const ctx=context(new Date("2027-01-03T11:00:00Z"));
+  const owner={id:"direzione",name:"Direzione"},alex={id:"profilo-segreto",name:"Alex"},sam={id:"profilo-sam",name:"Sam"},luca={id:"profilo-luca",name:"Luca"};
+  const c=center(owner,{name:"Test",city:"Bergamo",portal:{fields:[{name:"Blu",indoor:true,rates:[{sport:"Calcetto",price:6000}]}]}},ctx);
+  const read=u=>passaportoView(c,actor(c,u),ctx).passaporto;
+  const run=(u,type,x={})=>execute(c,u,{type,...x},ctx);
+  const pass=(u,type,x)=>passaportoAction(c,actor(c,u),{type:"passaporto."+type,...x},ctx);
+  const now=d=>Object.assign(ctx,context(new Date(d+"T21:15:00Z")));
+  const create=(u,name)=>run(u,"sfide.createTeam",{name,level:2,sport:"Calcetto",alias:u.name}).id;
+  const home=create(alex,"Rossi"),away=create(sam,"<Blu>");
+  const team=c.teams[0];
+  const p=team.roster[0].id,q=c.teams[1].roster[0].id;
+  const date="2027-01-04";
+  const simple=()=>{
+    run(alex,"team.add",{teamId:home,name:"Ospite da nascondere",role:"Giocatore"});
+    const bookingId=run(alex,"book",{resourceId:c.resources[0].id,date,sport:"Calcetto",start:"19:00",end:"20:00",phone:"00000000"}).id;
+    const matchId=run(alex,"team.match",{bookingId,teamId:home,capacity:5}).id;
+    now(date);
+    return {matchId,bookingId};
+  };
+  return {c,owner,alex,sam,luca,ctx,read,run,pass,home,away,team,p,q,date,now,simple};
+}
+test("Passaporto · visibile solo al titolare, traguardi mensili privati, niente profili familiari",()=>{
+  const {c,alex,sam,read,pass,run,p,simple,now}=setup();
+  const {matchId}=simple();
+  c.academy={family:[{id:"bimbo",owner:alex.id,alias:"Alias privato"}],courses:[]};
+  pass(alex,"goal",{metric:"assists",target:1});
+  assert.equal(read(sam).goal,null);
+  assert.throws(()=>pass(alex,"goal",{metric:"qualsiasi",target:1}));
+  assert.throws(()=>pass(alex,"goal",{metric:"goals",target:-2}));
+  assert.equal(read({id:"ospite-1"}),null);
+  assert.equal(read(null),null);
+  run(alex,"team.score",{matchId,home:3,away:1,mvp:p,goals:{[p]:2},assists:{[p]:1}});
+  const profile=read(alex);
+  assert.deepEqual(profile.stats,{played:1,wins:1,draws:0,losses:0,goals:2,assists:1,mvp:1});
+  assert.ok(profile.badges.find(b=>b.metric==="target").earned);
+  assert.doesNotMatch(JSON.stringify(profile),/Ospite da nascondere|profilo-segreto|00000000|Alias privato/);
+  now("2027-02-01");
+  assert.equal(read(alex).goal.value,0);
+  assert.equal(read(alex).stats.played,1);
+  pass(alex,"remove");
+  assert.equal(read(alex).goal,null);
+});
+test("Passaporto · correzioni, assenze e annullamenti correggono lo storico senza duplicarlo",()=>{
+  const {c,owner,alex,read,run,p,simple}=setup();
+  const {matchId,bookingId}=simple();
+  const score={matchId,home:2,away:1,mvp:p,goals:{[p]:2}};
+  assert.throws(()=>run(alex,"team.score",{...score,assists:{[p]:1}}));
+  run(alex,"team.score",score);
+  run(alex,"team.score",{...score,home:1,goals:{},assists:{[p]:1}});
+  assert.equal(read(alex).stats.goals,0);
+  assert.equal(read(alex).stats.draws,1);
+  assert.equal(read(alex).stats.played,1);
+  run(owner,"sport.attendance",{bookingId,key:"booking",state:"absent"});
+  assert.equal(read(alex).stats.played,0);
+  run(owner,"sport.attendance",{bookingId,key:"booking",state:"present"});
+  assert.equal(read(alex).history[0].presence,true);
+  c.bookings[0].status="cancelled";
+  assert.equal(read(alex).history.length,0);
+});
+test("League · statistiche di ciascun capitano isolate dal punteggio e trofeo legato alla partecipazione",()=>{
+  const {c,owner,alex,sam,luca,ctx,read,run,home,away,p,q,date,now}=setup();
+  const seasonId=run(owner,"sfide.season",{title:"Trofeo di prova",from:ctx.today,until:date,sport:"Calcetto",capacity:5}).id;
+  const openId=run(alex,"sfide.open",{date,from:"17:00",until:"18:00",minutes:60,capacity:5,teamId:home,seasonId,cover:"any"}).id;
+  const field=c.resources[0];
+  const offer=run(sam,"sfide.propose",{teamId:away,openId,resourceId:field.id,start:"17:00",total:6000});
+  const {id,matchId}=run(alex,"sfide.accept",{id:offer.id,phone:"00000000"});
+  now("2027-01-05");
+  run(alex,"sfide.score",{id,home:1,away:2});
+  assert.equal(read(alex).stats.played,0);
+  assert.throws(()=>run(alex,"team.stats",{matchId,mvp:p}));
+  run(sam,"sfide.score",{id,home:1,away:2});
+  run(sam,"team.stats",{matchId,mvp:q,assists:{[q]:2},home:20,away:0});
+  run(alex,"team.stats",{matchId,mvp:p,goals:{[p]:1,[q]:2}});
+  assert.throws(()=>run(luca,"team.stats",{matchId,mvp:p}));
+  assert.throws(()=>run(alex,"team.stats",{matchId,mvp:q}));
+  assert.equal(read(alex).stats.goals,1);
+  assert.equal(read(sam).stats.assists,2);
+  assert.equal(read(sam).stats.goals,0);
+  assert.equal(read(sam).stats.mvp,1);
+  assert.equal(read(sam).trophies[0].title,"Trofeo di prova");
+  assert.deepEqual(read(alex).trophies,[]);
+  assert.equal(read(sam).history[0].goalsFor,2);
+  const html=renderPassaporto({c:{...view(c,actor(c,sam),ctx),passaporto:read(sam)},today:ctx.today,
+    esc:x=>String(x).replaceAll("<","&lt;"),icon:()=>""});
+  assert.doesNotMatch(html,/<Blu>|profilo-segreto|00000000/);
+  assert.match(html,/&lt;Blu>/);
+  assert.match(html,/Trofeo di prova/);
+  assert.match(html,/Passaporto sportivo/);
+});

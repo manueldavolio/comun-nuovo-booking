@@ -1,0 +1,23 @@
+#st-root{gap:20px;overflow-wrap:anywhere}
+#st-root header small,#st-root .st-roles{color:var(--blue)}
+#st-root .st-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(345px,100%),1fr));gap:16px;align-items:start}
+#st-root .st-filters{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:14px;align-items:end}
+#st-root .st-grid h2,#st-root .st-entry{font-variant-numeric:tabular-nums}
+#st-root .st-mode{display:flex;gap:4px;padding:4px;border:1px solid var(--line);border-radius:16px;background:var(--paper);width:min(100%,560px)}
+#st-root .st-mode button{min-height:44px;flex:auto;padding:8px 12px;border-radius:12px;font-size:.95rem;font-weight:700}
+#st-root .st-mode button[aria-pressed=true]{background:var(--brand,#095fea);color:#fff}
+#st-root .st-entry{padding-top:12px;border-top:1px solid var(--line)}
+#st-root .st-invite{border-left:5px solid var(--green)}
+#st-root .st-invite h2{color:var(--green)}
+#st-root .btn{min-height:44px}
+@media(max-width:840px){#st-root .st-filters{grid-template-columns:repeat(2,minmax(0,1fr));gap:11px}}
+@media(max-width:520px){
+ #st-root .card{padding:16px}
+ #st-root .st-filters .fields{grid-column:span 2;gap:11px}
+ #st-root .st-mode button{font-size:.85rem;padding:8px 6px}
+ #st-root .btn{font-size:.86rem;padding:9px 10px}
+ #st-root .st-filters label{font-size:.86rem}
+ #st-root .st-filters input,#st-root .st-filters select{font-size:16px;padding-left:7px;min-width:0}
+ #st-root .st-filters input{padding-right:7px}
+ #st-root #st-filters [type=submit]{width:100%}
+}
