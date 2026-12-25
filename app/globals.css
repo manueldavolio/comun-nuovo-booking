@@ -28,17 +28,12 @@ body {
   font-family: Arial, Helvetica, sans-serif;
 }
 
-/* input e select sempre leggibili */
-input,
-select,
-textarea,
-button {
+/* Le pagine precedenti mantengono lo stile chiaro. Campi Aperti ha un proprio tema. */
+:where(body:not(:has(#courts))) :is(input, select, textarea, button) {
   font: inherit;
 }
 
-input,
-select,
-textarea {
+:where(body:not(:has(#courts))) :is(input, select, textarea) {
   background-color: var(--input-bg) !important;
   color: var(--input-text) !important;
   border: 1px solid var(--border-color) !important;
@@ -48,14 +43,12 @@ textarea {
   opacity: 1 !important;
 }
 
-input::placeholder,
-textarea::placeholder {
+:where(body:not(:has(#courts))) :is(input, textarea)::placeholder {
   color: #6b7280 !important;
   -webkit-text-fill-color: #6b7280 !important;
 }
 
-input[type="date"]::-webkit-calendar-picker-indicator,
-input[type="datetime-local"]::-webkit-calendar-picker-indicator {
+:where(body:not(:has(#courts))) :is(input[type="date"],input[type="datetime-local"])::-webkit-calendar-picker-indicator {
   filter: none;
   opacity: 1;
 }
