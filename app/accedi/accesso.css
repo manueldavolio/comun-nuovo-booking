@@ -48,6 +48,10 @@
 .ta [role="alert"]{padding:10px 12px;border-radius:10px;background:#fff0ee;color:#991b1b}
 .ta .ta-submit{border-radius:13px;font-size:17px;font-weight:700;min-height:52px;padding:12px 18px;background:var(--blue);color:white;text-decoration:none}
 .ta .ta-submit:enabled:hover{background:#093cc1}
+.ta .ta-center,.ta-links a{display:flex;align-items:center;justify-content:center;min-height:44px;color:var(--blue);font-size:15px;font-weight:650;text-align:center;border-radius:12px}
+.ta-links{display:grid;gap:4px}
+.ta .ta-center,.ta-links a:hover{background:#edf3ff}
+.ta .ta-center:hover{text-decoration:underline}
 .ta-register{color:var(--muted);text-align:center;font-size:15px}
 @media(max-width:850px){
   .ta{background-size:100% 100%,100% 100%,auto 80%;background-position:center,center,70% bottom}

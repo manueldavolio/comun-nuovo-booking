@@ -46,6 +46,7 @@ const h={tap,office,isolated,esc,eur,icon,date,run,go,toast,render,modal,close,l
 function portalUrl(vista){
   if(h.single){
     const url=new URL(publicEntry,location.origin);
+    if(tap&&selected)url.searchParams.set('center',selected);
     // Sharing a booking page explicitly requests the public portal, even on a staff device.
     url.searchParams.set('vista',publicViews.includes(vista)?vista:'book');
     return url.href;
@@ -61,7 +62,10 @@ function portalUrl(vista){
 function sessionUrl(vista){
   if(!h.staff)return portalUrl(vista);
   const url=new URL(adminEntry,location.origin);
-  if(staffViews.includes(vista)&&vista!=='admin')url.searchParams.set('vista',vista);
+  if(tap){
+    url.searchParams.set('center',selected);
+    url.searchParams.set('vista',vista==='account'?'staff-profile':vista);
+  }else if(staffViews.includes(vista)&&vista!=='admin')url.searchParams.set('vista',vista);
   return url.href;
 }
 function sections(host,staff=false){
@@ -167,7 +171,7 @@ async function api(action,id=selected){
   const signal=h.single?controller?.signal:undefined;
   const token=tap||h.staff?'':await window.courtsAuth?.token();
   const endpoint=tap?"/api/portale/area":h.staff?'/api/admin/campi':office?"/api/centri?gestione=1":"/api/centri";
-  const r=await fetch(endpoint,{method:"POST",credentials:"same-origin",cache:"no-store",signal,headers:{"Content-Type":"application/json",...(tap?{"X-Tap-Profile":window.courtsAuth.profile}:{}),...(token?{Authorization:"Bearer "+token}:{})},body:JSON.stringify({action,centerId:id,revision:version})});
+  const r=await fetch(endpoint,{method:"POST",credentials:"same-origin",cache:"no-store",signal,headers:{"Content-Type":"application/json",...(tap?{"X-Tap-Profile":window.courtsAuth.profile}:{}),...(token?{Authorization:"Bearer "+token}:{})},body:JSON.stringify({action,centerId:id,revision:version,...(tap?{workspace:h.staff?"manage":"play"}:{})})});
   const data=await r.json().catch(()=>({error:"Connessione non disponibile. Riprova."}));
   if(signal?.aborted)throw new DOMException('Sessione terminata','AbortError');
   if(tap&&(r.status===401||data.login||r.redirected)){
@@ -237,6 +241,12 @@ function newCenter(){
 }
 function monogram(c){return c.logo?`<img class="brand-img" src="${esc(c.logo)}" referrerpolicy="no-referrer" alt="">`:`<span class="mono">${esc(c.name.split(/\s+/).slice(0,2).map(s=>s[0]).join("").toUpperCase())}</span>`}
 function choose(){
+  if(tap){
+    if(h.staff){location.assign("/area?vista=centri");return}
+    const view=publicViews.includes(tab)?tab:"book";
+    modal("Scegli un centro",centers.map(c=>`<a class="btn" href="/area?vista=${view}&amp;center=${encodeURIComponent(c.id)}">${esc(c.name)} · ${esc(c.city)}</a>`).join(""));
+    return;
+  }
   if(h.single)return;
   const f=modal("Scegli un centro",`<label class="ca-search">${icon("search")}<input type="search" placeholder="Centro, comune o sport"></label><section class="stack" id="ca-results"></section>${isolated?office?'<a class="btn" href="/">Torna ai centri di prova</a>':'<a class="btn primary" href="/?gestione=1">Apri gestione privata</a>':''}<button type="button" id="ca-new" class="btn">${icon("plus")}Registra un centro</button>`);
   f.querySelector("#ca-new").onclick=newCenter;
@@ -273,6 +283,18 @@ function staffProfile(){
 }
 function singleControls(){
   // The shared panels also serve the full multi-centre app.
+  if(tap){
+    const row=document.createElement('div');
+    row.className='tap-context';
+    const label=window.courtsAuth.director?'Direzione':window.courtsAuth.managed?'I miei centri':'Area gestore';
+    const venue=esc(current.name);
+    row.innerHTML=`${!h.staff&&centers.length>1?`<button type="button" class="tap-location">${venue} ${icon('chevronDown',16)}</button>`:`<strong>${venue}</strong>`}
+      <a href="/area?vista=centri">${icon('brief',16)} ${label}</a>
+      ${h.staff?'<a href="/area?vista=mine">Giocatore</a>':''}`;
+    const chooseVenue=row.querySelector('button');
+    if(chooseVenue)chooseVenue.onclick=choose;
+    root.querySelector('.ca-main').prepend(row);
+  }
   if(tab==='book'){
     const where=root.querySelector('#where');
     if(where){
@@ -293,7 +315,12 @@ function singleControls(){
     const brand=root.querySelector('.mg-id .mg-overline');
     if(tap&&brand)brand.textContent="Tap&Play";
     const card=root.querySelector('[data-mg="new"]')?.closest('.mg-box');
-    if(card)card.innerHTML=`<h2>${h.guest?'Accesso ospite':esc(current.name)}</h2>
+    if(tap&&card){
+      card.innerHTML=`<h2>Area gestore</h2><p class="muted">Usa il tuo account per passare dalla tua attività personale ai centri che gestisci.</p>
+        <div class="mg-actions"><a class="btn primary" href="/area?vista=centri">${window.courtsAuth.director?'Direzione Tap&amp;Play':'I miei centri'}</a>
+        <a class="btn" href="/area?vista=centri&amp;centro=nuovo">Registra un centro</a>
+        <button class="btn" data-nav="alertPrefs">Preferenze notifiche</button></div>`;
+    }else if(card)card.innerHTML=`<h2>${h.guest?'Accesso ospite':esc(current.name)}</h2>
       <p class="muted">${h.guest?guestMessage:esc(current.address)}</p>
       <div class="mg-actions">
         ${h.guest&&window.courtsAuth?.sign?'<button class="btn" data-nav="login">Accedi o registrati</button>':''}
@@ -313,7 +340,7 @@ function singleControls(){
     if(info){
       info.querySelector('h2').textContent='Accesso gestore';
       const help=info.querySelector('.mg-info');
-      if(help)help.textContent='Usa il login del centro per accedere all’agenda. Puoi uscire dalla sezione Profilo.';
+      if(help)help.textContent=tap?'Ogni gestore accede con il proprio account Tap&Play.':'Usa il login del centro per accedere all’agenda. Puoi uscire dalla sezione Profilo.';
     }
   }
 }
@@ -396,9 +423,12 @@ async function init(){
       root.innerHTML=`<main class="ca-main stack"><h1>Campi Aperti</h1>${office?'<section class="card stack"><b>Gestione privata</b><p>Crea il tuo primo centro operativo. L’archivio parte vuoto ed è indipendente dalle prenotazioni di Comun Nuovo e dai dati di prova.</p><p>Puoi trasferire i movimenti in Gestiamola e proporre offerte a BGT con conferma separata.</p><a href="/">Torna alla prova</a></section>':'<p>Non ci sono ancora centri pubblicati.</p>'}<button class="btn primary" id="create">${d.auth.id?"Registra il primo centro":"Accedi o registrati"}</button><button class="btn" id="supply">Proponi un’offerta come fornitore</button></main>`;
       $("#create").onclick=newCenter;$("#supply").onclick=()=>pitch(h);return;
     }
-    const wanted=h.single?centers[0].id:params.get("center")||(d.demo&&params.get('prova')?params.get('prova')+'-'+d.auth.id:localStorage.getItem(venueKey));
-    const vista=params.get("vista");
-    const fromPortal=location.pathname===publicEntry&&params.get("da")==="portale";
+    const explicit=tap&&params.has("center");
+    if(explicit&&(params.getAll("center").length!==1||!centers.some(c=>c.id===params.get("center"))))
+      throw Error("Centro non disponibile per questo account. Torna al portale per scegliere una sede.");
+    const wanted=explicit?params.get("center"):h.single?centers[0].id:params.get("center")||(d.demo&&params.get('prova')?params.get('prova')+'-'+d.auth.id:localStorage.getItem(venueKey));
+    const vista=tap&&h.staff&&params.get("vista")==="staff-profile"?"account":params.get("vista");
+    const fromPortal=location.pathname===publicEntry&&params.get("da")==="portale"&&(!tap||explicit);
     if(h.single){
       const start=h.staff?(staffViews.includes(vista)?vista:'admin'):params.has('paid')?'mine':publicViews.includes(vista)?vista:tap?'mine':'book';
       await selectCenter(wanted,start);

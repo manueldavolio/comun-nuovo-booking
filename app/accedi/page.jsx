@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { observeAccount, enter, signIn, signInManager, sendCode, confirmCode, logout } from "../gioca/account";
+import { observeAccount, enter, signIn, sendCode, confirmCode, logout } from "../gioca/account";
 import { brand } from "../gioca/brand.mjs";
 import "./accesso.css";
 
@@ -31,6 +31,8 @@ function Password({ create }) {
 export default function Accesso() {
   const [account, setAccount] = useState(undefined);
   const [mode, setMode] = useState("giocatore");
+  const [newCenter, setNewCenter] = useState(false);
+  const [returnMode, setReturnMode] = useState("giocatore");
   const [email, setEmail] = useState("");
   const [verify, setVerify] = useState(false);
   const [error, setError] = useState("");
@@ -40,11 +42,19 @@ export default function Accesso() {
   const manager = mode === "gestore";
   const signup = mode === "registrati";
   const needsCode = signup || mode === "recupero";
-  const title = account ? "Il tuo account" : verify ? (signup ? "Completa la registrazione" : "Scegli una nuova password") : headings[mode];
+  const director = account?.role === "admin";
+  const title = account ? (newCenter ? "Registra il tuo centro" : "Il tuo account")
+    : verify ? (signup ? "Completa la registrazione" : "Scegli una nuova password")
+    : signup && newCenter ? "Registra il tuo centro" : headings[mode];
 
   useEffect(() => {
-    const selected = new URLSearchParams(location.search).get("modo");
-    if (Object.hasOwn(headings, selected)) setMode(selected);
+    const query = new URLSearchParams(location.search);
+    const selected = query.get("modo");
+    const creating = query.get("centro") === "nuovo";
+    setNewCenter(creating);
+    const initial = creating || query.get("vista") === "centri" || selected === "gestore" ? "gestore" : "giocatore";
+    setMode(Object.hasOwn(headings, selected) ? selected : initial);
+    setReturnMode(initial);
     return observeAccount(value => {
       if (!submitting.current) setAccount(value);
     });
@@ -58,6 +68,11 @@ export default function Accesso() {
   function change(next) {
     if (submitting.current) return;
     const url = new URL(location.href);
+    if (!needsCode) setReturnMode(mode);
+    if (next === "giocatore" && newCenter) {
+      url.searchParams.delete("centro");
+      setNewCenter(false);
+    }
     if (next === "giocatore") url.searchParams.delete("modo");
     else url.searchParams.set("modo", next);
     history.replaceState(history.state, "", url);
@@ -77,8 +92,6 @@ export default function Accesso() {
       if (account) {
         if (event.nativeEvent.submitter?.value === "logout") await logout();
         else await enter(account);
-      } else if (manager) {
-        await enter(await signInManager(data.get("password")));
       } else if (verify) {
         const name = signup ? data.get("name").trim() : "";
         await enter(await confirmCode(email, data.get("code"), data.get("password"), name));
@@ -98,7 +111,8 @@ export default function Accesso() {
     }
   }
 
-  const action = account ? "Continua" : manager ? "Entra nel gestionale" : !needsCode ? "Accedi" :
+  const action = account ? (newCenter ? "Inserisci i dati del centro" : "Continua")
+    : manager ? (newCenter ? "Accedi e registra il centro" : "Entra nel gestionale") : !needsCode ? "Accedi" :
     !verify ? "Invia codice" : signup ? "Crea account" : "Salva la nuova password";
 
   return <div className="ta">
@@ -116,14 +130,15 @@ export default function Accesso() {
             <button type="button" aria-pressed={manager} disabled={busy} onClick={() => change("gestore")}>Accesso gestore</button>
           </div>}
           <h1 id="ta-title" ref={heading} tabIndex={-1}>{title}</h1>
-          {account ? <p>Hai già effettuato l’accesso{account.name && <> come <strong>{account.name}</strong></>}.</p>
-            : manager ? <p>Inserisci la password del gestionale del <strong>Centro Sportivo Comun Nuovo</strong>.</p>
+          {account ? <p>Hai effettuato l’accesso{account.name && <> come <strong>{account.name}</strong></>}.{newCenter && " Puoi usare questo account per registrare il centro."}</p>
+            : manager ? <p>{newCenter ? "Usa il tuo account Tap&Play per registrare la struttura." : "Usa la tua email e la tua password Tap&Play per gestire i centri a cui hai accesso."}</p>
             : verify ? <p role="status">Inserisci il codice ricevuto su <strong>{email}</strong> per verificare il tuo account.</p>
+            : signup && newCenter ? <p>Verifica la tua email con un codice. Dopo aver creato il tuo account potrai inserire i dati del centro.</p>
             : needsCode ? <p>Ti invieremo un codice via email per verificare il tuo account.</p>
             : <p>Prenota un campo e gestisci le tue partite.</p>}
           <form key={mode + verify} onSubmit={submit} aria-busy={busy}>
             <fieldset disabled={busy}>
-              {!account && !manager && !verify && <label>Email
+              {!account && !verify && <label>Email
                 <input name="email" type="email" autoComplete="username" required maxLength={254}
                   defaultValue={email} onChange={e => setEmail(e.target.value)} placeholder="nome@esempio.it"/>
               </label>}
@@ -138,13 +153,21 @@ export default function Accesso() {
                 </label>}
               </>}
               {!account && (!needsCode || verify) && <Password create={verify}/>}
-              {!account && mode === "giocatore" && <button className="ta-forgot" type="button" onClick={() => change("recupero")}>Password dimenticata?</button>}
+              {!account && !needsCode && <button className="ta-forgot" type="button" onClick={() => change("recupero")}>Password dimenticata?</button>}
               {error && <p role="alert">{error}</p>}
               <button className="ta-submit" type="submit">{busy ? "Attendi…" : action}</button>
-              {account ? <button type="submit" value="logout">Esci</button>
+              {account ? <>
+                <nav className="ta-links" aria-label="Aree personali">
+                  <a href="/area?vista=centri">{director ? "Direzione Tap&Play" : account.managed ? "Gestisci i tuoi centri" : "Area gestore"}</a>
+                  <a href="/area?vista=mine">Le mie prenotazioni</a>
+                  {!newCenter && <a href="/accedi?modo=registrati&centro=nuovo">Registra il tuo centro</a>}
+                </nav>
+                <button type="submit" value="logout">Esci</button>
+              </>
                 : verify ? <button type="button" onClick={() => change(mode)}>Torna indietro per reinviare il codice</button>
-                : needsCode ? <button type="button" onClick={() => change("giocatore")}>Torna all’accesso</button>
-                : !manager && <div className="ta-register">Non hai un account? <button type="button" onClick={() => change("registrati")}>Registrati</button></div>}
+                : needsCode ? <button type="button" onClick={() => change(returnMode)}>{signup && newCenter ? "Hai già un account? Accedi" : "Torna all’accesso"}</button>
+                : manager ? <a className="ta-center" href="/accedi?modo=registrati&centro=nuovo">Registra il tuo centro</a>
+                : <div className="ta-register">Non hai un account? <button type="button" onClick={() => change("registrati")}>Registrati</button></div>}
             </fieldset>
           </form>
         </>}

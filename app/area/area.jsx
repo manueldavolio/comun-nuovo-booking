@@ -2,10 +2,12 @@
 
 import {useEffect,useState} from "react";
 import {session,loginPage,logout} from "../gioca/account";
+import Centri from "./centri";
 import "./area.css";
 
 const styles=["base","admin","games","team","manage","network","onboard","food","studio","finance"];
 export default function Area(){
+  const [dashboard,setDashboard]=useState(null);
   const [failed,setFailed]=useState(false);
   useEffect(()=>{
     let active=true;
@@ -20,11 +22,21 @@ export default function Area(){
         location.reload();
       }
     }
+    function onShow(e){if(e.persisted&&new URLSearchParams(location.search).get("vista")==="centri")location.reload()}
+    window.addEventListener("pageshow",onShow);
     window.addEventListener("storage",onStorage);
     session().then(account=>{
       if(!active)return;
       if(!account)return loginPage();
-      window.courtsAuth={single:true,staff:account.role!=="player",profile:account.id,logout,loginPage};
+      const params=new URLSearchParams(location.search);
+      const view=params.get("vista");
+      const staff=["admin","settings","finance","kitchen","assistant","studio","import","staff-profile"].includes(view);
+      const initialNew=params.get("centro")==="nuovo";
+      if(initialNew||view==="centri"||(!view&&account.managed)||(staff&&(!account.managed||!params.has("center")))){
+        setDashboard({account,initialNew});
+        return;
+      }
+      window.courtsAuth={single:true,staff,profile:account.id,managed:account.managed,director:account.role==="admin",logout,loginPage};
       tag.type="module";
       tag.src="/centri/index.mjs";
       tag.onload=()=>window.dispatchEvent(new Event("start-centri"));
@@ -33,12 +45,14 @@ export default function Area(){
     }).catch(()=>{if(active)setFailed(true)});
     return ()=>{
       active=false;
+      window.removeEventListener("pageshow",onShow);
       window.removeEventListener("storage",onStorage);
       tag.onload=tag.onerror=null;
       tag.remove();
       reset();
     };
   },[]);
+  if(dashboard)return <Centri {...dashboard}/>;
   return <>
     {styles.map(style=><link key={style} rel="stylesheet" href={"/centri/"+style+".css"}/>)}
     <div id="courts" data-single="" data-tap="">

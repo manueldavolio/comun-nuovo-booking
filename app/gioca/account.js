@@ -32,7 +32,6 @@ export function observeAccount(callback){
   };
 }
 export const signIn=(email,password)=>request("login",{email,password});
-export const signInManager=password=>request("manager",{password});
 export const sendCode=email=>request("send",{email});
 export const confirmCode=(email,code,password,name)=>request("confirm",{email,code,password,name});
 export const session=()=>request("session");
@@ -50,19 +49,26 @@ export async function logout(){
 function destination(path){
   const from=new URLSearchParams(location.search);
   const target=new URL(path,location.origin);
-  for(const key of ["vista","da","campo","sport","data","ora","durata","center","partita","quota","iniziativa"]){
+  for(const key of ["vista","centro","da","campo","sport","data","ora","durata","center","partita","quota","iniziativa"]){
     if(from.getAll(key).length===1)target.searchParams.set(key,from.get(key));
   }
   return target;
 }
 export function loginPage(){
-  location.replace(destination("/accedi").href);
+  const url=destination("/accedi");
+  if(["centri","admin","settings","finance","kitchen","assistant","studio","import"].includes(url.searchParams.get("vista")))
+    url.searchParams.set("modo","gestore");
+  location.replace(url.href);
 }
 export function enter(account){
   if(!account?.id)throw Error("Sessione non disponibile. Riprova.");
   notify();
   const url=destination("/area");
-  if(account.role!=="player")url.search="?vista=admin";
-  else if(!url.searchParams.has("vista"))url.searchParams.set("vista","mine");
+  const mode=new URLSearchParams(location.search).get("modo");
+  const requested=url.searchParams.get("vista");
+  if(url.searchParams.get("centro")==="nuovo")url.search="?vista=centri&centro=nuovo";
+  else if(mode==="gestore"&&!(url.searchParams.has("center")&&["admin","settings","finance","kitchen","assistant","studio","import"].includes(requested)))
+    url.search="?vista=centri";
+  else if(!requested)url.searchParams.set("vista",account.managed||account.role==="admin"?"centri":"mine");
   location.replace(url.href);
 }

@@ -44,29 +44,14 @@ function Sheet({children, close}){
     <div><button type="button" className="tp-x" onClick={close} aria-label="Chiudi"><Icon name="close"/></button>{children}</div>
   </dialog>;
 }
-function Propose({preview,manager}){
-  const [message,setMessage] = useState("");
-  function prepare(e){
-    e.preventDefault();
-    const d = new FormData(e.currentTarget);
-    setMessage(["Buongiorno, vorrei proporre un centro per "+brand.name+".","Centro sportivo: "+d.get("name").trim(),"Comune: "+d.get("city").trim(),"Campi e sport: "+d.get("fields").trim()].join("\n"));
-  }
+function Propose({preview,account}){
   return <>
     <span className="tp-tag"><Icon name="bank" size={16}/> Per i gestori</span>
-    {!preview&&<a className="tp-manager-access" href={manager?"/area":"/accedi?modo=gestore"}><Icon name="bank" size={18}/>{manager?"Gestisci il tuo centro":"Accedi come gestore"} <Icon name="arrow" size={17}/></a>}
-    <h2 id="tp-modal-title">Proponi il tuo centro</h2>
-    <p>Entra nella rete di {brand.name}. Prima di pubblicare il centro, verifichiamo insieme campi, prezzi e disponibilità.</p>
-    {preview&&<a className="tp-btn" href="/gioca/area?registra=1">Registra il centro <Icon name="arrow"/></a>}
+    {!preview&&<a className="tp-manager-access" href={account?site("centri"):"/accedi?modo=gestore"}><Icon name="bank" size={18}/>{account?.role==="admin"?"Direzione Tap&Play":account?.managed?"Gestisci i tuoi centri":account?"Area gestore":"Accedi come gestore"} <Icon name="arrow" size={17}/></a>}
+    <h2 id="tp-modal-title">{preview?"Proponi il tuo centro":"Porta il tuo centro su "+brand.name}</h2>
+    <p>{preview?"Entra nella rete di "+brand.name+". Prima di pubblicare il centro, verifichiamo insieme campi, prezzi e disponibilità.":"Registra la struttura con il tuo account personale. Prima di pubblicarla, verifichiamo insieme campi, prezzi e disponibilità."}</p>
+    <a className="tp-btn" href={preview?"/gioca/area?registra=1":"/accedi?modo=registrati&centro=nuovo"}>{preview?"Registra il centro":"Registra il tuo centro"} <Icon name="arrow"/></a>
     {preview&&<a className="tp-link tp-test" href="/gioca/prova">Prova la gestione con dati fittizi <Icon name="arrow" size={16}/></a>}
-    {!preview&&<form onSubmit={prepare} onInput={()=>setMessage("")} className="tp-propose">
-      <label>Nome del centro<input name="name" required maxLength={90} pattern=".*\S.*" placeholder="Centro sportivo"/></label>
-      <label>Comune<input name="city" required maxLength={70} pattern=".*\S.*" placeholder="Città o paese"/></label>
-      <label>Campi e sport<input name="fields" required maxLength={180} pattern=".*\S.*" placeholder="Es. 2 campi da tennis, 1 da calcetto"/></label>
-      {!message?<button className="tp-btn">Prepara la richiesta <Icon name="arrow"/></button>:<>
-        <p role="status">La richiesta è pronta. Apri la tua app di posta e conferma l’invio a {brand.contact}.</p>
-        <a className="tp-btn" href={"mailto:"+brand.contact+"?subject="+encodeURIComponent(brand.name+" · nuovo centro")+"&body="+encodeURIComponent(message)}><Icon name="mail"/> Apri email</a>
-      </>}
-    </form>}
   </>;
 }
 
@@ -153,7 +138,8 @@ function Filters({options,today,form,change,submit,loading,venues}){
 export default function Portal({initial,preview}) {
   const [account,setAccount] = useState(null);
   useEffect(()=>preview?undefined:observeAccount(setAccount),[preview]);
-  const manager = ["staff","manager","owner","admin"].includes(account?.role);
+  const director = account?.role==="admin";
+  const manager = director || account?.managed===true;
   const [data,setData] = useState(initial);
   const buildFilters = d => ({sport:d?.venues[0]?.fields[0]?.sports[0]||"",city:d?.venues[0]?.city||"",date:d?.date||"",when:""});
   const [form,setForm] = useState(()=>buildFilters(initial));
@@ -200,28 +186,30 @@ export default function Portal({initial,preview}) {
   const showDay = value=>search({...applied,date:value},duration,false);
   const showHost = ()=>{setMenu(false);setModal("host")};
   const authLinks = account
-    ? <a className="tp-login" href="/area"><Icon name={manager?"bank":"user"} size={17}/>{manager?"Gestione":"La mia area"}</a>
+    ? <a className="tp-login" href={site(manager?"centri":"account")}><Icon name={manager?"bank":"user"} size={17}/>{director?"Direzione":manager?"Gestione":"La mia area"}</a>
     : <><a className="tp-login" href="/accedi"><Icon name="user" size={17}/>Accedi</a>
       <a className="tp-register" href="/accedi?modo=registrati">Registrati</a></>;
   const bookings = <a href={site("mine")} className="tp-account" aria-label="Le mie prenotazioni"><Icon name="ticket" size={18}/><span>Prenotazioni</span></a>;
-  const nav=<>
+  const nav=mobile=><>
     <a href="#cerca" onClick={()=>setMenu(false)}>Trova un campo</a>
     <a href="#partite" onClick={()=>setMenu(false)}>Partite aperte</a>
-    <button onClick={showHost}>Per i centri</button>
+    {account&&mobile?null:account&&!manager?<a href={site("centri")}>Area gestore</a>:<button onClick={showHost}>Per i centri</button>}
     {preview&&<a href="/gioca/area">Area personale</a>}
   </>;
   return <div id="inizio" className="tp">
     <div className="tp-night">
       <header className="tp-wrap tp-head">
         <Brand/>
-        <nav className="tp-nav" aria-label="Principale">{nav}</nav>
+        <nav className="tp-nav" aria-label="Principale">{nav(false)}</nav>
         <div className="tp-row tp-actions">
           {preview?<button className="tp-account" onClick={()=>setModal("my")} aria-label="Le mie prenotazioni"><Icon name="ticket" size={19}/><span>Prenotazioni</span></button>:<>{bookings}{authLinks}</>}
           <button className="tp-mobile" onClick={()=>setMenu(!menu)} aria-label="Menu" aria-expanded={menu}><Icon name={menu?"close":"menu"} size={24}/></button>
         </div>
         {menu&&<nav className="tp-drop" aria-label="Menu mobile">
-          {!preview&&<>{authLinks}{bookings}{account&&<a href={site("account")}>Profilo e notifiche</a>}</>}
-          {nav}
+          {!preview&&<>{account?<a className="tp-login" href={site("centri")}><Icon name="bank" size={17}/>{director?"Direzione Tap&Play":"Area gestore"}</a>:authLinks}
+            {bookings}
+            {account&&<><a href={site("account")}>Profilo e notifiche</a><a href="/accedi?modo=registrati&centro=nuovo">Registra il tuo centro</a></>}</>}
+          {nav(true)}
         </nav>}
       </header>
       <div className="tp-wrap tp-hero">
@@ -276,7 +264,7 @@ export default function Portal({initial,preview}) {
           <aside>
             <Matches venues={venues} preview={preview} open={()=>setModal("open")}/>
             {preview&&<a href="/gioca/prova" className="tp-manager"><span className="tp-sport"><Icon name="trophy" size={22}/></span><span>Prova Tap&amp;Play<small>Amichevoli, League e Academy</small></span><Icon name="chevronRight" size={18}/></a>}
-            <button className="tp-manager" onClick={showHost}><span className="tp-sport"><Icon name="bank" size={22}/></span><span>Gestisci un centro?<small>Proponi la tua struttura</small></span><Icon name="chevronRight" size={18}/></button>
+            <button className="tp-manager" onClick={showHost}><span className="tp-sport"><Icon name="bank" size={22}/></span><span>Gestisci un centro?<small>{preview?"Proponi la tua struttura":"Registra o gestisci la struttura"}</small></span><Icon name="chevronRight" size={18}/></button>
           </aside>
         </>}
       </div>
@@ -288,7 +276,7 @@ export default function Portal({initial,preview}) {
       <a className="tp-btn" href="/gioca/area?vista=mine">Tap&amp;Play · Centri di prova <Icon name="arrow"/></a>
       <a className="tp-link tp-test" href={site("mine")}>Comun Nuovo · Prenotazioni reali <Icon name="arrow"/></a>
     </Sheet>}
-    {modal==="host"&&<Sheet close={()=>setModal(null)}><Propose preview={preview} manager={manager}/></Sheet>}
+    {modal==="host"&&<Sheet close={()=>setModal(null)}><Propose preview={preview} account={account}/></Sheet>}
     {modal==="open"&&<Sheet close={()=>setModal(null)}>
       <span className="tp-tag"><Icon name="users" size={16}/>Partite aperte</span><h2 id="tp-modal-title">Cerca giocatori</h2>
       <p>Seleziona la tua prenotazione e premi «Apri partita». Indica quanti giocatori mancano e il livello di gioco.</p>

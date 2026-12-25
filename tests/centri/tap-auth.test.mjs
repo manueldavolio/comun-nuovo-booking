@@ -36,17 +36,11 @@ function fixture(){
     signOut:async data=>{calls.push(["logout",data])}
   };
   const services={
-    live:true,auth:()=>auth,isAdmin:async value=>value==="sessione-gestore",
+    live:true,auth:()=>auth,
     getUser:async value=>value===session.access_token?{data:{user}}:{error:{status:401}},
-    loginManager:async req=>{
-      const data=await req.json();
-      calls.push(["manager",data]);
-      return data.password==="gestore-test"
-        ? new Response(null,{headers:{"set-cookie":"admin_auth=sessione-gestore; Secure; HttpOnly; SameSite=Lax; Path=/"}})
-        : new Response(null,{status:401});
-    },
+    describe:async profile=>profile,
     sendCode:async email=>{calls.push(["send",email]);return true},
-    endpoint:async (req,staff,account)=>{calls.push(["area",staff,account]);return Response.json({ok:true})}
+    endpoint:async (section,account)=>{calls.push([section,account]);return Response.json({ok:true})}
   };
   const send=(data,opts)=>accessRequest(request(data,opts),services);
   const area=(cookies,headers)=>areaRequest(request({role:"owner",id:owner.id,staff:true,account:owner},{cookies,headers,area:true}),services);
@@ -72,21 +66,25 @@ test("Accesso e area richiedono POST JSON dalla stessa origine del portale",asyn
   assert.deepEqual(calls,[]);
 });
 
-test("Solo la sessione gestore verificata abilita il gestionale e sostituisce i cookie giocatore",async()=>{
+test("Il login del singolo centro e la preferenza di navigazione non abilitano la direzione",async()=>{
   const {send,calls}=fixture();
-  for(const cookies of [{},{admin_auth:"non-valida"}]){
-    assert.deepEqual(await (await send({action:"session",...owner},{cookies})).json(),{account:null});
-  }
-  const rejected=await send({action:"manager",password:"errata",...owner});
-  assert.equal(rejected.status,401);
-  assert.equal(rejected.headers.has("set-cookie"),false);
-  const response=await send({...login,action:"manager",password:"gestore-test"},{cookies:tokens});
-  assert.deepEqual(await response.json(),{account:owner});
-  assert.deepEqual(calls.at(-1),["manager",{password:"gestore-test"}]);
-  checkCookie(response,"admin_auth","sessione-gestore");
-  for(const key of [access,refresh])checkCookie(response,key,"");
-  const active=await send({action:"session"},{cookies:{admin_auth:"sessione-gestore"}});
-  assert.deepEqual(await active.json(),{account:owner});
+  const cookies={admin_auth:"sessione-gestore"};
+  assert.deepEqual(await (await send({action:"session",...owner},{cookies})).json(),{account:null});
+  const old=await send({...login,action:"manager",password:"gestore-test"},{cookies});
+  assert.equal(old.status,400);
+  assert.equal(old.headers.has("set-cookie"),false);
+  assert.deepEqual(calls,[]);
+});
+
+test("Il ruolo è ricontrollato a ogni richiesta anche se la sessione rimane valida",async()=>{
+  const {services,send,area,calls}=fixture();
+  const admin={...player,role:"admin",managed:true};
+  services.describe=async p=>p.id===player.id?admin:p;
+  assert.deepEqual(await (await send({action:"session"},{cookies:tokens})).json(),{account:admin});
+  await area(tokens,profile);
+  services.describe=async p=>p;
+  await area(tokens,profile);
+  assert.deepEqual(calls,[["area",admin],["area",player]]);
 });
 
 test("L’account giocatore usa ID ed email confermati dal servizio e ignora i ruoli nel modulo e nei metadati",async()=>{
@@ -167,6 +165,6 @@ test("Il profilo della scheda deve coincidere con la sessione reale prima di acc
   }
   assert.deepEqual(calls,[]);
   assert.equal((await area(tokens,profile)).status,200);
-  assert.equal((await area(manager,adminProfile)).status,200);
-  assert.deepEqual(calls,[["area",false,player],["area",true,null]]);
+  assert.equal((await area(manager,adminProfile)).status,401);
+  assert.deepEqual(calls,[["area",player]]);
 });

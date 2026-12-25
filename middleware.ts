@@ -32,11 +32,11 @@ function remember(req: NextRequest, response: NextResponse) {
 
 export async function middleware(req: NextRequest) {
   const { pathname, searchParams } = req.nextUrl;
-  // Tap&Play has two same-origin POST routes. Keep all legacy and preview endpoints isolated.
+  // Tap&Play has dedicated same-origin POST routes. Keep all legacy and preview endpoints isolated.
   const host = (req.headers.get("host") || req.nextUrl.hostname).toLowerCase().split(":")[0].replace(/\.$/,"");
   if (host === "tapandplay.it" || host === "www.tapandplay.it") {
     if (host === "tapandplay.it" && req.method === "POST" &&
-        ["/api/portale/accesso","/api/portale/area"].includes(pathname)) {
+        ["/api/portale/accesso","/api/portale/area","/api/portale/centri"].includes(pathname)) {
       if (req.headers.get("origin") !== "https://tapandplay.it" || req.headers.get("sec-fetch-site") === "cross-site")
         return new NextResponse(null, {status:403});
       return privateResponse(NextResponse.next());

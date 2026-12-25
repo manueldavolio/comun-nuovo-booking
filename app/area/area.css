@@ -9,3 +9,8 @@
 #courts[data-tap] .topbar .ca-access{background:#192d50;color:white}
 #courts[data-tap] .tap-home img{width:29px;height:auto}
 @media(max-width:520px){#courts[data-tap] .topbar .ca-access{display:none}#courts[data-tap] .tap-home{font-size:1.15rem}}
+#courts[data-tap] .tap-context{display:flex;align-items:center;gap:8px 14px;flex-wrap:wrap;font-size:.88rem;margin:0 0 16px}
+#courts[data-tap] .tap-context>a,#courts[data-tap] .tap-location{color:var(--blue);font-weight:680;display:inline-flex;align-items:center;gap:5px;text-decoration:none;min-height:36px}
+#courts[data-tap] .tap-context>:first-child{margin-right:auto;overflow-wrap:anywhere;min-width:0;max-width:100%;text-align:left}
+#courts[data-tap] .tap-context a:hover{text-decoration:underline}
+#courts[data-tap] .booking-main>.tap-context{grid-column:1/-1;margin-bottom:0}
