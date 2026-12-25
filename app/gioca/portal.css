@@ -176,3 +176,7 @@ body:has(.tp-sheet[open]){overflow:hidden}
   .tp-identity img{width:61px;height:70px}.tp-hero p{font-size:14px;max-width:58%}
   .tp-times{gap:6px}.tp .tp-select :is(input,select,strong){font-size:13px}
 }
+.tp .tp-test{display:flex;gap:6px;margin:0 0 20px}
+.tp .tp-times .tp-promo{color:#075b40;background:#e1faec;border-color:#95dab3;flex-basis:94px}
+.tp .tp-times .tp-promo small,.tp .tp-save{color:#075b40;font-weight:650}
+.tp .tp-times .tp-promo:hover,.tp .tp-times .tp-promo:hover small{color:white;background:#096548}

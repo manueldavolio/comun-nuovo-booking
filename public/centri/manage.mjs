@@ -211,6 +211,9 @@ export function bindSettings(h) {
     ev.preventDefault();
     if(h.c.id!==center||h.u.role!=='owner')return;
     const d=Object.fromEntries(new FormData(form));
+    if(!h.single&&!h.office&&h.c.listed&&!d.listed&&
+       h.c.bookings.some(b=>b.status==="confirmed"&&b.date+b.end>h.today+h.time)&&
+       !window.confirm("Ci sono prenotazioni future. Se rendi privato il centro, i giocatori non potranno più vederle o disdirle da soli. Gli impegni rimarranno in agenda. Vuoi procedere?"))return;
     const submit=form.querySelector('button[type=submit]');
     if(submit.disabled)return;
     submit.disabled=true;

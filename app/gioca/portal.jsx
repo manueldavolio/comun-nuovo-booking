@@ -3,6 +3,7 @@
 import { useState, useEffect, useRef } from "react";
 import { icons } from "../../public/centri/icons.mjs";
 import { brand } from "./brand.mjs";
+import { sede, sedi } from "../../lib/portale/centri.mjs";
 
 const art = {
   ...icons,
@@ -22,7 +23,10 @@ const next = (day,n=1) => new Date(Date.parse(day)+86400000*n).toISOString().sli
 const money = cents => (cents/100).toLocaleString("it-IT",{style:"currency",currency:"EUR",minimumFractionDigits:cents%100?2:0});
 const symbol = sport => ({Calcetto:'football',Tennis:'racket',Evento:'calendar',Palestra:'dumbbell'})[sport] || 'pitch';
 const normalize = value => value.trim().toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g,"");
-const site = (view, params={}) => brand.booking+"?"+new URLSearchParams({vista:view,...params});
+const site = (view, params={}, id=sedi[0].id) => {
+  const target = sede(id);
+  return target ? target.prenotazioni+"?"+new URLSearchParams({vista:view,...params}) : undefined;
+};
 const intervals = [["","Tutto il giorno"],["09:00","Mattina · 9–12"],["12:00","Pomeriggio · 12–16"],["16:00","Dalle 16"],["19:00","Dalle 19"],["21:00","Dalle 21"]];
 const inTime = (time,from) => time>=from && (from==="09:00"?time<"12:00":from==="12:00"?time<"16:00":true);
 function Brand(){
@@ -39,7 +43,7 @@ function Sheet({children, close}){
     <div><button type="button" className="tp-x" onClick={close} aria-label="Chiudi"><Icon name="close"/></button>{children}</div>
   </dialog>;
 }
-function Propose(){
+function Propose({preview}){
   const [message,setMessage] = useState("");
   function prepare(e){
     e.preventDefault();
@@ -50,6 +54,7 @@ function Propose(){
     <span className="tp-tag"><Icon name="bank" size={16}/> Per i gestori</span>
     <h2 id="tp-modal-title">Proponi il tuo centro</h2>
     <p>Entra nella rete di {brand.name}. Prima di pubblicare il centro, verifichiamo insieme campi, prezzi e disponibilità.</p>
+    {preview&&<a className="tp-link tp-test" href="/gioca/prova">Prova la gestione con dati fittizi <Icon name="arrow" size={16}/></a>}
     <form onSubmit={prepare} onInput={()=>setMessage("")} className="tp-propose">
       <label>Nome del centro<input name="name" required maxLength={90} pattern=".*\S.*" placeholder="Centro sportivo"/></label>
       <label>Comune<input name="city" required maxLength={70} pattern=".*\S.*" placeholder="Città o paese"/></label>
@@ -65,6 +70,7 @@ function Propose(){
 function Field({field,sport,when,select}){
   const [expanded,setExpanded] = useState(false);
   const picks=field.options.filter(o=>o.sport===sport && inTime(o.start,when));
+  const promo = o => field.promos?.find(p=>p.sport===sport&&p.start===o.start);
   const later=picks.filter(o=>o.start>="16:00");
   const subset=expanded?picks:(!when&&later.length?later:picks).slice(0,6);
   const hiddenCount=picks.length-subset.length;
@@ -77,7 +83,7 @@ function Field({field,sport,when,select}){
       {picks.length>0&&<b className="tp-price">{variable&&<small>da </small>}{money(low)}</b>}
     </div>
     {!picks.length?<p className="tp-none">Nessun orario libero in questa fascia.</p>:<div className="tp-times">
-      {subset.map(o=><button key={o.start} onClick={()=>select(o)} aria-label={field.name+", "+o.start+", "+money(o.total)}>{o.start}{variable&&<small>{money(o.total)}</small>}</button>)}
+      {subset.map(o=><button key={o.start} onClick={()=>select(o)} className={promo(o)?"tp-promo":undefined} aria-label={field.name+", "+o.start+", "+(promo(o)?"promo ":"")+money(o.total)}>{o.start}{(variable||promo(o))&&<small>{promo(o)?"Promo ":""}{money(o.total)}</small>}</button>)}
       {(expanded||hiddenCount>0)&&<button className="tp-expand" aria-expanded={expanded} onClick={()=>setExpanded(!expanded)}>{expanded?"Riduci":hiddenCount===1?"+1 orario":"+"+hiddenCount+" orari"}</button>}
     </div>}
   </section>;
@@ -85,7 +91,8 @@ function Field({field,sport,when,select}){
 function Booking({choice,preview,close}){
   const {venue,field,item,date,minutes}=choice;
   const args = {vista:"book",da:"portale",campo:field.id,sport:item.sport,data:date,ora:item.start,durata:minutes};
-  const owned = "/centri/apri?"+new URLSearchParams({...args,provaOrario:"1"});
+  const discounted = field.promos?.find(p=>p.sport===item.sport&&p.start===item.start);
+  const owned = venue.id==="comun-nuovo" ? "/centri/apri?"+new URLSearchParams({...args,provaOrario:"1"}) : null;
   return <Sheet close={close}>
     <span className="tp-tag"><Icon name={symbol(item.sport)} size={16}/>{item.sport}</span>
     <h2 id="tp-modal-title">{field.name}</h2><p>{venue.name}</p>
@@ -93,10 +100,11 @@ function Booking({choice,preview,close}){
       <b><Icon name="calendar"/>{formatDay(date,true)}</b>
       <b><Icon name="clock"/>{item.start} – {item.end} · {minutes} min</b>
       <b><Icon name="wallet"/>Pagamento al bar</b>
+      {discounted&&<b className="tp-save">Promo · Risparmi {money(discounted.standard-item.total)}</b>}
       <div className="tp-spread">Totale campo<strong>{money(item.total)}</strong></div>
     </div>
-    <a className="tp-btn" href={preview?owned:site('book',args)}>{preview?"Prova il riepilogo al centro":"Continua la prenotazione"} <Icon name="arrow"/></a>
-    {preview?<p className="tp-disclaimer">In anteprima il campo resta libero. Per prenotare davvero, <a href={site('book')} target="_blank" rel="noreferrer">apri il sito del centro</a> e seleziona di nuovo giorno e ora.</p>:
+    {(!preview||owned)&&<a className="tp-btn" href={preview?owned:site('book',args,venue.id)}>{preview?"Prova il riepilogo al centro":"Continua la prenotazione"} <Icon name="arrow"/></a>}
+    {preview?<p className="tp-disclaimer">In anteprima il campo resta libero. Per prenotare davvero, <a href={site('book',{},venue.id)} target="_blank" rel="noreferrer">apri il sito del centro</a> e seleziona di nuovo giorno e ora.</p>:
     <p className="tp-disclaimer">Il centro ricontrollerà disponibilità e prezzo prima della conferma.</p>}
   </Sheet>;
 }
@@ -107,7 +115,7 @@ function Matches({venues,preview,open}){
     {entries.length?<>
       <h2>Scendi in campo</h2>
       <p>Unisciti a una partita a cui mancano giocatori.</p>
-      {entries.map(({venue,game:g})=><a key={venue.id+g.id} className="tp-match" href={site("games",{da:"portale",partita:g.id})}>
+      {entries.map(({venue,game:g})=><a key={venue.id+g.id} className="tp-match" href={site("games",{da:"portale",partita:g.id},venue.id)}>
         <strong>{g.sport} · {formatDay(g.date)} alle {g.start}</strong>
         <small>{venue.city} · {g.field} · {g.level}</small>
         <span>{g.remaining===1?"1 posto libero":g.remaining+" posti liberi"} <Icon name="arrow" size={16}/></span>
@@ -153,7 +161,7 @@ export default function Portal({initial,preview}) {
   const all = data?.venues || [];
   const sports = [...new Set(all.flatMap(v=>v.fields.flatMap(f=>f.sports)))];
   const region = normalize(applied.city);
-  const venues = all.filter(v=>normalize([v.city,v.name,v.address,v.id==="comun-nuovo"?"Bergamo BG":""].join(" ")).includes(region));
+  const venues = all.filter(v=>normalize([v.city,v.name,v.address,sede(v.id)?.zona||""].join(" ")).includes(region));
   const list = venues.filter(v=>v.fields.some(f=>f.sports.includes(applied.sport)));
   const date = data?.date;
   const duration = data?.minutes||60;
@@ -230,10 +238,10 @@ export default function Portal({initial,preview}) {
               {!list.length&&<div className="tp-fallback"><h3>Nessun centro trovato</h3><p>Prova con un altro comune o consulta tutti i centri disponibili.</p>{all.length>0&&<button className="tp-link" onClick={()=>search({...buildFilters(data),city:""})}>Mostra tutti i centri <Icon name="arrow" size={17}/></button>}</div>}
               {list.map(v=><article key={v.id} className="tp-club">
                 <div className="tp-identity">
-                  {v.id==="comun-nuovo"&&<img src="/centri/hall.webp" width="112" height="84" alt=""/>}
+                  {sede(v.id)?.immagine&&<img src={sede(v.id).immagine} width="112" height="84" alt=""/>}
                   <div><h3>{v.name}</h3>
                     <a className="tp-address" target="_blank" rel="noreferrer" href={"https://www.google.com/maps/search/?api=1&query="+encodeURIComponent(v.name+" "+v.address+" "+v.city)}><Icon name="pin" size={15}/>{v.address}, {v.city}<Icon name="external" size={13}/></a>
-                    {data.closedUntil&&!v.until&&<small className="tp-closure">Riapre il {formatDay(next(data.closedUntil),true).split(" ").slice(1).join(" ")}</small>}
+                    {v.closedUntil&&!v.until&&<small className="tp-closure">Riapre il {formatDay(next(v.closedUntil),true).split(" ").slice(1).join(" ")}</small>}
                   </div>
                 </div>
                 {v.until?<div className="tp-closed">
@@ -252,7 +260,7 @@ export default function Portal({initial,preview}) {
       </div>
     </main>
     <footer><div className="tp-wrap tp-spread"><Brand/><button onClick={showHost}>Per i centri</button><a href={site("account")} target="_blank" rel="noreferrer">Profilo e notifiche <Icon name="external" size={14}/></a></div></footer>
-    {modal==="host"&&<Sheet close={()=>setModal(null)}><Propose/></Sheet>}
+    {modal==="host"&&<Sheet close={()=>setModal(null)}><Propose preview={preview}/></Sheet>}
     {modal==="open"&&<Sheet close={()=>setModal(null)}>
       <span className="tp-tag"><Icon name="users" size={16}/>Partite aperte</span><h2 id="tp-modal-title">Cerca giocatori</h2>
       <p>Sul sito del centro seleziona la tua prenotazione e premi «Apri partita». Indica quanti giocatori mancano e il livello di gioco.</p>

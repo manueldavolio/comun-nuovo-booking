@@ -26,7 +26,8 @@ let params=new URLSearchParams(location.search);
 let root,noticeTimer,tab="book",current=null,state,centers=[],version,selected="",busy=false,interval,controller;
 const isolated=!!document.querySelector("#courts[data-isolated]");
 const office=isolated&&params.get("gestione")==="1";
-const venueKey=office?"ca-office-venue":"ca-venue";
+const lab=location.pathname==="/gioca/prova";
+const venueKey=lab?"tp-venue-lab":office?"ca-office-venue":"ca-venue";
 const publicEntry="/centri/apri",guestEntry=publicEntry+"?vista=book";
 const installed=location.pathname==="/centri/gestore" || navigator.standalone===true ||
   window.matchMedia?.("(display-mode: standalone), (display-mode: fullscreen)")?.matches;
@@ -160,7 +161,7 @@ async function api(action,id=selected){
   const signal=h.single?controller?.signal:undefined;
   const token=h.staff?'':await window.courtsAuth?.token();
   const endpoint=h.staff?'/api/admin/campi':office?"/api/centri?gestione=1":"/api/centri";
-  const r=await fetch(endpoint,{method:"POST",credentials:"same-origin",cache:"no-store",signal,headers:{"Content-Type":"application/json",...(token?{Authorization:"Bearer "+token}:{})},body:JSON.stringify({action,centerId:id,revision:version})});
+  const r=lab?await window.courtsAuth.prova({action,centerId:id,revision:version}):await fetch(endpoint,{method:"POST",credentials:"same-origin",cache:"no-store",signal,headers:{"Content-Type":"application/json",...(token?{Authorization:"Bearer "+token}:{})},body:JSON.stringify({action,centerId:id,revision:version})});
   const data=await r.json().catch(()=>({error:"Connessione non disponibile. Riprova."}));
   if(signal?.aborted)throw new DOMException('Sessione terminata','AbortError');
   if(h.staff&&(r.status===401||data.login||r.redirected)){
@@ -217,6 +218,7 @@ async function selectCenter(id,next="book"){
 }
 function newCenter(){
   if(h.single)return;
+  if(lab&&state?.auth.id!=="tp-gestore")return toast("Passa a Gestore per creare un centro di prova.");
   if(!state?.auth.id)return login();
   onboard(h,async data=>{
     const d=await api({type:'newCenter',...data});
@@ -364,7 +366,7 @@ async function init(){
   h.url=h.single?guestEntry:location.pathname;
   h.propose=h.single?undefined:i=>propose(h,i);
   params=new URLSearchParams(location.search);
-  if("serviceWorker" in navigator){
+  if(!lab&&"serviceWorker" in navigator){
     const scope=location.pathname==="/"?"/":"/centri/";
     navigator.serviceWorker.register(scope+"sw.js",{scope,updateViaCache:"none"}).catch(()=>{});
   }
@@ -382,6 +384,11 @@ async function init(){
     if(!centers.length){
       if(h.single)throw Error('Il calendario del centro non è disponibile. Riprova tra poco.');
       root.innerHTML=`<main class="ca-main stack"><h1>Campi Aperti</h1>${office?'<section class="card stack"><b>Gestione privata</b><p>Crea il tuo primo centro operativo. L’archivio parte vuoto ed è indipendente dalle prenotazioni di Comun Nuovo e dai dati di prova.</p><p>Puoi trasferire i movimenti in Gestiamola e proporre offerte a BGT con conferma separata.</p><a href="/">Torna alla prova</a></section>':'<p>Non ci sono ancora centri pubblicati.</p>'}<button class="btn primary" id="create">${d.auth.id?"Registra il primo centro":"Accedi o registrati"}</button><button class="btn" id="supply">Proponi un’offerta come fornitore</button></main>`;
+      if(lab){
+        root.querySelector("h1").remove();
+        root.querySelector("p").textContent=d.auth.id==="tp-gestore"?"":"Nessun centro visibile in questa prova. Passa a Gestore e attiva la visibilità nel profilo del centro.";
+        $("#create").textContent="Registra un centro da zero";
+      }
       $("#create").onclick=newCenter;$("#supply").onclick=()=>pitch(h);return;
     }
     const wanted=h.single?centers[0].id:params.get("center")||(d.demo&&params.get('prova')?params.get('prova')+'-'+d.auth.id:localStorage.getItem(venueKey));
@@ -401,7 +408,7 @@ async function init(){
       const item=[...root.querySelectorAll("[data-st-id]")].find(el=>el.dataset.stId===id);
       if(item)item.scrollIntoView({block:"center"});else toast("Questa proposta non è più disponibile.");
     }
-    const pending=h.staff||portalEntry?null:JSON.parse(sessionStorage.getItem("ca-share")||"null");
+    const pending=h.staff||lab||portalEntry?null:JSON.parse(sessionStorage.getItem("ca-share")||"null");
     const code=params.get("quota")||(pending?.center===selected?pending.code:null);
     if(!h.staff&&code&&wanted===selected){
       if(h.u.id)sessionStorage.removeItem("ca-share");
