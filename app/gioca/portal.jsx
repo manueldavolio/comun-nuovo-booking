@@ -67,6 +67,7 @@ function Field({field,sport,when,select}){
   const picks=field.options.filter(o=>o.sport===sport && inTime(o.start,when));
   const later=picks.filter(o=>o.start>="16:00");
   const subset=expanded?picks:(!when&&later.length?later:picks).slice(0,6);
+  const hiddenCount=picks.length-subset.length;
   const low=Math.min(...picks.map(o=>o.total));
   const variable=picks.some(o=>o.total!==low);
   return <section className="tp-field">
@@ -77,7 +78,7 @@ function Field({field,sport,when,select}){
     </div>
     {!picks.length?<p className="tp-none">Nessun orario libero in questa fascia.</p>:<div className="tp-times">
       {subset.map(o=><button key={o.start} onClick={()=>select(o)} aria-label={field.name+", "+o.start+", "+money(o.total)}>{o.start}{variable&&<small>{money(o.total)}</small>}</button>)}
-      {(expanded||picks.length>subset.length)&&<button className="tp-expand" aria-expanded={expanded} onClick={()=>setExpanded(!expanded)}>{expanded?"Riduci":"+"+(picks.length-subset.length)+" orari"}</button>}
+      {(expanded||hiddenCount>0)&&<button className="tp-expand" aria-expanded={expanded} onClick={()=>setExpanded(!expanded)}>{expanded?"Riduci":hiddenCount===1?"+1 orario":"+"+hiddenCount+" orari"}</button>}
     </div>}
   </section>;
 }

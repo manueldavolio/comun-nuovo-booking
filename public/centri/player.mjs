@@ -107,7 +107,8 @@ function recap(h){
       <div>${icon('ball')}${esc(sport)}${chosen?' · '+esc(field(h,chosen.resourceId).name):''}</div></div>
     ${chosen?.discount?`<span class="deal">${icon('bolt',16)} Offerta last minute · risparmi ${eur(chosen.discount)}</span>`:""}
     <div class="recap-total spread"><span>Totale campo</span><strong>${chosen?eur(chosen.total):'—'}</strong></div>
-    <button id="continue" class="btn primary large" ${!chosen?"disabled":""}>${chosen?"Prenota · "+eur(chosen.total):"Seleziona un orario"}</button>
+    <button id="continue" class="btn primary large" ${!chosen?"disabled":""}>${chosen?(preview?"Concludi la prova":"Prenota · "+eur(chosen.total)):"Seleziona un orario"}</button>
+    ${preview?'<a class="link repeat" href="/gioca">Torna al portale</a>':''}
     <button class="link repeat" id="recurring">${icon('repeat',18)} Richiedi un campo fisso</button>
     </div>
     ${c.settings.reward?`<div class="card loyalty"><div class="spread"><b>${icon('gift',20)} Punti fedeltà</b><strong>${c.points[h.u.id]||0}</strong></div><p>Ogni 10 punti hai ${eur(c.settings.reward)} di sconto su una prenotazione.</p></div>`:''}
@@ -144,7 +145,7 @@ export function renderBook(h){
       ${courts.map(r=>places(h,r)).join("")}`}
     </section>
     ${shut?`<aside class="card stack gm-alt"><h2>Vuoi giocare?</h2><p>Scopri quali partite cercano giocatori o confronta gli orari degli altri centri.</p><button class="btn" data-nav="games">${icon("users",18)} Partite aperte</button>${h.centers.length>1?'<button class="link" data-nav="choose">Cambia centro</button>':''}</aside>`:recap(h)}</div>
-    ${chosen?`<div class="mobile-confirm"><span><strong>${esc(field(h,chosen.resourceId).name)}</strong><small>${chosen.start}–${chosen.end}</small></span><button class="btn primary" id="mobile-continue">Prenota · ${eur(chosen.total)}</button></div>`:""}`}`;
+    ${chosen?`<div class="mobile-confirm"><span><strong>${esc(field(h,chosen.resourceId).name)}</strong><small>${chosen.start}–${chosen.end}</small></span><button class="btn primary" id="mobile-continue">${preview?"Fine prova":"Prenota"} · ${eur(chosen.total)}</button></div>`:""}`}`;
 }
 function setDay(h,d,scroll=false){
   if(!d||d<h.today)return;

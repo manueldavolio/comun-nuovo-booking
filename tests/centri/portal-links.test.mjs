@@ -106,6 +106,10 @@ test('In anteprima i pulsanti desktop, mobile e abbonamento mostrano solo il rim
   const p=page(t);
   assert.match(p.enter({...link,provaOrario:'1',url:'https://example.invalid'}),/Anteprima/);
   p.h.render();
+  assert.match(p.html,/Concludi la prova/);
+  assert.match(p.html,/Fine prova · 9000/);
+  assert.match(p.html,/href="\/gioca">Torna al portale/);
+  assert.doesNotMatch(p.html,/Prenota ·/);
   for(const key of ['#continue','#mobile-continue','#recurring']){
     p.buttons[key].onclick();
     const [title,body,submit]=p.dialogs.pop();
