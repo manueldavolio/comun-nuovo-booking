@@ -1,0 +1,24 @@
+.tp .tp-map{min-width:0;margin:0 0 18px;background:#fff;border:1px solid var(--line);border-radius:16px;box-shadow:0 4px 14px #0f244904}
+.tp .tp-map-toggle{width:100%;display:flex;align-items:center;gap:12px;padding:13px var(--space);color:var(--blue);font-size:16px;font-weight:690;text-align:left;border-radius:16px;line-height:1.28}
+.tp-map-toggle span:first-of-type{flex:1}
+.tp .tp-map-toggle small{font-size:12px;margin-top:3px}
+.tp .tp-map-toggle:hover{background:#f9fbff}
+.tp-map-toggle[aria-expanded=true] svg:last-child{transform:rotate(180deg)}
+.tp .tp-map-count{font-size:13px;font-weight:650;white-space:nowrap;line-height:1.4;border-radius:16px;padding:4px 10px;background:var(--sky)}
+.tp-map-body{display:grid;grid-template-columns:minmax(0,1fr);gap:14px;padding:18px var(--space) var(--space);border-top:1px solid var(--line)}
+.tp-map-info{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:4px 15px;overflow-wrap:anywhere}
+.tp .tp-map-info h3{font-size:18px;margin-bottom:4px}
+.tp .tp-map-info a{display:inline-flex;align-items:center;gap:6px;min-height:40px;color:var(--blue);font-weight:650;font-size:14px}
+.tp .tp-map-info a:hover{text-decoration:underline}
+.tp-map-body iframe{display:block;width:100%;height:clamp(245px,38vh,355px);background:#f5f7fb;border:1px solid var(--line);border-radius:13px}
+.tp .tp-map-body label{min-width:0;display:grid;grid-template-columns:minmax(0,1fr);gap:6px;color:var(--muted);font-size:14px;font-weight:580}
+.tp .tp-map-body select{width:100%;min-width:0;padding:10px 12px;border:1px solid #cddffc;border-radius:12px;font-size:16px;color:var(--ink);font-weight:630;background:#f6f9ff;min-height:48px;text-overflow:ellipsis}
+.tp-map-pick{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:end;gap:12px}
+.tp .tp-map-pick button{min-height:48px}
+.tp .tp-map-note{font-size:14px;font-weight:550;color:var(--muted)}
+@media(max-width:640px){
+ .tp .tp-map-toggle{gap:9px;padding:12px 14px}
+ .tp .tp-map-count{font-size:12px;padding:4px 7px}
+ .tp-map-body{padding:14px;gap:12px}
+ .tp-map-pick{grid-template-columns:minmax(0,1fr)}
+}

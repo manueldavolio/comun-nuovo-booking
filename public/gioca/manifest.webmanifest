@@ -1,0 +1,17 @@
+{
+  "name": "Tap&Play",
+  "short_name": "Tap&Play",
+  "description": "Trova un campo libero, organizza una partita e gestisci le tue prenotazioni.",
+  "lang": "it-IT",
+  "id": "/",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "theme_color": "#07142d",
+  "background_color": "#f5f7fb",
+  "categories": ["sports", "lifestyle"],
+  "icons": [
+    {"src": "/gioca/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any"},
+    {"src": "/gioca/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any maskable"}
+  ]
+}

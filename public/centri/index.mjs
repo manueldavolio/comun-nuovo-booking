@@ -1,3 +1,4 @@
+import {openTapLink} from "./tap-link.mjs";
 import {renderGames,bindGames} from './games.mjs';
 import {syncAlerts,stopAlerts,openAlerts,alertSettings} from './alerts.mjs';
 import {bindHours,stopHours} from './hours.mjs';
@@ -386,6 +387,7 @@ async function init(){
     }
     const wanted=h.single?centers[0].id:params.get("center")||(d.demo&&params.get('prova')?params.get('prova')+'-'+d.auth.id:localStorage.getItem(venueKey));
     const vista=params.get("vista");
+    const fromPortal=location.pathname===publicEntry&&params.get("da")==="portale";
     if(h.single){
       const start=h.staff?(staffViews.includes(vista)?vista:'admin'):params.has('paid')?'mine':publicViews.includes(vista)?vista:'book';
       await selectCenter(wanted,start);
@@ -403,7 +405,7 @@ async function init(){
       if(h.u.id)sessionStorage.removeItem("ca-share");
       params.delete("quota");
       await openShare(h,code);
-    }
+    }else if(fromPortal&&!signal.aborted&&selected===wanted)openTapLink(h,params,root);
     if(signal.aborted)return;
     interval=setInterval(()=>reload().catch(()=>{}),30000);
     window.addEventListener("focus",()=>reload().catch(()=>{}),{signal});

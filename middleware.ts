@@ -32,6 +32,30 @@ function remember(req: NextRequest, response: NextResponse) {
 
 export async function middleware(req: NextRequest) {
   const { pathname, searchParams } = req.nextUrl;
+  // The public portal shares only the published catalogue with the booking site.
+  const host = (req.headers.get("host") || req.nextUrl.hostname).toLowerCase().split(":")[0].replace(/\.$/,"");
+  if (host === "tapandplay.it" || host === "www.tapandplay.it") {
+    if (!["GET", "HEAD"].includes(req.method)) return new NextResponse(null, {status:405, headers:{Allow:"GET, HEAD"}});
+    if (host === "www.tapandplay.it") {
+      const url = new URL("https://tapandplay.it");
+      url.pathname = pathname;
+      url.search = req.nextUrl.search;
+      return NextResponse.redirect(url,308);
+    }
+    if (pathname === "/") {
+      const url = req.nextUrl.clone();
+      url.pathname = "/gioca";
+      return privateResponse(NextResponse.rewrite(url));
+    }
+    if (pathname === "/robots.txt") return new NextResponse("User-agent: *\nAllow: /\nDisallow: /api/\n", {headers:{"Content-Type":"text/plain; charset=utf-8"}});
+    if (pathname === "/favicon.ico") return NextResponse.redirect(new URL("https://tapandplay.it/portale/simbolo.svg"));
+    if (pathname === "/gioca" || pathname === "/api/portale" || pathname === "/tap-sw.js" ||
+        pathname.startsWith("/_next/static/") || pathname.startsWith("/portale/") ||
+        pathname === "/centri/hall.webp" || pathname === "/gioca/manifest.webmanifest" ||
+        /^\/gioca\/icon-(180|192|512)\.png$/.test(pathname)) return NextResponse.next();
+    return new NextResponse(null,{status:404});
+  }
+
   const destination = (path: string) => {
     const url = req.nextUrl.clone();
     url.pathname = path;
@@ -111,5 +135,5 @@ export async function middleware(req: NextRequest) {
 }
 
 export const config = {
-  matcher: ["/", "/prenota", "/centri", "/centri/apri", "/centri/gestore", "/centri/gestore/login", "/admin/:path*", "/api/admin/:path*"],
+  matcher: [{source:"/:path*", has:[{ type:"host", value:"(?:www[.])?tapandplay[.]it[.]?" }]}, "/", "/prenota", "/centri", "/centri/apri", "/centri/gestore", "/centri/gestore/login", "/admin/:path*", "/api/admin/:path*"],
 };
