@@ -36,7 +36,7 @@ const adminLogin=installed?"/centri/gestore/login":"/admin/login?next=/admin/cam
 const publicViews=['book','games','mine','team','board','food','account'];
 const staffViews=['admin','studio','finance','kitchen','settings','assistant','import','account'];
 const guestMessage="Prenotazioni e notifiche restano visibili su questo dispositivo finché non esci o cancelli i dati del browser.";
-const h={office,isolated,esc,eur,icon,date,run,go,toast,render,modal,close,login,roles,choose,selectCenter,newCenter,logout,
+const h={office,isolated,lab,esc,eur,icon,date,run,go,toast,render,modal,close,login,roles,choose,selectCenter,newCenter,logout,
   openAlerts:()=>alertSettings(h),alertSettings:()=>alertSettings(h),
   network:a=>api(a),bookOffer:i=>bookOffer(h,i),propose:i=>propose(h,i),publish:(...args)=>publish(h,...args),partners,launchpad:sections,portalUrl,
   overview:async()=>(await api({type:"overview"})).items,
@@ -224,7 +224,10 @@ function newCenter(){
     const d=await api({type:'newCenter',...data});
     centers=(await api({type:'list'})).centers;
     await selectCenter(d.result.id,'book');
-    portal(h);
+    if(lab){
+      go('admin');
+      toast("Centro di prova creato. Per cambiare la visibilità apri Portale.");
+    }else portal(h);
   });
 }
 function monogram(c){return c.logo?`<img class="brand-img" src="${esc(c.logo)}" referrerpolicy="no-referrer" alt="">`:`<span class="mono">${esc(c.name.split(/\s+/).slice(0,2).map(s=>s[0]).join("").toUpperCase())}</span>`}
@@ -337,7 +340,7 @@ function render(){
     ${["settings","studio"].includes(tab)?managerTools(h):""}
     ${h.guest&&tab==='mine'?guestNote():''}
     ${h.staff&&tab==='account'?staffProfile():renderers[tab](h)}</main>
-    <footer class="ca-footer">${h.single?'':`<div class="nt-partner">${isolated?office?'<a href="/">Torna alla prova</a>':'<a href="/?gestione=1">Gestione privata</a>':''}<button data-nav="partner">Partner · BGT &amp; ASI</button>${!h.isStaff&&h.director?'<button data-nav="network">Direzione rete</button>':''}</div>`}${h.demo?"Versione di prova · archivio separato · nessun addebito":office?"Gestione privata · archivio separato da Comun Nuovo":"Campi Aperti · Orari italiani"}</footer>
+    <footer class="ca-footer">${h.single?'':`<div class="nt-partner">${isolated?office?'<a href="/">Torna alla prova</a>':'<a href="/?gestione=1">Gestione privata</a>':''}<button data-nav="partner">Partner · BGT &amp; ASI</button>${!h.isStaff&&h.director?'<button data-nav="network">Direzione rete</button>':''}</div>`}${lab?"Prova privata · Nessun addebito":h.demo?"Versione di prova · archivio separato · nessun addebito":office?"Gestione privata · archivio separato da Comun Nuovo":"Campi Aperti · Orari italiani"}</footer>
     <nav class="ca-nav ca-mobile">${tabs}</nav>`;
   if(h.single)singleControls();
   root.querySelectorAll("[data-nav]").forEach(el=>el.onclick=()=>{

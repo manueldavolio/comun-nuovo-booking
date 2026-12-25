@@ -264,8 +264,8 @@ function detail(h,b,just=false){
   const f=h.modal(just?'Prenotazione confermata':'La tua prenotazione',`${ticket(h,b)}
     <div class="spread"><b>Totale ${eur(b.total)}</b><span>${cancelled?'Annullata':b.total===b.paid?'Pagata':'Da pagare '+eur(b.total-b.paid)}</span></div>
     ${Object.entries(b.extras||{}).filter(([,n])=>n).map(([k,n])=>`<span>${label[k]} × ${n}</span>`).join("")}
-    ${cancelled?"":b.shares.map(s=>`<div class="spread share-row"><span>Quota ${s.index} · ${eur(s.amount)}</span><div class="row">${checkoutBtn(h,s)}${!h.isolated&&b.parts>1&&s.paid<s.amount?`<button type="button" data-copy="${esc(s.id)}" class="btn">${icon("share",16)} Link</button>`:""}</div></div>`).join("")}
-    ${!cancelled&&b.parts>1&&h.isolated?'<small>Puoi consultare le quote qui. I link per i giocatori sono disponibili nel portale pubblico.</small>':""}
+    ${cancelled?"":b.shares.map(s=>`<div class="spread share-row"><span>Quota ${s.index} · ${eur(s.amount)}</span><div class="row">${checkoutBtn(h,s)}${!h.lab&&!h.isolated&&b.parts>1&&s.paid<s.amount?`<button type="button" data-copy="${esc(s.id)}" class="btn">${icon("share",16)} Link</button>`:""}</div></div>`).join("")}
+    ${!cancelled&&b.parts>1&&(h.lab||h.isolated)?'<small>Puoi consultare le quote qui. I link per i giocatori sono disponibili nel portale pubblico.</small>':""}
     ${shut&&!cancelled?'<small>Il centro è chiuso in questa data. La prenotazione è rimasta in agenda. Per conferma contatta la struttura.</small>':""}
     ${gameButton(h,b)}
     ${!cancelled&&!shut&&h.c.food?.enabled&&b.date>=h.today?`<button type="button" class="btn primary" id="book-table">${icon("coffee",18)} Prenota un tavolo ${h.c.food.discount?" · −"+h.c.food.discount+"%":""}</button>`:""}
@@ -279,7 +279,7 @@ function detail(h,b,just=false){
   });
   bindGameButton(h,f,b);
   const cancel=f.querySelector('#cancel-booking');
-  if(cancel)cancel.onclick=()=>h.modal("Confermi la disdetta?",ticket(h,b)+'<button class="btn danger">Conferma disdetta</button>',async()=>{await h.run({type:'cancel',asPlayer:true,id:b.id});h.go("mine")});
+  if(cancel)cancel.onclick=()=>h.modal("Confermi la disdetta?",ticket(h,b)+(h.c.games?.some(g=>g.mine&&g.bookingId===b.id)?'<p>La disdetta ritira anche la partita aperta. Gli iscritti non potranno più partecipare.</p>':'')+'<button class="btn danger">Conferma disdetta</button>',async()=>{await h.run({type:'cancel',asPlayer:true,id:b.id});h.go("mine")});
   const table=f.querySelector('#book-table');if(table)table.onclick=()=>{h.foodBookingId=b.id;h.go('food')};
   const team=f.querySelector('#invite-team');if(team)team.onclick=()=>h.go('team');
 }

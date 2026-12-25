@@ -20,22 +20,22 @@ export default function Prova(){
     try{
       const data=laboratorio(sessionStorage);
       lab.current=data;
-      const update=id=>{
-        const centers=data.archivi();
-        const c=centers.find(r=>r.id===id) || centers[0];
-        blank(!centers.length);
-        select(c?.id||"");
-        const promo=c?.studio?.find(i=>i.type==="offer"&&i.status==="live"&&i.title==="Calcetto in promo");
-        offer(promo?when(promo.date):"");
-      };
       role(data.ruolo());
-      update(new URLSearchParams(location.search).get("center"));
+      blank(!data.archivi().length);
+      select(new URLSearchParams(location.search).get("center")||"");
       window.courtsAuth={
         single:false, token:async()=>"", logout:async()=>data.cambia("gestore"),
         prova: async input=>{
           const response=await data.esegui(input);
-          if(response.ok&&["newCenter","get","branding","studio.save","studio.close"].includes(input.action.type))
-            update(input.centerId);
+          if(response.ok && input.action.type==="newCenter") blank(false);
+          if(response.ok && input.centerId && !input.action.type.startsWith("alerts.")){
+            const {center} = await response.clone().json();
+            if(center){
+              select(center.id);
+              const promo=center.studio?.find(i=>i.type==="offer"&&i.available&&i.status==="live"&&i.title==="Calcetto in promo");
+              offer(promo?when(promo.date)+" alle "+promo.start+" · "+promo.field:"");
+            }
+          }
           return response;
         }
       };
@@ -88,7 +88,7 @@ export default function Prova(){
       <p>Parti con tre campi e una promo da 60 a 45 € oppure registra un centro da zero. Scegli Alex o Sam per provare le prenotazioni.</p>
       <div><button disabled={loading} onClick={example}>{loading?"Preparo i campi…":"Crea centro di esempio"}</button></div>
     </section>}
-    {!empty&&sample&&<p className="lab-info">Promo di prova del {sample} alle 20 sul Campo Blu. {who==="gestore"?"Passa ad Alex per prenotare.":"Apri «Offerte e tornei» per provarla."}</p>}
+    {!empty&&sample&&<p className="lab-info">Promo del {sample}. {who==="gestore"?"Passa ad Alex per prenotare.":"Apri «Offerte e tornei» per provarla."}</p>}
     <div id="courts" data-lab="" data-player={who!=="gestore"?"yes":"no"}>
       <main className="ca-main" role="status">Apro la prova…</main>
     </div>

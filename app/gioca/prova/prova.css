@@ -21,3 +21,9 @@
 #courts[data-lab] main:has(#create){padding-top:0;width:calc(100% - 32px);max-width:1340px}
 #courts[data-lab] #create{width:fit-content}
 @media(max-width:600px){.lab-top{padding:10px 14px}.lab-line{gap:7px}.lab-roles{order:4;flex-basis:100%}.lab-roles button{flex:1}.lab-setup h1{font-size:23px}.lab-info{margin:8px auto}}
+#courts[data-lab] [data-n-action="portal"]{display:none}
+#courts[data-lab][data-player="yes"] #ca-new{display:none}
+#courts[data-lab] main:has(#create) p:empty{display:none}
+#courts[data-lab] main:has(#create){padding-left:22px}
+.lab-setup{border:1px solid #dfe6f2;box-shadow:0 6px 24px #132f5608}
+.lab-setup button:hover{background:#0b40bc;cursor:pointer}
