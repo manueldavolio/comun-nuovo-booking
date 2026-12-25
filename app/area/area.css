@@ -1,0 +1,11 @@
+@font-face{font-family:TapGeist;src:url("/portale/geist-latin.woff2") format("woff2");font-weight:100 900;font-display:swap}
+#courts[data-tap],body:has(#courts[data-tap]) .ca-modal{font-family:TapGeist,Arial,sans-serif}
+#courts[data-tap] .tap-opening{display:grid;place-content:center;justify-items:center;gap:14px;min-height:100dvh;background:#061128;color:white}
+#courts[data-tap] .tap-opening a,#courts[data-tap] .tap-home{display:inline-flex;align-items:center;color:white;gap:6px;font-size:1.26rem;font-weight:900;letter-spacing:-.06em;font-style:italic;white-space:nowrap;text-decoration:none}
+#courts[data-tap] .topbar{background:#07142d;color:white;border:0}
+#courts[data-tap] .topbar .square,#courts[data-tap] .topbar .ca-nav button{color:#e8efff;background:transparent}
+#courts[data-tap] .topbar .square:hover,#courts[data-tap] .topbar .ca-nav button:hover{background:#152951}
+#courts[data-tap] .topbar .ca-nav button.active{background:#c9fa43;color:#07142d}
+#courts[data-tap] .topbar .ca-access{background:#192d50;color:white}
+#courts[data-tap] .tap-home img{width:29px;height:auto}
+@media(max-width:520px){#courts[data-tap] .topbar .ca-access{display:none}#courts[data-tap] .tap-home{font-size:1.15rem}}

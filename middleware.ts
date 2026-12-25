@@ -32,9 +32,15 @@ function remember(req: NextRequest, response: NextResponse) {
 
 export async function middleware(req: NextRequest) {
   const { pathname, searchParams } = req.nextUrl;
-  // The public portal shares only the published catalogue with the booking site.
+  // Tap&Play has two same-origin POST routes. Keep all legacy and preview endpoints isolated.
   const host = (req.headers.get("host") || req.nextUrl.hostname).toLowerCase().split(":")[0].replace(/\.$/,"");
   if (host === "tapandplay.it" || host === "www.tapandplay.it") {
+    if (host === "tapandplay.it" && req.method === "POST" &&
+        ["/api/portale/accesso","/api/portale/area"].includes(pathname)) {
+      if (req.headers.get("origin") !== "https://tapandplay.it" || req.headers.get("sec-fetch-site") === "cross-site")
+        return new NextResponse(null, {status:403});
+      return privateResponse(NextResponse.next());
+    }
     if (!["GET", "HEAD"].includes(req.method)) return new NextResponse(null, {status:405, headers:{Allow:"GET, HEAD"}});
     if (host === "www.tapandplay.it") {
       const url = new URL("https://tapandplay.it");
@@ -47,11 +53,18 @@ export async function middleware(req: NextRequest) {
       url.pathname = "/gioca";
       return privateResponse(NextResponse.rewrite(url));
     }
+    if (pathname === "/area" || pathname === "/accedi") {
+      const response = privateResponse(NextResponse.next());
+      response.headers.set("X-Frame-Options","DENY");
+      response.headers.set("Referrer-Policy","same-origin");
+      response.headers.set("X-Robots-Tag","noindex, nofollow");
+      return response;
+    }
     if (pathname === "/robots.txt") return new NextResponse("User-agent: *\nAllow: /\nDisallow: /api/\n", {headers:{"Content-Type":"text/plain; charset=utf-8"}});
     if (pathname === "/favicon.ico") return NextResponse.redirect(new URL("https://tapandplay.it/portale/simbolo.svg"));
     if (pathname === "/gioca" || pathname === "/api/portale" || pathname === "/tap-sw.js" ||
         pathname.startsWith("/_next/static/") || pathname.startsWith("/portale/") ||
-        pathname === "/centri/hall.webp" || pathname === "/gioca/manifest.webmanifest" ||
+        /^\/centri\/[a-zA-Z0-9_-]+\.(?:mjs|css|webp|svg|png)$/.test(pathname) || pathname === "/gioca/manifest.webmanifest" ||
         /^\/gioca\/icon-(180|192|512)\.png$/.test(pathname)) return NextResponse.next();
     return new NextResponse(null,{status:404});
   }

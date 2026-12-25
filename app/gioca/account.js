@@ -1,0 +1,68 @@
+"use client";
+
+const sessionEvent="tap-session-changed";
+async function request(action,data={}){
+  let response;
+  try{
+    response=await fetch("/api/portale/accesso",{
+      method:"POST",credentials:"same-origin",cache:"no-store",
+      headers:{"Content-Type":"application/json"},body:JSON.stringify({action,...data})
+    });
+  }catch{throw Error("Connessione assente. Controlla la rete e riprova.")}
+  const result=await response.json().catch(()=>null);
+  if(!response.ok||!result)throw Error(result?.error||"Accesso non disponibile. Riprova tra poco.");
+  return result.account||null;
+}
+export function observeAccount(callback){
+  let active=true,revision=0;
+  async function check(){
+    const id=++revision;
+    const account=await request("session").catch(()=>null);
+    if(active&&id===revision)callback(account);
+  }
+  const onStorage=e=>{if(e.key===sessionEvent)check()};
+  const onShow=e=>{if(e.persisted)check()};
+  window.addEventListener("storage",onStorage);
+  window.addEventListener("pageshow",onShow);
+  check();
+  return ()=>{
+    active=false;
+    window.removeEventListener("storage",onStorage);
+    window.removeEventListener("pageshow",onShow);
+  };
+}
+export const signIn=(email,password)=>request("login",{email,password});
+export const signInManager=password=>request("manager",{password});
+export const sendCode=email=>request("send",{email});
+export const confirmCode=(email,code,password,name)=>request("confirm",{email,code,password,name});
+export const session=()=>request("session");
+function notify(){
+  try{
+    sessionStorage.removeItem("ca-share");
+    localStorage.setItem(sessionEvent,String(Date.now()));
+  }catch{}
+}
+export async function logout(){
+  await request("logout");
+  notify();
+  location.replace("/");
+}
+function destination(path){
+  const from=new URLSearchParams(location.search);
+  const target=new URL(path,location.origin);
+  for(const key of ["vista","da","campo","sport","data","ora","durata","center","partita","quota","iniziativa"]){
+    if(from.getAll(key).length===1)target.searchParams.set(key,from.get(key));
+  }
+  return target;
+}
+export function loginPage(){
+  location.replace(destination("/accedi").href);
+}
+export function enter(account){
+  if(!account?.id)throw Error("Sessione non disponibile. Riprova.");
+  notify();
+  const url=destination("/area");
+  if(account.role!=="player")url.search="?vista=admin";
+  else if(!url.searchParams.has("vista"))url.searchParams.set("vista","mine");
+  location.replace(url.href);
+}

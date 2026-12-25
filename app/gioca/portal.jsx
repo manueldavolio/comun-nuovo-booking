@@ -4,7 +4,8 @@ import { useState, useEffect, useRef } from "react";
 import Mappa from "./mappa";
 import { icons } from "../../public/centri/icons.mjs";
 import { brand } from "./brand.mjs";
-import { sede, sedi } from "../../lib/portale/centri.mjs";
+import { observeAccount } from "./account";
+import { sede } from "../../lib/portale/centri.mjs";
 
 const art = {
   ...icons,
@@ -24,10 +25,9 @@ const next = (day,n=1) => new Date(Date.parse(day)+86400000*n).toISOString().sli
 const money = cents => (cents/100).toLocaleString("it-IT",{style:"currency",currency:"EUR",minimumFractionDigits:cents%100?2:0});
 const symbol = sport => ({Calcetto:'football',Tennis:'racket',Evento:'calendar',Palestra:'dumbbell'})[sport] || 'pitch';
 const normalize = value => value.trim().toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g,"");
-const site = (view, params={}, id=sedi[0].id) => {
-  const target = sede(id);
-  return target ? target.prenotazioni+"?"+new URLSearchParams({vista:view,...params}) : "/gioca/area?"+new URLSearchParams({center:id,vista:view,...params});
-};
+const site = (view, params={}, id) => "/area?"+new URLSearchParams({
+  vista:view,...params,...(id?{center:id}:{})
+});
 const intervals = [["","Tutto il giorno"],["09:00","Mattina · 9–12"],["12:00","Pomeriggio · 12–16"],["16:00","Dalle 16"],["19:00","Dalle 19"],["21:00","Dalle 21"]];
 const inTime = (time,from) => time>=from && (from==="09:00"?time<"12:00":from==="12:00"?time<"16:00":true);
 function Brand(){
@@ -44,7 +44,7 @@ function Sheet({children, close}){
     <div><button type="button" className="tp-x" onClick={close} aria-label="Chiudi"><Icon name="close"/></button>{children}</div>
   </dialog>;
 }
-function Propose({preview}){
+function Propose({preview,manager}){
   const [message,setMessage] = useState("");
   function prepare(e){
     e.preventDefault();
@@ -53,6 +53,7 @@ function Propose({preview}){
   }
   return <>
     <span className="tp-tag"><Icon name="bank" size={16}/> Per i gestori</span>
+    {!preview&&<a className="tp-manager-access" href={manager?"/area":"/accedi?modo=gestore"}><Icon name="bank" size={18}/>{manager?"Gestisci il tuo centro":"Accedi come gestore"} <Icon name="arrow" size={17}/></a>}
     <h2 id="tp-modal-title">Proponi il tuo centro</h2>
     <p>Entra nella rete di {brand.name}. Prima di pubblicare il centro, verifichiamo insieme campi, prezzi e disponibilità.</p>
     {preview&&<a className="tp-btn" href="/gioca/area?registra=1">Registra il centro <Icon name="arrow"/></a>}
@@ -106,7 +107,7 @@ function Booking({choice,preview,close}){
       <div className="tp-spread">Totale campo<strong>{money(item.total)}</strong></div>
     </div>
     {(!preview||owned||!sede(venue.id))&&<a className="tp-btn" href={preview&&owned?owned:site('book',args,venue.id)}>{preview?"Prova il riepilogo al centro":"Continua la prenotazione"} <Icon name="arrow"/></a>}
-    {preview&&!owned?<p className="tp-disclaimer">Prenotazione di prova nel centro registrato. Nessun addebito.</p>:preview?<p className="tp-disclaimer">In anteprima il campo resta libero. Per prenotare davvero, <a href={site('book',{},venue.id)} target="_blank" rel="noreferrer">apri il sito del centro</a> e seleziona di nuovo giorno e ora.</p>:
+    {preview&&!owned?<p className="tp-disclaimer">Prenotazione di prova nel centro registrato. Nessun addebito.</p>:preview?<p className="tp-disclaimer">In anteprima il campo resta libero. Per prenotare davvero, <a href={site('book',{},venue.id)}>apri Tap&amp;Play</a> e seleziona di nuovo giorno e ora.</p>:
     <p className="tp-disclaimer">Il centro ricontrollerà disponibilità e prezzo prima della conferma.</p>}
   </Sheet>;
 }
@@ -150,6 +151,9 @@ function Filters({options,today,form,change,submit,loading,venues}){
   </form>;
 }
 export default function Portal({initial,preview}) {
+  const [account,setAccount] = useState(null);
+  useEffect(()=>preview?undefined:observeAccount(setAccount),[preview]);
+  const manager = ["staff","manager","owner","admin"].includes(account?.role);
   const [data,setData] = useState(initial);
   const buildFilters = d => ({sport:d?.venues[0]?.fields[0]?.sports[0]||"",city:d?.venues[0]?.city||"",date:d?.date||"",when:""});
   const [form,setForm] = useState(()=>buildFilters(initial));
@@ -195,6 +199,11 @@ export default function Portal({initial,preview}) {
   useEffect(()=>()=>{request.current?.abort();request.current=null},[]);
   const showDay = value=>search({...applied,date:value},duration,false);
   const showHost = ()=>{setMenu(false);setModal("host")};
+  const authLinks = account
+    ? <a className="tp-login" href="/area"><Icon name={manager?"bank":"user"} size={17}/>{manager?"Gestione":"La mia area"}</a>
+    : <><a className="tp-login" href="/accedi"><Icon name="user" size={17}/>Accedi</a>
+      <a className="tp-register" href="/accedi?modo=registrati">Registrati</a></>;
+  const bookings = <a href={site("mine")} className="tp-account" aria-label="Le mie prenotazioni"><Icon name="ticket" size={18}/><span>Prenotazioni</span></a>;
   const nav=<>
     <a href="#cerca" onClick={()=>setMenu(false)}>Trova un campo</a>
     <a href="#partite" onClick={()=>setMenu(false)}>Partite aperte</a>
@@ -206,9 +215,14 @@ export default function Portal({initial,preview}) {
       <header className="tp-wrap tp-head">
         <Brand/>
         <nav className="tp-nav" aria-label="Principale">{nav}</nav>
-        <div className="tp-row">{preview?<button className="tp-account" onClick={()=>setModal("my")} aria-label="Le mie prenotazioni"><Icon name="ticket" size={19}/><span>Le mie <span>prenotazioni</span></span></button>:<a href={site("mine")} className="tp-account" aria-label="Le mie prenotazioni" target="_blank" rel="noreferrer"><Icon name="ticket" size={19}/><span>Le mie <span>prenotazioni</span></span></a>}
-        <button className="tp-mobile" onClick={()=>setMenu(!menu)} aria-label="Menu" aria-expanded={menu}><Icon name={menu?"close":"menu"} size={24}/></button></div>
-        {menu&&<nav className="tp-drop" aria-label="Menu mobile">{nav}</nav>}
+        <div className="tp-row tp-actions">
+          {preview?<button className="tp-account" onClick={()=>setModal("my")} aria-label="Le mie prenotazioni"><Icon name="ticket" size={19}/><span>Prenotazioni</span></button>:<>{bookings}{authLinks}</>}
+          <button className="tp-mobile" onClick={()=>setMenu(!menu)} aria-label="Menu" aria-expanded={menu}><Icon name={menu?"close":"menu"} size={24}/></button>
+        </div>
+        {menu&&<nav className="tp-drop" aria-label="Menu mobile">
+          {!preview&&<>{authLinks}{bookings}{account&&<a href={site("account")}>Profilo e notifiche</a>}</>}
+          {nav}
+        </nav>}
       </header>
       <div className="tp-wrap tp-hero">
         <div>
@@ -267,18 +281,18 @@ export default function Portal({initial,preview}) {
         </>}
       </div>
     </main>
-    <footer><div className="tp-wrap tp-spread"><Brand/><button onClick={showHost}>Per i centri</button><a href={preview?"/gioca/area":site("account")} target="_blank" rel="noreferrer">Profilo e notifiche <Icon name="external" size={14}/></a></div></footer>
+    <footer><div className="tp-wrap tp-spread"><Brand/><button onClick={showHost}>Per i centri</button><a href={preview?"/gioca/area":site("account")}>Profilo e notifiche <Icon name="arrow" size={14}/></a></div></footer>
     {preview&&modal==="my"&&<Sheet close={()=>setModal(null)}>
       <h2 id="tp-modal-title">Le mie prenotazioni</h2>
       <p>Le prenotazioni di prova e quelle reali sono separate.</p>
       <a className="tp-btn" href="/gioca/area?vista=mine">Tap&amp;Play · Centri di prova <Icon name="arrow"/></a>
-      <a className="tp-link tp-test" href={site("mine")} target="_blank" rel="noreferrer">Comun Nuovo · Prenotazioni reali <Icon name="external"/></a>
+      <a className="tp-link tp-test" href={site("mine")}>Comun Nuovo · Prenotazioni reali <Icon name="arrow"/></a>
     </Sheet>}
-    {modal==="host"&&<Sheet close={()=>setModal(null)}><Propose preview={preview}/></Sheet>}
+    {modal==="host"&&<Sheet close={()=>setModal(null)}><Propose preview={preview} manager={manager}/></Sheet>}
     {modal==="open"&&<Sheet close={()=>setModal(null)}>
       <span className="tp-tag"><Icon name="users" size={16}/>Partite aperte</span><h2 id="tp-modal-title">Cerca giocatori</h2>
-      <p>Sul sito del centro seleziona la tua prenotazione e premi «Apri partita». Indica quanti giocatori mancano e il livello di gioco.</p>
-      {preview?<button className="tp-btn" onClick={()=>setModal("my")}>Le mie prenotazioni <Icon name="arrow"/></button>:<a className="tp-btn" href={site("mine")} target="_blank" rel="noreferrer">Le mie prenotazioni <Icon name="external" size={18}/></a>}
+      <p>Seleziona la tua prenotazione e premi «Apri partita». Indica quanti giocatori mancano e il livello di gioco.</p>
+      {preview?<button className="tp-btn" onClick={()=>setModal("my")}>Le mie prenotazioni <Icon name="arrow"/></button>:<a className="tp-btn" href={site("mine")}>Le mie prenotazioni <Icon name="arrow" size={18}/></a>}
       <a className="tp-link" href="#cerca" onClick={()=>setModal(null)}>Devo ancora prenotare il campo</a>
     </Sheet>}
     {typeof modal==="object"&&modal&&<Booking choice={modal} preview={preview} close={()=>setModal(null)}/>}

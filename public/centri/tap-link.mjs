@@ -1,6 +1,6 @@
 // Il link precompila la scelta. Il centro ricalcola prezzo e disponibilità prima della conferma.
 export function openTapLink(h,params,root){
-  if(!h.single||h.staff||h.isStaff||!h.guest||!h.u?.id||h.u.role!=="player")return;
+  if(!h.single||h.staff||h.isStaff||(!h.guest&&!h.tap)||!h.u?.id||h.u.role!=="player")return;
   const one=key=>params.getAll(key).length===1?params.get(key):null;
   if(one("da")!=="portale"||one("vista")!==h.tab||
      ["paid","quota","provaOrario","success","canceled","cancelled","token_hash","code"].some(k=>params.has(k)))return;

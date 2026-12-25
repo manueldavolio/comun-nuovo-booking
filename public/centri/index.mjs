@@ -28,15 +28,16 @@ let root,noticeTimer,tab="book",current=null,state,centers=[],version,selected="
 const isolated=!!document.querySelector("#courts[data-isolated]");
 const office=isolated&&params.get("gestione")==="1";
 const venueKey=office?"ca-office-venue":"ca-venue";
-const publicEntry="/centri/apri",guestEntry=publicEntry+"?vista=book";
+const tap=location.pathname==="/area";
+const publicEntry=tap?"/area":"/centri/apri",guestEntry=publicEntry+"?vista=book";
 const installed=location.pathname==="/centri/gestore" || navigator.standalone===true ||
   window.matchMedia?.("(display-mode: standalone), (display-mode: fullscreen)")?.matches;
-const adminEntry=installed?"/centri/gestore":"/admin/campi";
-const adminLogin=installed?"/centri/gestore/login":"/admin/login?next=/admin/campi";
+const adminEntry=tap?"/area":installed?"/centri/gestore":"/admin/campi";
+const adminLogin=tap?"/accedi?modo=gestore":installed?"/centri/gestore/login":"/admin/login?next=/admin/campi";
 const publicViews=['book','games','mine','team','board','food','account'];
 const staffViews=['admin','studio','finance','kitchen','settings','assistant','import','account'];
 const guestMessage="Prenotazioni e notifiche restano visibili su questo dispositivo finché non esci o cancelli i dati del browser.";
-const h={office,isolated,esc,eur,icon,date,run,go,toast,render,modal,close,login,roles,choose,selectCenter,newCenter,logout,
+const h={tap,office,isolated,esc,eur,icon,date,run,go,toast,render,modal,close,login,roles,choose,selectCenter,newCenter,logout,
   openAlerts:()=>alertSettings(h),alertSettings:()=>alertSettings(h),
   network:a=>api(a),bookOffer:i=>bookOffer(h,i),propose:i=>propose(h,i),publish:(...args)=>publish(h,...args),partners,launchpad:sections,portalUrl,
   overview:async()=>(await api({type:"overview"})).items,
@@ -86,6 +87,10 @@ function modal(title,body,cb){
   close();const d=document.createElement("dialog");d.className="ca-modal";d.setAttribute("aria-label",title);
   d.innerHTML=`<div class="ca-modaltop"><h2>${esc(title)}</h2><button aria-label="Chiudi" type="button" class="square" data-dismiss>${icon("close")}</button></div><form class="stack">${body}<div class="error" role="alert" hidden></div></form>`;
   document.body.appendChild(d);const form=d.querySelector("form");
+  if(tap&&form.elements.customerEmail&&h.u?.email){
+    form.elements.customerEmail.value=h.u.email;
+    form.elements.customerEmail.readOnly=true;
+  }
   d.querySelector("[data-dismiss]").onclick=close;
   d.addEventListener("close",()=>d.remove());
   d.addEventListener("click",e=>{if(e.target===d){const r=d.getBoundingClientRect();if(e.clientX<r.x||e.clientX>r.right||e.clientY<r.y||e.clientY>r.bottom)close()}});
@@ -144,6 +149,7 @@ async function logout(){
   await window.courtsAuth.logout();location.reload();
 }
 async function endSession(){
+  if(tap)return window.courtsAuth.logout();
   await window.courtsAuth.logout();
   try{
     if(!h.staff)sessionStorage.removeItem("ca-share");
@@ -159,11 +165,14 @@ async function endSession(){
 async function api(action,id=selected){
   if(h.single&&(action.type.startsWith('net.')||['newCenter','invite','accept'].includes(action.type)))throw new Error('Funzione non disponibile per questo centro.');
   const signal=h.single?controller?.signal:undefined;
-  const token=h.staff?'':await window.courtsAuth?.token();
-  const endpoint=h.staff?'/api/admin/campi':office?"/api/centri?gestione=1":"/api/centri";
-  const r=await fetch(endpoint,{method:"POST",credentials:"same-origin",cache:"no-store",signal,headers:{"Content-Type":"application/json",...(token?{Authorization:"Bearer "+token}:{})},body:JSON.stringify({action,centerId:id,revision:version})});
+  const token=tap||h.staff?'':await window.courtsAuth?.token();
+  const endpoint=tap?"/api/portale/area":h.staff?'/api/admin/campi':office?"/api/centri?gestione=1":"/api/centri";
+  const r=await fetch(endpoint,{method:"POST",credentials:"same-origin",cache:"no-store",signal,headers:{"Content-Type":"application/json",...(tap?{"X-Tap-Profile":window.courtsAuth.profile}:{}),...(token?{Authorization:"Bearer "+token}:{})},body:JSON.stringify({action,centerId:id,revision:version})});
   const data=await r.json().catch(()=>({error:"Connessione non disponibile. Riprova."}));
   if(signal?.aborted)throw new DOMException('Sessione terminata','AbortError');
+  if(tap&&(r.status===401||data.login||r.redirected)){
+    stop();window.courtsAuth.loginPage();throw Error("Accedi nuovamente.");
+  }
   if(h.staff&&(r.status===401||data.login||r.redirected)){
     stop();location.replace(adminLogin);throw new Error("Accedi nuovamente come gestore.");
   }
@@ -281,6 +290,8 @@ function singleControls(){
     if(closed)closed.textContent='Scopri le partite che cercano giocatori nei giorni di apertura.';
   }
   if(tab==='account'&&!h.staff){
+    const brand=root.querySelector('.mg-id .mg-overline');
+    if(tap&&brand)brand.textContent="Tap&Play";
     const card=root.querySelector('[data-mg="new"]')?.closest('.mg-box');
     if(card)card.innerHTML=`<h2>${h.guest?'Accesso ospite':esc(current.name)}</h2>
       <p class="muted">${h.guest?guestMessage:esc(current.address)}</p>
@@ -322,10 +333,10 @@ function render(){
   document.documentElement.style.setProperty("--brand",current.color);
   const renderers={games:renderGames,board:renderStudio,studio:renderStudio,food:renderFood,kitchen:renderFood,finance:renderFinance,network:renderNetwork,bgt:renderNetwork,partner:renderNetwork,book:renderBook,mine:renderMine,admin:renderAdmin,team:renderTeam,account:renderSettings,settings:renderSettings,assistant:renderAssistant,import:renderImport};
   const unread=h.alertUnread;
-  const switchPortal=h.staff?`<a class="ca-access" href="${guestEntry}">${icon('external',16)}Portale</a>`:
+  const switchPortal=tap?`<button class="ca-access" data-nav="logout">Esci</button>`:h.staff?`<a class="ca-access" href="${guestEntry}">${icon('external',16)}Portale</a>`:
     `<a class="ca-access" href="${adminEntry}">${icon('shield',16)}Gestore</a>`;
   root.innerHTML=`<div class="topbar"><div class="top-inner">
-    <button class="brand" data-nav="${h.single?h.staff?'admin':'book':'choose'}" aria-label="${h.single?h.staff?'Agenda del centro':'Prenota un campo':'Cambia centro'}">${monogram(current)}<span>${esc(current.name)}</span>${h.single?'':icon("chevronDown",17)}</button>
+    ${tap?'<a class="tap-home" href="/" aria-label="Tap&Play home"><img src="/portale/simbolo.svg" alt="">Tap&amp;Play</a>':`<button class="brand" data-nav="${h.single?h.staff?'admin':'book':'choose'}" aria-label="${h.single?h.staff?'Agenda del centro':'Prenota un campo':'Cambia centro'}">${monogram(current)}<span>${esc(current.name)}</span>${h.single?'':icon("chevronDown",17)}</button>`}
     <nav class="ca-nav">${tabs}</nav>
     <div class="quick">${h.single?switchPortal:h.demo?'<span class="demo-label">Prova</span>':office?'<span class="demo-label">Privato</span>':""}
     <button class="square" data-nav="theme" aria-label="Cambia tema">${icon(theme?"sun":"moon")}</button>
@@ -336,7 +347,7 @@ function render(){
     ${["settings","studio"].includes(tab)?managerTools(h):""}
     ${h.guest&&tab==='mine'?guestNote():''}
     ${h.staff&&tab==='account'?staffProfile():renderers[tab](h)}</main>
-    <footer class="ca-footer">${h.single?'':`<div class="nt-partner">${isolated?office?'<a href="/">Torna alla prova</a>':'<a href="/?gestione=1">Gestione privata</a>':''}<button data-nav="partner">Partner · BGT &amp; ASI</button>${!h.isStaff&&h.director?'<button data-nav="network">Direzione rete</button>':''}</div>`}${h.demo?"Versione di prova · archivio separato · nessun addebito":office?"Gestione privata · archivio separato da Comun Nuovo":"Campi Aperti · Orari italiani"}</footer>
+    <footer class="ca-footer">${h.single?'':`<div class="nt-partner">${isolated?office?'<a href="/">Torna alla prova</a>':'<a href="/?gestione=1">Gestione privata</a>':''}<button data-nav="partner">Partner · BGT &amp; ASI</button>${!h.isStaff&&h.director?'<button data-nav="network">Direzione rete</button>':''}</div>`}${h.demo?"Versione di prova · archivio separato · nessun addebito":office?"Gestione privata · archivio separato da Comun Nuovo":tap?"Tap&amp;Play · Orari italiani":"Campi Aperti · Orari italiani"}</footer>
     <nav class="ca-nav ca-mobile">${tabs}</nav>`;
   if(h.single)singleControls();
   root.querySelectorAll("[data-nav]").forEach(el=>el.onclick=()=>{
@@ -365,7 +376,7 @@ async function init(){
   h.url=h.single?guestEntry:location.pathname;
   h.propose=h.single?undefined:i=>propose(h,i);
   params=new URLSearchParams(location.search);
-  if("serviceWorker" in navigator){
+  if(!tap&&"serviceWorker" in navigator){
     const scope=location.pathname==="/"?"/":"/centri/";
     navigator.serviceWorker.register(scope+"sw.js",{scope,updateViaCache:"none"}).catch(()=>{});
   }
@@ -389,7 +400,7 @@ async function init(){
     const vista=params.get("vista");
     const fromPortal=location.pathname===publicEntry&&params.get("da")==="portale";
     if(h.single){
-      const start=h.staff?(staffViews.includes(vista)?vista:'admin'):params.has('paid')?'mine':publicViews.includes(vista)?vista:'book';
+      const start=h.staff?(staffViews.includes(vista)?vista:'admin'):params.has('paid')?'mine':publicViews.includes(vista)?vista:tap?'mine':'book';
       await selectCenter(wanted,start);
     }else{
       await selectCenter(centers.find(x=>x.id===wanted)?.id||centers[0].id,params.has("paid")?"mine":["games","board","food","bgt","partner","admin","network","studio","finance","kitchen","settings","team","assistant","import",...(d.auth.id?["mine","account"]:[])].includes(vista)?vista:"book");
@@ -416,7 +427,7 @@ async function init(){
     
   }catch(e){
     if(signal.aborted)return;
-    root.innerHTML=`<main class="ca-main card stack"><h1>Campi Aperti</h1><p>${esc(e.message)}</p><button class="btn" id="retry">Ricarica</button>${h.single?`<a href="${h.staff?guestEntry:adminEntry}">${h.staff?'Portale giocatori':'Accesso gestore'}</a>`:''}</main>`;
+    root.innerHTML=`<main class="ca-main card stack"><h1>${tap?"Tap&amp;Play":"Campi Aperti"}</h1><p>${esc(e.message)}</p><button class="btn" id="retry">Ricarica</button>${tap?'<a href="/">Torna a Tap&amp;Play</a>':h.single?`<a href="${h.staff?guestEntry:adminEntry}">${h.staff?'Portale giocatori':'Accesso gestore'}</a>`:''}</main>`;
     $("#retry").onclick=init;console.error(e);
   }
 }

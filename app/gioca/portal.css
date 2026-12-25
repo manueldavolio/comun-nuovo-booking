@@ -13,14 +13,19 @@
 .tp-spread,.tp-head{justify-content:space-between}
 .tp-night{background:#010719;position:relative;isolation:isolate}
 .tp-night:before{content:"";position:absolute;inset:0;z-index:-1;background:linear-gradient(to bottom,#010719ed 0,#01071980 11%,transparent 23%,transparent 78%,#010719c9),linear-gradient(90deg,#010719 0%,transparent 40%),url("/portale/azione.webp") no-repeat right bottom;background-size:100% 100%,100% 100%,auto calc(100% - 65px);max-width:1620px;margin:auto}
-.tp-head{height:80px;color:#fff;position:relative;z-index:3;border-bottom:1px solid #ffffff24}
+.tp-head{white-space:nowrap;height:80px;color:#fff;position:relative;z-index:3;border-bottom:1px solid #ffffff24}
 .tp .tp-logo{font-size:29px;font-weight:840;letter-spacing:-.065em;gap:5px;color:white;line-height:1}
 .tp-logo span{transform:skewX(-9deg)}
 .tp-logo img{width:39px;height:auto}
-.tp-nav{gap:36px;font-size:15px;font-weight:580}
+.tp-nav{gap:clamp(16px,2vw,36px);font-size:15px;font-weight:580}
 .tp-nav button:hover,.tp-nav a:hover,.tp footer :is(a,button):hover,.tp-drop a:hover{color:var(--lime)}
-.tp .tp-account{padding:10px 17px;border-radius:12px;border:1px solid #ffffff5c;font-size:14px;font-weight:620;background:#ffffff0b}
-.tp .tp-account:hover{background:#ffffff1a}
+.tp .tp-actions{gap:16px;font-size:14px;font-weight:620}
+.tp-head :is(.tp-login,.tp-register,.tp-account){display:flex;align-items:center;justify-content:center;min-height:42px;gap:7px}
+.tp .tp-login{color:var(--ink);background:var(--lime);padding:0 16px;border-radius:12px;font-weight:730}
+.tp .tp-login:hover{color:var(--ink);background:#dcff80}
+.tp .tp-actions :is(.tp-register,.tp-account):hover{color:var(--lime)}
+.tp .tp-sheet .tp-manager-access{display:flex;align-items:center;gap:8px;min-height:46px;color:var(--blue);background:var(--sky);font-weight:650;padding:9px 14px;border-radius:12px;margin:16px 0 24px}
+.tp-manager-access svg:last-child{margin-left:auto}
 .tp-mobile,.tp-drop{display:none}
 .tp-hero{color:white;min-height:clamp(410px,36vw,502px);display:flex;align-items:center;padding:35px 0 95px}
 .tp-pre{font-size:11px;letter-spacing:.13em;text-transform:uppercase;font-weight:650;gap:9px;color:#e3eaf8;margin-bottom:18px}
@@ -137,24 +142,28 @@ body:has(.tp-sheet[open]){overflow:hidden}
   .tp-matches{padding:25px}.tp h1{font-size:70px}.tp-hero p{max-width:400px}.tp-night:before{background-position:center,center,60% bottom}
 }
 @media(max-width:960px){
-  .tp{--space:20px}.tp .tp-logo{font-size:25px}.tp-nav{gap:20px;font-size:14px}.tp .tp-account{padding:9px 12px}
+  .tp{--space:20px}.tp .tp-logo{font-size:25px}.tp-nav{gap:15px;font-size:14px}.tp .tp-actions{gap:12px}.tp .tp-login{padding-inline:12px}
   .tp-filters{grid-template-columns:1fr 1fr 170px;padding:10px 14px;row-gap:12px}.tp-select{padding:4px 14px}
   .tp-select:nth-child(3){border:0}.tp .tp-search{grid-row:1/3;grid-column:3;height:100%}.tp-content{padding-top:34px}
   .tp #cerca{margin-top:-62px}.tp-hero{padding-bottom:118px;min-height:412px}.tp-night:before{background-position:center,center,65% bottom}
   .tp .tp-manager{padding:18px;gap:11px}.tp h3{font-size:19px}.tp-identity{gap:14px}.tp-identity img{width:85px;height:86px}
   .tp h2{font-size:24px}.tp-switch button{padding:6px 9px}.tp-matches{padding:22px}
 }
-@media(max-width:820px){
+@media(max-width:900px){
   .tp .tp-nav{display:none}.tp .tp-mobile{display:grid;place-items:center;width:38px;height:40px}
   .tp .tp-drop{display:grid;position:absolute;top:calc(100% - 4px);right:0;min-width:210px;padding:12px;border:1px solid #ffffff25;background:#0d203d;border-radius:14px;box-shadow:0 10px 26px #0004}
-  .tp-drop :is(button,a){padding:9px 13px;text-align:left}.tp-head{height:68px}
+  .tp-drop :is(button,a){padding:9px 13px;text-align:left;min-height:42px}.tp-head{height:68px}
+  .tp .tp-drop{gap:2px}.tp-drop .tp-account{border-bottom:1px solid #ffffff25;padding-bottom:14px;margin-bottom:5px}
+  .tp .tp-drop :is(.tp-register,.tp-account){justify-content:flex-start}.tp-drop .tp-account svg{display:none}
+}
+@media(max-width:820px){
   .tp-night:before{background-position:center,center,66% center;background-size:100% 100%,100% 100%,auto calc(100% - 36px)}
   .tp h1{font-size:60px}.tp-hero p{font-size:16px;max-width:345px}.tp-content{grid-template-columns:1fr}.tp aside{grid-template-columns:1fr 1fr;align-items:start}
 }
 @media(max-width:640px){
   .tp{--space:17px}.tp-wrap{width:calc(100% - 34px)}.tp-head{height:65px}.tp .tp-logo{font-size:23px;gap:2px}.tp-logo img{width:32px}
-  .tp .tp-account{font-size:13px;padding:0;border:none;background:none;gap:6px}.tp-account>span{font-size:0}.tp-account span span{font-size:13px;text-transform:capitalize}
-  .tp-head .tp-row{gap:9px}.tp .tp-mobile{width:29px}
+  .tp .tp-actions{gap:10px;font-size:13px}.tp .tp-mobile{width:34px}
+  .tp-actions .tp-login{padding-inline:11px;border-radius:10px}
   .tp-night:before{background-image:linear-gradient(to bottom,#010719 0%,#010719e6 12%,transparent 24%,transparent 78%,#010719da),linear-gradient(90deg,#010719bf,#01071977 46%,transparent 76%),url("/portale/azione.webp");background-position:center,center,71% 75%;background-size:100% 100%,100% 100%,auto calc(100% - 75px)}
   .tp-hero{min-height:335px;align-items:flex-start;padding:44px 0 78px}.tp-pre{font-size:9px;margin-bottom:17px;letter-spacing:.11em}
   .tp h1{font-size:clamp(38px,10.9vw,62px);letter-spacing:-.06em;line-height:1.02}.tp-hero p{font-size:15px;margin-top:16px;max-width:53%;line-height:1.4;color:#fff}
@@ -170,9 +179,27 @@ body:has(.tp-sheet[open]){overflow:hidden}
   .tp footer .tp-wrap{gap:14px;flex-wrap:wrap;font-size:13px}.tp footer .tp-logo{flex:1 1 100%}
   .tp-sheet>div{padding:25px}.tp-sheet .tp-x{right:15px;top:15px}
 }
+@media(max-width:490px){
+  .tp .tp-head .tp-logo{font-size:20px}.tp-head .tp-logo img{width:26px}
+  .tp .tp-actions{gap:8px}.tp-actions .tp-login svg,.tp-actions .tp-account svg{display:none}
+}
+@media(max-width:420px){
+  .tp .tp-head{width:calc(100% - 24px);gap:4px}
+  .tp .tp-head .tp-logo{font-size:18px}.tp-head .tp-logo img{width:23px}
+  .tp .tp-actions{font-size:12px}.tp .tp-mobile{width:29px}
+  .tp-actions .tp-login{padding-inline:8px;min-height:38px}
+}
+@media(max-width:374px){
+  .tp .tp-head .tp-logo{font-size:17px}.tp-head .tp-logo img{width:21px}
+  .tp .tp-head{width:calc(100% - 20px)}
+}
+@media(max-width:359px){
+  .tp-actions .tp-account span{display:none}.tp-actions .tp-account svg{display:block;width:20px}
+  .tp-actions .tp-account{min-width:30px}
+}
 @media(max-width:385px){
   .tp{--space:13px}.tp-wrap{width:calc(100% - 24px)}.tp-select{gap:5px;padding:0 5px}.tp-select:nth-child(even){padding-left:8px}
-  .tp h2{font-size:20px}.tp-switch button{padding:5px 7px}.tp-select:nth-child(even) input{letter-spacing:-.04em}.tp .tp-account>span{display:none}.tp .tp-account svg{width:23px}
+  .tp h2{font-size:20px}.tp-switch button{padding:5px 7px}.tp-select:nth-child(even) input{letter-spacing:-.04em}
   .tp-identity img{width:61px;height:70px}.tp-hero p{font-size:14px;max-width:58%}
   .tp-times{gap:6px}.tp .tp-select :is(input,select,strong){font-size:13px}
 }

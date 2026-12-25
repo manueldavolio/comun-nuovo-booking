@@ -52,3 +52,10 @@ test("La partita viene evidenziata solo se aperta e futura, senza iscrizione aut
   }
   assert.deepEqual(cards,["amici"]);assert.equal(offers.length,0);assert.equal(messages.length,5);
 });
+test("Il giocatore autenticato su Tap&Play ritrova il turno selezionato al rientro",()=>{
+  const {h,run,offers}=sample();
+  Object.assign(h,{tap:true,guest:false,u:{role:"player",id:"tp-prova"}});
+  run(book);
+  assert.equal(offers.length,1);
+  assert.equal(offers[0].start,book.ora);
+});

@@ -1,0 +1,154 @@
+"use client";
+
+import { useEffect, useRef, useState } from "react";
+import { observeAccount, enter, signIn, signInManager, sendCode, confirmCode, logout } from "../gioca/account";
+import { brand } from "../gioca/brand.mjs";
+import "./accesso.css";
+
+const headings = {
+  giocatore: "Accedi",
+  gestore: "Accedi come gestore",
+  registrati: "Crea il tuo account",
+  recupero: "Recupera la password"
+};
+
+function Password({ create }) {
+  const [visible, setVisible] = useState(false);
+  return <div>
+    <label htmlFor="tp-password">{create ? "Nuova password" : "Password"}</label>
+    <div className="ta-password">
+      <input id="tp-password" name="password" type={visible ? "text" : "password"} required
+        autoComplete={create ? "new-password" : "current-password"}
+        minLength={create ? 8 : undefined} maxLength={create ? 72 : undefined}
+        aria-describedby={create ? "ta-length" : undefined}/>
+      <button type="button" onClick={() => setVisible(!visible)}
+        aria-label={visible ? "Nascondi password" : "Mostra password"}>{visible ? "Nascondi" : "Mostra"}</button>
+    </div>
+    {create && <small id="ta-length">Da 8 a 72 caratteri.</small>}
+  </div>;
+}
+
+export default function Accesso() {
+  const [account, setAccount] = useState(undefined);
+  const [mode, setMode] = useState("giocatore");
+  const [email, setEmail] = useState("");
+  const [verify, setVerify] = useState(false);
+  const [error, setError] = useState("");
+  const [busy, setBusy] = useState(false);
+  const submitting = useRef(false);
+  const heading = useRef(null);
+  const manager = mode === "gestore";
+  const signup = mode === "registrati";
+  const needsCode = signup || mode === "recupero";
+  const title = account ? "Il tuo account" : verify ? (signup ? "Completa la registrazione" : "Scegli una nuova password") : headings[mode];
+
+  useEffect(() => {
+    const selected = new URLSearchParams(location.search).get("modo");
+    if (Object.hasOwn(headings, selected)) setMode(selected);
+    return observeAccount(value => {
+      if (!submitting.current) setAccount(value);
+    });
+  }, []);
+
+  useEffect(() => {
+    document.title = title + " · " + brand.name;
+    heading.current?.focus({ preventScroll: true });
+  }, [title]);
+
+  function change(next) {
+    if (submitting.current) return;
+    const url = new URL(location.href);
+    if (next === "giocatore") url.searchParams.delete("modo");
+    else url.searchParams.set("modo", next);
+    history.replaceState(history.state, "", url);
+    setMode(next);
+    setVerify(false);
+    setError("");
+  }
+
+  async function submit(event) {
+    event.preventDefault();
+    if (submitting.current) return;
+    const data = new FormData(event.currentTarget);
+    submitting.current = true;
+    setBusy(true);
+    setError("");
+    try {
+      if (account) {
+        if (event.nativeEvent.submitter?.value === "logout") await logout();
+        else await enter(account);
+      } else if (manager) {
+        await enter(await signInManager(data.get("password")));
+      } else if (verify) {
+        const name = signup ? data.get("name").trim() : "";
+        await enter(await confirmCode(email, data.get("code"), data.get("password"), name));
+      } else if (needsCode) {
+        const address = data.get("email").trim();
+        await sendCode(address);
+        setEmail(address);
+        setVerify(true);
+      } else {
+        await enter(await signIn(data.get("email").trim(), data.get("password")));
+      }
+    } catch (reason) {
+      setError(reason.message || "Operazione non riuscita. Riprova tra poco.");
+    } finally {
+      submitting.current = false;
+      setBusy(false);
+    }
+  }
+
+  const action = account ? "Continua" : manager ? "Entra nel gestionale" : !needsCode ? "Accedi" :
+    !verify ? "Invia codice" : signup ? "Crea account" : "Salva la nuova password";
+
+  return <div className="ta">
+    <header>
+      <a className="ta-brand" href="/" aria-label={brand.name + " home"}>
+        <img src={brand.mark} width="39" height="36" alt=""/><span>{brand.name}</span>
+      </a>
+      <a className="ta-home" href="/">Trova un campo</a>
+    </header>
+    <main>
+      <section aria-labelledby="ta-title">
+        {account === undefined ? <p role="status">Verifica della sessione…</p> : <>
+          {!account && !needsCode && <div className="ta-modes" role="group" aria-label="Tipo di accesso">
+            <button type="button" aria-pressed={!manager} disabled={busy} onClick={() => change("giocatore")}>Giocatore</button>
+            <button type="button" aria-pressed={manager} disabled={busy} onClick={() => change("gestore")}>Accesso gestore</button>
+          </div>}
+          <h1 id="ta-title" ref={heading} tabIndex={-1}>{title}</h1>
+          {account ? <p>Hai già effettuato l’accesso{account.name && <> come <strong>{account.name}</strong></>}.</p>
+            : manager ? <p>Inserisci la password del gestionale del <strong>Centro Sportivo Comun Nuovo</strong>.</p>
+            : verify ? <p role="status">Inserisci il codice ricevuto su <strong>{email}</strong> per verificare il tuo account.</p>
+            : needsCode ? <p>Ti invieremo un codice via email per verificare il tuo account.</p>
+            : <p>Prenota un campo e gestisci le tue partite.</p>}
+          <form key={mode + verify} onSubmit={submit} aria-busy={busy}>
+            <fieldset disabled={busy}>
+              {!account && !manager && !verify && <label>Email
+                <input name="email" type="email" autoComplete="username" required maxLength={254}
+                  defaultValue={email} onChange={e => setEmail(e.target.value)} placeholder="nome@esempio.it"/>
+              </label>}
+              {!account && verify && <>
+                <input type="hidden" name="email" autoComplete="username" value={email}/>
+                <label>Codice di verifica
+                  <input name="code" type="text" inputMode="numeric" autoComplete="one-time-code" required
+                    pattern="[0-9]{6,10}" minLength={6} maxLength={10} placeholder="Da 6 a 10 cifre"/>
+                </label>
+                {signup && <label>Nome e cognome
+                  <input name="name" autoComplete="name" required maxLength={70} pattern=".*\S.*"/>
+                </label>}
+              </>}
+              {!account && (!needsCode || verify) && <Password create={verify}/>}
+              {!account && mode === "giocatore" && <button className="ta-forgot" type="button" onClick={() => change("recupero")}>Password dimenticata?</button>}
+              {error && <p role="alert">{error}</p>}
+              <button className="ta-submit" type="submit">{busy ? "Attendi…" : action}</button>
+              {account ? <button type="submit" value="logout">Esci</button>
+                : verify ? <button type="button" onClick={() => change(mode)}>Torna indietro per reinviare il codice</button>
+                : needsCode ? <button type="button" onClick={() => change("giocatore")}>Torna all’accesso</button>
+                : !manager && <div className="ta-register">Non hai un account? <button type="button" onClick={() => change("registrati")}>Registrati</button></div>}
+            </fieldset>
+          </form>
+        </>}
+      </section>
+    </main>
+  </div>;
+}

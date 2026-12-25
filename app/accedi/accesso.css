@@ -1,0 +1,67 @@
+@font-face{font-family:PortalGeist;src:url("/portale/geist-latin.woff2") format("woff2");font-weight:100 900;font-display:swap}
+.ta{
+  --ink:#07142d;--blue:#124fe2;--muted:#54637b;
+  min-height:100vh;min-height:100svh;color:var(--ink);font:500 16px/1.45 PortalGeist,Arial,sans-serif;letter-spacing:-.02em;
+  background:linear-gradient(to bottom,#010719 0,#010719a8 85px,transparent 33%,transparent 80%,#010719d4),
+    linear-gradient(90deg,#010719 0%,#010719a3 34%,transparent 65%),#010719 url("/portale/azione.webp") no-repeat right bottom;
+  background-size:100% 100%,100% 100%,auto min(calc(100% - 60px),61vw)
+}
+.ta *{box-sizing:border-box}
+.ta :is(h1,p,fieldset){margin:0;padding:0;border:0}
+.ta :is(button,input,a){font:inherit;letter-spacing:inherit;text-decoration:none}
+.ta :is(button,a){cursor:pointer;touch-action:manipulation}
+.ta :is(button,input,a):focus-visible{outline:3px solid #559aff;outline-offset:3px}
+.ta button{border:0;background:none;color:var(--blue);font-size:15px;font-weight:660;min-height:44px;padding:4px 0}
+.ta button:hover{text-decoration:underline}
+.ta button:disabled{opacity:.64;cursor:wait}
+.ta :is(header,main){width:min(1180px,90%);margin:auto;display:flex;align-items:center}
+.ta header{height:80px;color:white;justify-content:space-between;border-bottom:1px solid #ffffff24;gap:14px}
+.ta header a{color:inherit;display:flex;align-items:center;min-height:44px}
+.ta .ta-home{font-weight:600;font-size:15px;text-align:right}
+.ta .ta-home:hover{color:#cbfb46}
+.ta .ta-brand{font-size:29px;font-weight:840;letter-spacing:-.065em;gap:5px;line-height:1}
+.ta-brand span{transform:skewX(-9deg)}
+.ta-brand img{width:39px;height:auto}
+.ta main{min-height:calc(100vh - 80px);min-height:calc(100svh - 80px);padding:36px 0 56px}
+.ta section{
+  width:min(452px,100%);border-radius:24px;padding:32px 34px 26px;background:white;
+  box-shadow:0 12px 40px #01071936;overflow-wrap:anywhere
+}
+.ta-modes{display:grid;grid-template-columns:1fr 1.15fr;padding:5px;border-radius:14px;background:#edf1f8;margin-bottom:24px}
+.ta-modes button{color:var(--muted);border-radius:10px;padding:6px;line-height:1.2}
+.ta-modes [aria-pressed="true"]{background:#fff;box-shadow:0 2px 6px #07142d16;color:var(--blue);text-decoration:none}
+.ta h1{font-size:clamp(29px,4vw,36px);line-height:1.09;letter-spacing:-.052em;font-weight:810;margin-bottom:10px;outline:none}
+.ta p{color:var(--muted);font-size:15px}
+.ta p strong{color:var(--ink);font-weight:650}
+.ta fieldset{margin-top:22px;display:grid;gap:14px;min-width:0}
+.ta fieldset>*{min-width:0}
+.ta label{display:block;font-size:15px;font-weight:660}
+.ta input{display:block;width:100%;margin-top:6px;padding:11px 14px;min-height:50px;border:1px solid #cfd7e5!important;border-radius:12px;font-size:16px;font-weight:450}
+.ta input[type="hidden"]{display:none}
+.ta input:focus{border-color:var(--blue)!important}
+.ta input[name="code"]:not(:placeholder-shown){letter-spacing:.13em;font-weight:650}
+.ta-password{position:relative}
+.ta-password input{padding-right:91px}
+.ta-password button{position:absolute;right:9px;top:3px;padding:0 5px;font-size:14px}
+.ta small{display:block;margin-top:5px;color:var(--muted);font-size:14px}
+.ta .ta-forgot{justify-self:end;margin:-14px 0 -7px;font-size:14px}
+.ta [role="alert"]{padding:10px 12px;border-radius:10px;background:#fff0ee;color:#991b1b}
+.ta .ta-submit{border-radius:13px;font-size:17px;font-weight:700;min-height:52px;padding:12px 18px;background:var(--blue);color:white;text-decoration:none}
+.ta .ta-submit:enabled:hover{background:#093cc1}
+.ta-register{color:var(--muted);text-align:center;font-size:15px}
+@media(max-width:850px){
+  .ta{background-size:100% 100%,100% 100%,auto 80%;background-position:center,center,70% bottom}
+  .ta main{justify-content:center}
+}
+@media(max-width:540px){
+  .ta{background-size:100% 100%,100% 100%,auto 100%;background-position:center,center,74% center}
+  .ta header{height:66px}
+  .ta .ta-home{font-size:14px}
+  .ta .ta-brand{font-size:23px}
+  .ta-brand img{width:31px}
+  .ta main{min-height:0;padding:24px 0 32px;align-items:flex-start}
+  .ta section{padding:22px clamp(16px,5vw,25px) 18px;border-radius:20px}
+  .ta-modes{margin-bottom:20px}
+  .ta-modes button{font-size:14px}
+  .ta fieldset{gap:12px;margin-top:18px}
+}
