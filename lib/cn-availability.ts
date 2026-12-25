@@ -3,8 +3,9 @@ import { supabase } from "@/lib/supabase";
 
 type Slot = { startISO: string; endISO: string };
 type Calendar = { name: string; slots: Slot[] };
-type Field = { id: string; public?: boolean; active?: boolean };
-type Closure = { from: string; until: string };
+function record(value: unknown): value is Record<string,unknown> {
+  return typeof value === "object" && !!value && !Array.isArray(value);
+}
 
 export function isCalendarDay(value: string) {
   const ms = Date.parse(value + "T00:00:00Z");
@@ -22,23 +23,24 @@ export async function cnCalendar(resourceId: string, date: string, minutes: numb
   const end = buildRomeIso(date, "23:00");
   if (Date.parse(end) <= Date.now()) return unavailable;
 
-  // Fetch only public scheduling rules, never contacts, payments or the full venue.
+  // Keep the waitlist server-side. The calendar exposes only available intervals.
   const [resource, venue] = await Promise.all([
     supabase.from("resources").select("name,is_public,is_active").eq("id", resourceId).maybeSingle(),
     supabase.from("ca_venues")
-      .select("resources:data->resources,closures:data->closures,durations:data->publicMinutes")
+      .select("resources:data->resources,closures:data->closures,durations:data->publicMinutes,options:data->waitlist")
       .eq("id", "comun-nuovo").single(),
   ]);
   if (resource.error || venue.error || !venue.data || !Array.isArray(venue.data.resources)) {
     throw new Error("Calendario non disponibile");
   }
   if (!resource.data?.is_active || !resource.data.is_public) return unavailable;
-  const { resources, closures, durations } = venue.data;
-  const field = resources.find((r: Field) => r.id === resourceId);
-  if (!field || field.active === false || field.public === false) return unavailable;
+  const { resources, closures, durations, options } = venue.data;
+  const field = resources.find(r => record(r) && r.id === resourceId);
+  if (!record(field) || field.active !== true || field.public === false) return unavailable;
   if (durations != null && (!Array.isArray(durations) || !durations.includes(minutes))) return unavailable;
   if (closures != null && (!Array.isArray(closures) ||
-    closures.some((c: Closure) => c.from <= date && date <= c.until))) return unavailable;
+    closures.some(c => !record(c) || typeof c.from !== "string" || typeof c.until !== "string" ||
+      (c.from <= date && date <= c.until)))) return unavailable;
 
   const [bookings, blocks] = await Promise.all([
     supabase.from("bookings").select("start_ts,end_ts").eq("resource_id", resourceId)
@@ -52,6 +54,13 @@ export async function cnCalendar(resourceId: string, date: string, minutes: numb
   const occupied = [...bookings.data, ...blocks.data].map(row => ({
     from: Date.parse(row.start_ts), until: Date.parse(row.end_ts),
   }));
+  if (Array.isArray(options)) for (const w of options) {
+    if (record(w) && w.status === "offered" && w.resourceId === resourceId && w.date === date &&
+        typeof w.expiresAt === "string" && Date.parse(w.expiresAt)>Date.now() &&
+        typeof w.start === "string" && typeof w.end === "string") {
+      occupied.push({from:Date.parse(buildRomeIso(date,w.start)),until:Date.parse(buildRomeIso(date,w.end))});
+    }
+  }
   const slots: Slot[] = [];
   const duration = minutes * 60_000;
   const close = Date.parse(end);
