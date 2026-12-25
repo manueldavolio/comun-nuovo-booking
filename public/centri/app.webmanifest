@@ -1,0 +1,21 @@
+{
+  "name": "Campi Aperti",
+  "short_name": "Campi Aperti",
+  "lang": "it-IT",
+  "dir": "ltr",
+  "description": "Trova un campo, organizza la tua partita e gestisci i tuoi centri sportivi.",
+  "id": "/centri/apri",
+  "start_url": "./apri",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#f5f8fc",
+  "theme_color": "#0962ea",
+  "categories": ["sports", "lifestyle", "productivity"],
+  "prefer_related_applications": false,
+  "icons": [
+    {"src": "./icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any"},
+    {"src": "./icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any"},
+    {"src": "./icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable"},
+    {"src": "./mark.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any"}
+  ]
+}

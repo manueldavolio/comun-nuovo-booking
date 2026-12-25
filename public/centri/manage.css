@@ -1,0 +1,57 @@
+.mg {max-width:1180px;margin:0 auto;width:100%;line-height:1.45;overflow-wrap:anywhere}
+.mg h1,.mg h2,.mg h3,.mg p {margin:0}
+.mg h1 {font-size:clamp(26px,3vw,38px);font-weight:820;letter-spacing:-.04em;line-height:1.15}
+.mg h2 {font-size:21px;letter-spacing:-.03em}
+.mg h3 {font-size:17px}
+.mg small,.mg .muted {font-size:14px;color:var(--muted)}
+.mg small {display:block}
+.mg .mg-overline {font-size:12px;font-weight:780;letter-spacing:.085em;text-transform:uppercase;color:var(--blue);margin-bottom:5px}
+.mg .mg-grid {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:20px;align-items:start}
+.mg .mg-grid.mg-ask {grid-template-columns:minmax(0,1.5fr) minmax(0,1fr)}
+.mg .mg-stack,.mg.mg-stack,.mg .mg-box,.mg .mg-info,.mg .mg-example {display:grid;gap:15px;min-width:0}
+.mg .mg-stack>*,.mg.mg-stack>*,.mg .mg-box>* {min-width:0}
+.mg .mg-spread,.mg .mg-actions,.mg .mg-person,.mg .mg-id {display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.mg .mg-spread,.mg .mg-person {justify-content:space-between}
+.mg .mg-id {gap:16px;flex-wrap:nowrap}
+.mg .mg-box {padding:clamp(16px,2.1vw,28px);background:var(--paper);border:1px solid var(--line);border-radius:20px;box-shadow:0 4px 10px #0f285004}
+.mg .mg-emblem,.mg .mg-avatar {display:grid;place-items:center;flex:none;border-radius:13px;width:44px;height:44px;overflow:hidden;background:var(--soft);color:var(--blue)}
+.mg .mg-avatar {font-size:24px;font-weight:800;letter-spacing:-.04em;width:66px;height:66px;color:white;background:var(--blue);border-radius:50%}
+.mg .mg-emblem img {width:100%;height:100%;object-fit:contain}
+.mg .mg-venue,.mg .mg-example {font:inherit;text-align:left;color:inherit;cursor:pointer;background:transparent}
+.mg .mg-venue {width:100%;display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:12px;align-items:center}
+.mg .mg-venue,.mg .mg-person {border:0;border-bottom:1px solid var(--line);padding:14px 0;border-radius:0}
+.mg .mg-venue:hover b,.mg .mg-example b {color:var(--blue)}
+.mg .mg-counts {display:grid;grid-template-columns:1fr 1.4fr 1fr;gap:10px}
+.mg .mg-counts strong {display:block;font-size:26px;letter-spacing:-.025em}
+.mg .mg-counts small {font-size:12px}
+.mg .mg-progress {display:grid;gap:8px;font-size:14px}
+.mg .mg-progress progress {width:100%;accent-color:var(--blue)}
+.mg label {display:grid;gap:6px;min-width:0;font-size:14px;font-weight:650}
+.mg input:not([type=checkbox]),.mg textarea {min-width:0;width:100%;min-height:44px;box-sizing:border-box;font:inherit;font-weight:520;font-size:16px;resize:vertical;color:inherit;background:var(--paper);border-radius:11px;border:1px solid var(--line);padding:10px 12px}
+.mg .mg-logo {display:grid;grid-template-columns:75px minmax(0,1fr);gap:10px}
+.mg .mg-logo input[type=color] {cursor:pointer;padding:3px}
+.mg .mg-check {display:flex;gap:10px;align-items:center;font-size:14px}
+.mg .mg-check input {height:19px;width:19px;flex-shrink:0;accent-color:var(--blue)}
+.mg .mg-info,.mg .mg-answer {padding:15px 16px;border-radius:13px;background:var(--soft);font-size:14px;gap:10px}
+.mg .mg-answer {white-space:pre-wrap;line-height:1.65;font-size:16px}
+.mg .mg-example {padding:15px;border:1px solid var(--line);border-radius:14px;gap:8px;font-size:15px}
+.mg .mg-example b {display:flex;align-items:center;gap:6px}
+.mg .mg-amounts {display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:7px;font-variant-numeric:tabular-nums}
+.mg .mg-amounts small {font-size:12px}
+.mg .mg-amounts b {font-size:15px;color:var(--ink)}
+@media(max-width:450px){
+  .mg .mg-amounts {grid-template-columns:minmax(0,1fr)}
+  .mg .mg-amounts>div {display:flex;align-items:center;justify-content:space-between;gap:8px}
+}
+.mg .mg-example:hover {border-color:var(--blue);background:var(--soft)}
+.mg .mg-change {display:grid;grid-template-columns:auto auto minmax(0,1fr);align-items:center;gap:12px;font-size:14px;border-bottom:1px solid var(--line);padding:11px 0}
+.mg .mg-change span {text-align:right}
+.mg .mg-conflict {color:var(--red)}
+.mg .mg-ok svg {color:var(--green)}
+.mg .mg-skip {color:var(--muted)}
+@media(max-width:780px){
+  .mg .mg-grid,.mg .mg-grid.mg-ask {grid-template-columns:minmax(0,1fr);gap:14px}
+  .mg .mg-avatar {width:48px;height:48px;font-size:18px}
+  .mg .mg-change {gap:8px;grid-template-columns:auto minmax(0,1fr)}
+  .mg .mg-change span {grid-column:2;text-align:left}
+}

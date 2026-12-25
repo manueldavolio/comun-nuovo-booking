@@ -1,0 +1,632 @@
+/** Multi-centre back office. Dates and times are civil Europe/Rome strings. */
+const adminPanel = (() => {
+  let h, c, esc, eur, icon, key, day, view, page, zoom, range, scroll, filter;
+  const screens = {
+    calendar: ['Calendario','calendar'], series: ['Abbonamenti','refresh'],
+    clients: ['Clienti','users'], cash: ['Cassa','wallet'], reports: ['Report','chart'],
+    offers: ['Lista di attesa','bell'], trash: ['Cestino','trash'],
+    history: ['Cronologia','history'], settings: ['Campi e tariffe','settings']
+  };
+  const labels = {cash:'Contanti',card:'Carta',online:'Online'};
+  const extras = {heating:'Riscaldamento',video:'Riprese BGT',referee:'Arbitro',pizza:'Pizze',drink:'Bevande'};
+  const fmt = (date, opts={weekday:'long',day:'numeric',month:'long'}) => {
+    const s = new Date(date+'T12:00Z').toLocaleDateString('it-IT',{timeZone:'UTC',...opts});
+    return s.charAt(0).toUpperCase()+s.slice(1);
+  };
+  const stamp = at => new Date(at).toLocaleString('it-IT',{timeZone:'Europe/Rome',dateStyle:'short',timeStyle:'short'});
+  const short = date => date.split('-').reverse().join('/');
+  const plus = (date,n) => new Date(Date.parse(date+'T12:00Z')+n*86400000).toISOString().slice(0,10);
+  const monday = date => plus(date,-((new Date(date+'T12:00Z').getUTCDay()+6)%7));
+  const arr = (n,fn) => Array.from({length:n},(_,i)=>fn(i));
+  const min = t => +t.slice(0,2)*60+(+t.slice(3,5));
+  const hh = n => String(Math.floor(n/60)).padStart(2,'0')+':'+String(n%60).padStart(2,'0');
+  const times = () => arr(28,i=>hh(540+30*i));
+  const duration = b => min(b.end)-min(b.start);
+  const sum = (list,fn) => list.reduce((s,b)=>s+(fn(b)||0),0);
+  const due = b => b.total-b.paid;
+  const hours = mins => +(mins/60).toFixed(2);
+  const res = id => c.resources.find(r=>r.id===id);
+  const managers = () => ['owner','manager'].includes(h.u.role);
+  const field = b => res(b.resourceId)?.name || 'Campo archiviato';
+  const booking = id => c.bookings.find(b=>b.id===id);
+  const active = () => c.resources.filter(r=>r.active);
+  const live = () => c.bookings.filter(b=>b.status!=='cancelled');
+  const sorted = rows => [...rows].sort((a,b)=>(a.date+a.start).localeCompare(b.date+b.start));
+  const label = b => b.name || b.note || 'Blocco';
+  const cls = b => b.status==='block'?'a-stop':due(b)>0?'a-open':'a-paid';
+  const state = b => b.status==='block'?'Blocco':due(b)>0?'Da pagare':'Pagata';
+  const decimal = val => ((val||0)/100).toFixed(2);
+  const cents = val => Math.round(Number(String(val).replace(',','.'))*100);
+  const empty = text => '<div class="a-blank">'+text+'</div>';
+  const badge = (text,cl) => `<span class="a-pill ${cl}"><i class="a-dot"></i>${esc(text)}</span>`;
+  const btn = (act,title,id='',cl='',sym='') => `<button type="button" class="a-btn ${cl}" data-a="${act}" data-id="${esc(id)}">${sym?icon(sym,17):''}${esc(title)}</button>`;
+  const submit = text => `<button class="a-btn a-cta" type="submit">${esc(text)}</button>`;
+  const opt = (value,text,current) => `<option value="${esc(value)}"${String(current)===String(value)?' selected':''}>${esc(text)}</option>`;
+  const choices = (name,title,options) => `<label>${title}<select name="${name}" required>${options}</select></label>`;
+  const input = (name,title,value='',type='text',attrs='') => `<label>${title}<input type="${type}" name="${name}" value="${esc(value??'')}" ${attrs}></label>`;
+  const money = (name,title,value) => input(name,title+' (€)',decimal(value),'number','min="0" step="0.01" required');
+  const check = (name,title,val=false) => `<label class="a-check"><input type="checkbox" name="${name}"${val?' checked':''}>${esc(title)}</label>`;
+  const pair = (a,b) => '<div class="a-pair">'+a+b+'</div>';
+  const note = s => `<div class="a-note">${s}</div>`;
+  const stats = items => `<div class="a-metrics">${items.map(([t,v])=>`<div><small>${esc(t)}</small><strong>${esc(v)}</strong></div>`).join('')}</div>`;
+  const tabs = (action,items,current) => `<div class="a-tabs">${Object.entries(items).map(([v,t])=>`<button type="button" class="a-tab ${current===v?'a-on':''}" aria-pressed="${current===v}" data-a="${action}" data-id="${v}">${esc(t)}</button>`).join('')}</div>`;
+  const line = (main,sub,end='',lead='') => `<div class="a-line">${lead}<div class="a-grow"><strong>${esc(main)}</strong><div class="a-sub">${esc(sub)}</div></div>${end}</div>`;
+  const card = body => '<section class="a-card">'+body+'</section>';
+  const bookingLine = b => line(label(b),field(b)+' · '+(b.sport || b.note || state(b)),
+    badge(b.status==='block'?'Blocco':due(b)?eur(due(b))+' dovuti':'Pagata',cls(b))+btn('info','Apri',b.id,'a-slim'),
+    `<span class="a-time">${short(b.date)}<br>${b.start} – ${b.end}</span>`);
+  const actions = (body) => '<div class="a-row">'+body+'</div>';
+  function dialog(title,body,save) {
+    const form=h.modal(title,`<div class="adm a-form a-stack">${body}</div>`,save || (()=>false));
+    listen(form.querySelector('.adm'));
+    return form;
+  }
+  function periodPicker() {
+    return `<div class="a-row a-rangeline">
+      ${btn('prev','', '', '', 'chevronLeft').replace('type=', 'aria-label="Precedente" type=')}
+      <label class="a-btn a-date">${fmt(day)} ${day.slice(0,4)}<input type="date" aria-label="Data" data-date value="${day}"></label>
+      ${btn('next','', '', '', 'chevronRight').replace('type=', 'aria-label="Successivo" type=')}
+      ${btn('today','Oggi')}
+    </div>`;
+  }
+  function grid(rows) {
+    const holds=c.waitlist.filter(w=>w.date===day&&w.status==='offered'&&w.expiresAt>h.ctx.now)
+      .map(w=>({...w,name:'In opzione',status:'block',hold:true,note:'Lista di attesa'}));
+    rows=[...rows,...holds];
+    const list=c.resources.filter(r=>r.active||rows.some(b=>b.resourceId===r.id));
+    if(!list.length) return card(empty('Nessun campo attivo. Configura i campi per iniziare.'));
+    const step=zoom, clock=min(h.time)-540;
+    return `<div class="a-sheet" tabindex="0" aria-label="Orari dei campi"><div class="a-grid" style="--step:${step}px;--cw:${step*4}px;--n:${list.length}">
+      <div class="a-name">Ora</div>${list.map(r=>`<div class="a-name">${esc(r.name)}</div>`).join('')}
+      <div class="a-ruler">${times().map(t=>`<div class="a-hour">${t}</div>`).join('')}<div class="a-hour a-last">23:00</div></div>
+      ${list.map(r=>`<div class="a-col">
+        ${times().map(t=>`<button type="button" aria-label="${esc(r.name)} ${t}" data-id="${esc(r.id)}" data-time="${t}" class="a-cell" ${r.active?'data-a="slot"':'disabled'}><span>+</span></button>`).join('')}
+        ${rows.filter(b=>b.resourceId===r.id).map(b=>{
+          const top=(min(b.start)-540)*step/30;
+          const height=duration(b)*step/30;
+          return `<button type="button" data-a="${b.hold?'nav':'info'}" data-id="${b.hold?'offers':esc(b.id)}" draggable="${b.status==='confirmed'}"
+            class="a-event ${cls(b)} ${height<59?'a-short':''}" style="top:${top+3}px;height:${height-6}px"
+            title="${esc([label(b),b.start+'–'+b.end,state(b),b.note].filter(Boolean).join(' · '))}">
+            <span>${b.start} – ${b.end}</span><strong>${esc(label(b))}</strong>
+            ${height>77 && b.status==='confirmed'?`<span>${esc(b.sport)} · ${eur(b.total)} ${due(b)===0?'✓':''}</span>`:''}</button>`;
+        }).join('')}
+        ${day===h.today&&clock>=0&&clock<840?`<div class="a-now" style="top:${clock*step/30}px"></div>`:''}
+      </div>`).join('')}</div></div>
+      <div class="a-split">${actions(badge('Pagata','a-paid')+badge('Da pagare','a-open')+badge('Blocco','a-stop'))}
+      ${actions(btn('zoom','−','-4','a-slim')+'<small>'+Math.round(step/44*100)+'%</small>'+btn('zoom','+','4','a-slim'))}</div>`;
+  }
+  function calendar() {
+    const week=view==='week';
+    const start=week?monday(day):day;
+    const rows=sorted(live().filter(b=>b.date>=start&&b.date<=plus(start,week?6:0)));
+    const real=rows.filter(b=>b.status==='confirmed');
+    const pending=c.series.filter(s=>s.status==='pending').length;
+    return `<div class="a-split">${periodPicker()}${tabs('view',{day:'Giorno',week:'Settimana',agenda:'Agenda'},view)}</div>
+      ${pending?note(btn('nav','Richieste di abbonamento · '+pending,'series','a-slim','refresh')):''}
+      ${stats([['Prenotazioni',real.length],['Ore prenotate',hours(sum(real,duration))],['Incassato',eur(sum(real,b=>b.paid))],['Da incassare',eur(sum(real,due))]])}
+      ${week?`<div class="a-week">${arr(7,i=>{
+        const date=plus(start,i), group=rows.filter(b=>b.date===date);
+        return `<button type="button" class="a-card" data-a="day" data-id="${date}"><strong>${fmt(date,{weekday:'short',day:'numeric',month:'short'})}</strong>
+        <small>${group.length} impegni</small>${group.map(b=>`<span class="a-pill ${cls(b)}">${b.start} · ${esc(field(b))}<br>${esc(label(b))}</span>`).join('')}</button>`;
+      }).join('')}</div>`:view==='agenda'?card(rows.map(bookingLine).join('')||empty('Nessun impegno in questa giornata.')):grid(rows)}
+      <p class="a-sub">Orari italiani · 09:00 – 23:00. Seleziona un impegno per modificarlo o spostarlo.</p>`;
+  }
+  function seriesList() {
+    const all=['pending','active','rejected'].map((status,i)=>{
+      const rows=c.series.filter(s=>s.status===status);
+      if(!rows.length)return '';
+      return card(`<h3>${['Da approvare','Abbonamenti','Rifiutati'][i]}</h3>`+rows.map(s=>{
+        const dates=c.bookings.filter(b=>b.seriesId===s.id&&b.status==='confirmed');
+        const open=dates.filter(b=>due(b)>0);
+        const summary=`${field(s)} · ${s.start} – ${s.end} · ${short(s.date)} – ${short(s.until)} · ogni ${s.interval||7} giorni`;
+        const controls=i===0?btn('review','Verifica',s.id,'a-cta a-slim')+btn('reject','Rifiuta',s.id,'a-slim'):
+          i===1?btn('dates','Date · '+dates.length,s.id,'a-slim')+btn('pause','Sospendi',s.id,'a-slim')+btn('resume','Riprendi',s.id,'a-slim')+btn('renew','Rinnova',s.id,'a-slim'):'';
+        return line(s.name,summary,actions((open.length?badge(eur(sum(open,due))+' dovuti','a-open'):'')+controls));
+      }).join(''));
+    }).join('');
+    return all||card(empty('Crea un abbonamento o attendi una richiesta dei giocatori.'));
+  }
+  function clientGroups() {
+    const groups=new Map();
+    for(const b of sorted(c.bookings.filter(b=>b.status==='confirmed'))) {
+      const k=b.userId || ((b.phone||'').replace(/\D/g,'')+'|'+b.name.trim().toLowerCase());
+      if(!groups.has(k))groups.set(k,[]);
+      groups.get(k).push(b);
+    }
+    return [...groups.values()].sort((a,b)=>a[0].name.localeCompare(b[0].name));
+  }
+  function clients() {
+    const groups=clientGroups();
+    return `<input class="a-input" data-client-search type="search" placeholder="Cerca per nome o telefono" aria-label="Cerca per nome o telefono">
+      ${card(groups.map((rows,i)=>{
+        const b=rows.at(-1), debt=sum(rows,due);
+        return line(b.name,[b.phone,rows.length+' prenotazioni',b.userId?(c.points[b.userId]||0)+' punti':''].filter(Boolean).join(' · '),
+          badge(debt?eur(debt)+' dovuti':'Saldato',debt?'a-open':'a-paid')+btn('client','Storico',i,'a-slim'));
+      }).join('')||empty('I clienti compaiono dopo la prima prenotazione.'))}`;
+  }
+  function cash() {
+    const unclosed=c.payments.filter(p=>!p.closingId);
+    const amounts=Object.keys(labels).map(k=>[labels[k],eur(sum(unclosed.filter(p=>p.method===k),p=>p.amount))]);
+    const unpaid=sorted(c.bookings.filter(b=>b.status==='confirmed'&&due(b)>0&&b.date<=day));
+    const paid=c.payments.filter(p=>p.date===day);
+    return `<div class="a-split"><h3>Turno aperto</h3>${btn('close','Chiudi cassa','','a-cta','wallet')}</div>
+      ${stats([...amounts,['Totale turno',eur(sum(unclosed,p=>p.amount))]])}
+      ${periodPicker()}
+      ${card('<h3>Da incassare fino al '+short(day)+' · '+eur(sum(unpaid,due))+'</h3>'+(unpaid.map(bookingLine).join('')||empty('Nessuna quota in sospeso.')))}
+      ${card('<h3>Movimenti del giorno · '+eur(sum(paid,p=>p.amount))+'</h3>'+(paid.map(p=>line(booking(p.bookingId)?.name||'Pagamento',stamp(p.at)+' · '+labels[p.method],eur(p.amount))).join('')||empty('Nessun movimento.')))}
+      ${card('<h3>Chiusure precedenti</h3>'+([...c.closings].reverse().map(x=>line(stamp(x.at)+' · '+x.actor,
+        `Contanti ${eur(x.cash)} · Carta ${eur(x.card)} · Online ${eur(x.online)} · Contati ${eur(x.counted)} · ${x.note||''}`,
+        badge('Differenza '+eur(x.difference),x.difference?'a-stop':'a-paid'))).join('')||empty('Nessun turno chiuso.')))}`;
+  }
+  function reportData() {
+    let a=day,z=plus(a,1);
+    if(range==='week'){a=monday(day);z=plus(a,7)}
+    if(range==='month'){a=day.slice(0,7)+'-01';z=plus(a,32).slice(0,7)+'-01'}
+    if(range==='year'){a=day.slice(0,4)+'-01-01';z=(+day.slice(0,4)+1)+'-01-01'}
+    const days=Math.round((Date.parse(z)-Date.parse(a))/86400000);
+    const all=sorted(live().filter(b=>b.date>=a&&b.date<z&&(!filter||b.resourceId===filter)));
+    const real=all.filter(b=>b.status==='confirmed');
+    const ids=new Set(c.bookings.filter(b=>!filter||b.resourceId===filter).map(b=>b.id));
+    const paid=sum(c.payments.filter(p=>p.date>=a&&p.date<z&&ids.has(p.bookingId)),p=>p.amount);
+    const fields=c.resources.filter(r=>(!filter||filter===r.id)&&(r.active||all.some(b=>b.resourceId===r.id))).map(r=>{
+      const rows=real.filter(b=>b.resourceId===r.id);
+      const blocked=sum(all.filter(b=>b.status==='block'&&b.resourceId===r.id),duration);
+      const mins=sum(rows,duration);
+      const capacity=days*840-blocked;
+      return {field:r.name,n:rows.length,h:hours(mins),pct:capacity?Math.round(mins/capacity*100):0,value:sum(rows,b=>b.total)};
+    });
+    return {a,z,real,paid,fields};
+  }
+  function reports() {
+    const {a,z,real,paid,fields}=reportData();
+    return `<div class="a-split">${periodPicker()}${tabs('range',{day:'Giorno',week:'Settimana',month:'Mese',year:'Anno'},range)}</div>
+      <div class="a-split"><h3>${short(a)} – ${short(plus(z,-1))}</h3>
+      <div class="a-row"><select class="a-input" data-report-field style="width:auto" aria-label="Filtra campo">
+      ${opt('','Tutti i campi',filter)+c.resources.map(r=>opt(r.id,r.name,filter)).join('')}</select>
+      ${btn('csv','Report Comune · CSV','','a-cta','download')}</div></div>
+      ${stats([['Prenotazioni',real.length],['Ore utilizzate',hours(sum(real,duration))],['Valore',eur(sum(real,b=>b.total))],['Incassi nel periodo',eur(paid)]])}
+      <div class="a-pair a-mobilefull">
+        ${card('<h3>Occupazione per campo</h3><small>Ore prenotate sulle ore disponibili, esclusi i blocchi.</small><br><br>'+fields.map(f=>
+          `<div class="a-split"><strong>${esc(f.field)}</strong><small>${f.h} ore · ${f.pct}%</small></div><div class="a-track"><i style="width:${Math.min(100,f.pct)}%"></i></div>`).join(''))}
+        ${card('<h3>Valore prenotazioni</h3><small>Totali registrati, a prescindere dal pagamento.</small><br><br>'+fields.map(f=>
+          `<div class="a-split"><strong>${esc(f.field)}</strong><small>${f.n} prenotazioni · ${eur(f.value)}</small></div><div class="a-track"><i style="width:${100*f.value/Math.max(1,...fields.map(x=>x.value))}%;background:var(--green)"></i></div>`).join(''))}
+      </div>
+      ${card('<h3>Utilizzo per fascia oraria</h3><div class="a-table"><table><thead><tr><th>Fascia</th><th>Ore</th><th>Valore proporzionale</th></tr></thead><tbody>'+
+        arr(14,i=>{
+          const t=540+i*60;
+          const part=b=>Math.max(0,Math.min(min(b.end),t+60)-Math.max(min(b.start),t));
+          return `<tr><td>${hh(t)} – ${hh(t+60)}</td><td>${hours(sum(real,part))}</td><td>${eur(Math.round(sum(real,b=>b.total*part(b)/duration(b))))}</td></tr>`;
+        }).join('')+'</tbody></table></div>')}`;
+  }
+  function exportReport() {
+    const {a,z,real,fields}=reportData();
+    // Excludes personal contact details, administrative notes and transaction data.
+    const rows=[
+      [c.name,'Utilizzo impianti',short(a),short(plus(z,-1))],[],
+      ['Impianto','Prenotazioni','Ore','Valore (€)'],
+      ...fields.map(f=>[f.field,f.n,f.h,decimal(f.value).replace('.',',')]),
+      ['Totale',real.length,hours(sum(real,duration)),decimal(sum(real,b=>b.total)).replace('.',',')],[],
+      ['Data','Impianto','Attività','Inizio','Fine','Ore','Valore (€)'],
+      ...real.map(b=>[short(b.date),field(b),b.sport,b.start,b.end,hours(duration(b)),decimal(b.total).replace('.',',')])
+    ];
+    const safe=v=>'"'+String(typeof v==='number'?String(v).replace('.',','):v??'').replace(/^\s*[=+@\-\t\r\n]/,"'$&").replaceAll('"','""')+'"';
+    const file=new Blob(['\ufeff'+rows.map(row=>row.map(safe).join(';')).join('\r\n')],{type:'text/csv;charset=utf-8'});
+    const link=document.createElement('a');
+    link.href=URL.createObjectURL(file);
+    link.download='Utilizzo-impianti-'+a+'_'+plus(z,-1)+'.csv';
+    document.body.append(link);link.click();link.remove();
+    setTimeout(()=>URL.revokeObjectURL(link.href),30000);
+  }
+  function settings() {
+    return card(`<div class="a-split"><h3>Impianti del centro</h3>${btn('resource','Aggiungi','','a-slim','plus')}</div>`+
+      c.resources.map(r=>line(r.name+(r.active?'':' · Inattivo'),r.sports.map(s=>s+' '+eur(r.rates[s])+'/h').join(' · '),btn('resource','Modifica',r.id,'a-slim'))).join(''))+
+      card(`<div class="a-split"><h3>Servizi e premi</h3>${btn('extras','Tariffe','','a-slim','edit')}</div>`+
+        Object.entries({...extras,reward:'Premio ogni 10 punti'}).map(([k,t])=>line(t,'',eur(c.settings[k]))).join(''))+
+      card(`<div class="a-split"><h3>Offerte last minute</h3>${btn('offer','Nuova offerta','','a-slim','plus')}</div>
+        <p class="a-sub">Si applica la migliore offerta tra quelle valide. Le tariffe delle prenotazioni esistenti restano invariate.</p>`+
+        c.settings.discounts.map((d,i)=>line(res(d.resourceId)?.name,`Entro ${d.hours} ore · ${d.start} – ${d.end} · ${eur(d.price)}/h`,btn('offer','Modifica',i,'a-slim')+btn('removeOffer','Elimina',i,'a-danger a-slim'))).join(''));
+  }
+  function saveSettings(settings=c.settings,resources=c.resources) {return h.run({type:'settings',resources,settings})}
+  function editResource(id) {
+    const r=res(id);
+    dialog(r?'Modifica campo':'Nuovo campo',
+      input('name','Nome',r?.name,'text','required maxlength="60"')+
+      check('active','Attivo',r?.active??true)+check('indoor','Al coperto',r?.indoor??true)+
+      `<label>Sport e tariffa oraria (€)<textarea name="rates" rows="5" required placeholder="Calcetto 55&#10;Tennis 20">${esc(r?r.sports.map(s=>s+' '+decimal(r.rates[s])).join('\n'):'')}</textarea></label>
+       <small>Una voce per riga, ad esempio “Calcetto 55” oppure “Tennis 20”.</small>`+submit('Salva campo'),async d=>{
+        const entries=d.rates.trim().split('\n').map(l=>{
+          const m=l.trim().match(/^(.+?)\s+(\d+(?:[,.]\d{1,2})?)$/);
+          if(!m||['__proto__','constructor','prototype'].includes(m[1]))throw new Error('Indica lo sport e il prezzo su ogni riga');
+          return [m[1],cents(m[2])];
+        });
+        const item={...r,id:r?.id||crypto.randomUUID(),name:d.name.trim(),active:!!d.active,indoor:!!d.indoor,sports:entries.map(x=>x[0]),rates:Object.fromEntries(entries)};
+        await saveSettings(c.settings,r?c.resources.map(x=>x.id===id?item:x):[...c.resources,item]);
+      });
+  }
+  function editOffer(id) {
+    const ds=[...c.settings.discounts],i=id===''?ds.length:+id,d=ds[i]||{};
+    dialog('Offerta last minute',choices('resourceId','Campo',active().map(r=>opt(r.id,r.name,d.resourceId)).join(''))+
+      pair(input('hours','Ore prima',d.hours||6,'number','min="1" required'),money('price','Prezzo orario',d.price??5000))+
+      pair(input('start','Dalle',d.start||'09:00','time','required min="09:00" max="22:30" step="1800"'),input('end','Alle',d.end||'23:00','time','required min="09:30" max="23:00" step="1800"'))+
+      submit('Salva offerta'),async v=>{
+        if(v.end<=v.start)throw new Error('Controlla la fascia oraria');
+        ds[i]={resourceId:v.resourceId,start:v.start,end:v.end,hours:+v.hours,price:cents(v.price)};
+        await saveSettings({...c.settings,discounts:ds});
+      });
+  }
+  function summary(b) {
+    return note(`<strong>${esc(label(b))}</strong> · ${esc(field(b))}<br>${short(b.date)} · ${b.start} – ${b.end} · ${esc(b.sport||'Blocco')}`);
+  }
+  function showBooking(b) {
+    const stopped=b.status==='block';
+    const items=Object.entries(extras).filter(([k])=>b.extras?.[k]).map(([k,t])=>b.extras[k]+' × '+t);
+    const text=[b.phone,b.note,items.join(' · ')].filter(Boolean).map(esc).join('<br>');
+    const payments=c.payments.filter(p=>p.bookingId===b.id);
+    const amount=!stopped&&due(b)>0;
+    const shares=(b.shares||[]).filter(s=>s.paid<s.amount);
+    const form=dialog(stopped?'Blocco campo':'Prenotazione',
+      summary(b)+(text?`<p>${text}</p>`:'')+
+      (stopped?'':stats([['Totale',eur(b.total)],['Incassato',eur(b.paid)],['Residuo',eur(due(b))]]))+
+      actions(btn('move','Modifica',b.id,'','edit')+(b.paid?'':btn('cancel',stopped?'Rimuovi blocco':'Disdici',b.id,'a-danger','trash'))+(stopped?'':btn('receipt','Ricevuta',b.id,'','download')))+
+      (payments.length?'<div>'+payments.map(p=>line(stamp(p.at),labels[p.method]+(p.part?' · Quota '+p.part:''),eur(p.amount))).join('')+'</div>':'')+
+      (amount?'<h3>Registra pagamento</h3>'+
+        (b.shares?.length>1?choices('share','Quota',opt('0','Intero saldo',0)+shares.map(s=>opt(s.index,'Quota '+s.index+' · '+eur(s.amount-s.paid))).join('')):'')+
+        pair(money('amount','Importo',due(b)),method())+submit('Registra pagamento'):''),
+      async d=>{if(!amount)return false;await h.run({type:'pay',id:b.id,amount:cents(d.amount),method:d.method,part:+d.share||undefined})});
+    if(form.elements.share)form.elements.share.onchange=()=>{
+      const s=shares.find(x=>x.index===+form.elements.share.value);
+      form.elements.amount.value=decimal(s?s.amount-s.paid:due(b));
+    };
+  }
+  function receipt(b) {
+    dialog('Riepilogo prenotazione',`<div id="a-receipt" class="a-stack"><h3>${esc(c.name)}</h3>
+      <small>${esc(c.address)} · ${esc(c.city)}</small>${summary(b)}
+      <small>Riferimento ${esc(b.id)}</small><div>
+      ${line('Totale','',eur(b.total))}${c.payments.filter(p=>p.bookingId===b.id).map(p=>line(labels[p.method],stamp(p.at),eur(p.amount))).join('')}
+      ${line('Incassato','',eur(b.paid))}${line('Residuo','',eur(due(b)))}</div>
+      <small>Riepilogo non fiscale</small></div>`+btn('print','Stampa o salva PDF','','a-cta'));
+  }
+  const method = () => choices('method','Metodo',opt('cash','Contanti')+opt('card','Carta'));
+  async function review(s,type,until=s.until) {
+    const model={...s,until};
+    if(type==='approveSeries'||type==='renewSeries') {
+      if(!s.custom)delete model.total;
+      if(type==='renewSeries') {
+        model.skip=[];
+        model.date=s.cadenceFrom||s.date;
+        while(model.date<=s.until)model.date=plus(model.date,s.interval||7);
+      }
+    }
+    const p=await h.run({...model,type:'seriesPreview'});
+    const form=dialog('Verifica abbonamento',summary(model)+
+      '<p class="a-sub">Togli la spunta alle date da saltare. I conflitti sono già esclusi.</p><div>'+
+      p.rows.map(r=>r.status==='available'?
+        `<label class="a-line a-check"><input type="checkbox" name="date" value="${r.date}" checked>
+          <span class="a-grow">${short(r.date)}</span>${eur(r.total)}</label>`:
+        line(short(r.date),r.conflict?[r.conflict.name,r.conflict.start+' – '+r.conflict.end,'Alternative '+(r.alternatives.join(', ')||'non disponibili')].join(' · '):'Data esclusa',badge('Esclusa','a-stop'))).join('')+
+      '</div><div data-series-total></div>'+submit(type==='approveSeries'?'Approva date selezionate':type==='renewSeries'?'Rinnova abbonamento':'Conferma abbonamento'),async()=>{
+        const selected=new Set(new FormData(form).getAll('date'));
+        const skip=p.rows.filter(r=>!selected.has(r.date)).map(r=>r.date);
+        const result=await h.run(type==='series'?{...model,type,skip}:{type,id:s.id,until,skip});
+        h.close();h.toast(result.count+' date salvate');
+      });
+    const subtotal=()=>{
+      const ids=new Set(new FormData(form).getAll('date'));
+      const selected=p.rows.filter(r=>ids.has(r.date));
+      form.querySelector('[data-series-total]').innerHTML=note(selected.length+' date · '+eur(sum(selected,x=>x.total)));
+      form.querySelector('button[type=submit]').disabled=!selected.length;
+    };
+    form.onchange=subtotal;subtotal();
+  }
+  function editBooking(b=null,rid=b?.resourceId,at=b?.start,mode='book') {
+    const r=active().find(x=>x.id===rid)||active()[0];
+    if(!r||!active().length)return h.toast('Configura un campo attivo prima di prenotare');
+    const moving=!!b, start=at||'19:00';
+    const block=mode==='block'||b?.status==='block', multi=mode==='series';
+    if(!block&&start==='22:30'&&!moving) return editBooking(null,r.id,start,'block');
+    const date=b?.date||day,mins=moving?duration(b):start==='22:30'?30:60;
+    const courts=active().map(x=>opt(x.id,x.name,r.id)).join('');
+    const dropdowns=pair(choices('resourceId','Campo',courts),block?input('date','Data',date,'date','required'):choices('sport','Sport',r.sports.map(s=>opt(s,s,b?.sport)).join('')))+
+      (block?'':input('date','Data',date,'date','required'))+
+      pair(choices('start','Inizio',times().filter(t=>block||t<='22:00').map(t=>opt(t,t,start)).join('')),
+           choices('end','Fine',''));
+    const controls=moving?summary(b):`<div class="a-tools">
+      ${[['book','Singola'],['series','Abbonamento'],['block','Blocco']].map(([k,t])=>btn('switch',t,k,'a-slim '+(mode===k?'a-on':''))).join('')}</div>`;
+    const services=Object.keys(extras).map(k=>{
+      const t=extras[k]+' · '+eur(c.settings[k]);
+      return k==='pizza'||k==='drink'?input(k,t,0,'number','min="0" max="100"'):check(k,t);
+    }).join('');
+    let custom=!!b?.custom||!!b?.paid,changed=false;
+    const form=dialog(moving?'Modifica prenotazione':block?'Blocco campo':multi?'Abbonamento':'Nuova prenotazione',controls+dropdowns+
+      (multi?pair(input('until','Fino al',plus(date,28),'date','required'),choices('interval','Frequenza',opt('7','Ogni settimana')+opt('14','Ogni 2 settimane'))):'')+
+      (b?.seriesId?choices('scope','Applica a',opt('single','Questa data')+opt('future','Questa e tutte le seguenti')):'')+
+      (moving?'':block?input('note','Motivo blocco','','text','required maxlength="100"'):
+        pair(input('name','Cliente','','text','required maxlength="100" list="a-names"'),input('phone','Telefono','','tel','maxlength="30"'))+
+        '<datalist id="a-names">'+clientGroups().map(rows=>opt(rows.at(-1).name,rows.at(-1).phone||rows.at(-1).name)).join('')+'</datalist>'+
+        (h.whatsapp?check('whatsapp','Conferma e promemoria WhatsApp autorizzati'):'')+
+        '<details><summary>Servizi e quote</summary><div class="a-stack">'+services+input('parts','Numero di quote',1,'number','min="1" max="30"')+'</div></details>')+
+      (block?'':`<div class="a-note a-stack"><span data-estimate></span>${b?.paid?'':money('total','Prezzo finale',b?.total||0)}
+       ${b?.paid?'':btn('standard','Usa tariffa calcolata','','a-slim')}</div>`+
+       (moving?'':input('note','Nota o motivo dello sconto','','text','maxlength="500"')))+
+      '<div data-conflict aria-live="polite"></div>'+
+      submit(moving?'Conferma modifica':block?'Blocca campo':multi?'Verifica le date':'Salva prenotazione'),
+      async d=>{
+        const a=read();
+        if(multi){await review(a,'series');return false}
+        if(moving&&d.scope==='future'&&!window.confirm('Aggiornare questa data e tutte le successive dello stesso abbonamento?'))return false;
+        const result=await h.run(a);
+        day=d.date;
+        if(page==='calendar')h.render();
+        h.close();h.toast(moving?(result.count||1)+' modifiche salvate':block?'Campo bloccato':'Prenotazione salvata');
+      });
+    const f=form.elements;
+    const read=()=>{
+      const d=Object.fromEntries(new FormData(form));
+      const a={type:moving?'move':mode,resourceId:d.resourceId,date:d.date,start:d.start,end:d.end,sport:d.sport};
+      if(moving)Object.assign(a,{id:b.id,scope:d.scope});
+      else {
+        a.note=d.note;
+        if(!block) Object.assign(a,{name:d.name,phone:d.phone,whatsapp:!!d.whatsapp,parts:+d.parts,
+          extras:Object.fromEntries(Object.keys(extras).map(k=>[k,d[k]==='on'?1:+d[k]||0]))});
+      }
+      if(!block&&custom&&d.total!==undefined&&(!moving||changed))a.total=cents(d.total);
+      if(multi)Object.assign(a,{until:d.until,interval:+d.interval});
+      return a;
+    };
+    const ends=(n)=>{
+      const t=min(f.start.value);
+      f.end.innerHTML=arr(block?28:19,i=>t+(block?30:60)+30*i).filter(x=>x<=1380).map(x=>opt(hh(x),hh(x),hh(Math.min(t+n,1380)))).join('');
+    };
+    ends(mins);
+    const update=()=>{
+      const a=read();
+      if(!a.date||!a.end)return;
+      if(!block) {
+        let q;
+        try{q=h.quote({...a,total:undefined,extras:moving?b.extras:a.extras})}
+        catch(error){
+          form.querySelector('[data-estimate]').textContent=error.message;
+          form.querySelector('button[type=submit]').disabled=true;
+          return;
+        }
+        const keep=moving&&b.resourceId===a.resourceId&&b.sport===a.sport&&duration(b)===duration(a)&&!changed;
+        if(!custom&&f.total)f.total.value=decimal(keep?b.total:Math.max(0,q.total-(b?.reward||0)));
+        form.querySelector('[data-estimate]').textContent=(multi?'Prima data · ':'')+'Tariffa '+eur(q.total)+(b?.paid?' · Totale invariato '+eur(b.total):custom?' · Prezzo personalizzato':'');
+      }
+      const clash=live().find(x=>x.id!==b?.id&&x.date===a.date&&x.resourceId===a.resourceId&&x.start<a.end&&x.end>a.start);
+      const n=form.querySelector('[data-conflict]');
+      n.hidden=!clash;
+      if(clash){
+        const alt=h.slots({...a,minutes:duration(a)}).sort((x,y)=>Math.abs(min(x)-min(a.start))-Math.abs(min(y)-min(a.start))).slice(0,3);
+        n.innerHTML=`<div class="a-note a-error">Occupato · ${esc(label(clash))} ${clash.start} – ${clash.end}
+          ${actions(alt.map(t=>btn('alternate',t,t,'a-slim')).join(''))}</div>`;
+      }
+      form.querySelector('button[type=submit]').disabled=!!clash&&!multi;
+    };
+    form.oninput=e=>{
+      if(e.target===f.total&&f.total){custom=true;changed=true}
+      if(e.target===f.resourceId){
+        const r=res(f.resourceId.value);
+        if(f.sport)f.sport.innerHTML=r.sports.map(s=>opt(s,s,f.sport.value)).join('');
+      }
+      if(e.target===f.start)ends(mins);
+      update();
+    };
+    form.onchange=e=>{
+      if(e.target.name==='name'&&f.phone&&!f.phone.value) {
+        const rows=clientGroups().filter(rows=>rows.at(-1).name===e.target.value);
+        if(rows.length===1)f.phone.value=rows[0].at(-1).phone||'';
+      }
+    };
+    form.querySelectorAll('[data-a=switch]').forEach(x=>x.onclick=e=>{
+      e.stopPropagation();
+      const t=f.start.value==='22:30'&&x.dataset.id!=='block'?'22:00':f.start.value;
+      const old=day;day=f.date.value||day;editBooking(null,f.resourceId.value,t,x.dataset.id);day=old;
+    });
+    const reset=form.querySelector('[data-a=standard]');
+    if(reset)reset.onclick=e=>{e.stopPropagation();custom=false;changed=true;update();if(moving)custom=true};
+    form.querySelector('[data-conflict]').onclick=e=>{
+      const el=e.target.closest('[data-a=alternate]');if(!el)return;
+      e.stopPropagation();const d=duration(read());f.start.value=el.dataset.id;ends(d);update();
+    };
+    update();
+  }
+  function ledger(rows) {
+    const open=rows.filter(b=>due(b)>0);
+    const details=rows.map(b=>open.includes(b)?
+      `<label class="a-check a-line"><input type="checkbox" name="dates" value="${esc(b.id)}" ${b.date.slice(0,7)===day.slice(0,7)?'checked':''}>
+      <span class="a-grow">${short(b.date)} · ${b.start} – ${b.end}<br>${esc(field(b))}</span>${eur(due(b))}${btn('info','Apri',b.id,'a-slim')}</label>`:
+      bookingLine(b)).join('');
+    const form=dialog('Storico e saldo',
+      (open.length?'<p class="a-sub">Seleziona le date da saldare insieme. È preselezionato il mese '+esc(fmt(day,{month:'long',year:'numeric'}))+'.</p>':'')+
+      '<div>'+(details||empty('Nessuna data attiva.'))+'</div>'+
+      (open.length?'<div data-batch></div>'+method()+submit('Incassa date selezionate'):''),
+      async d=>{
+        if(!open.length)return false;
+        const ids=new FormData(form).getAll('dates');
+        const result=await h.run({type:'payBatch',ids,method:d.method});
+        h.close();h.toast('Incasso registrato · '+eur(result.total));
+      });
+    if(!open.length)return;
+    const update=()=>{
+      const ids=new Set(new FormData(form).getAll('dates'));
+      form.querySelector('[data-batch]').innerHTML=note(ids.size+' date · '+eur(sum(open.filter(b=>ids.has(b.id)),due)));
+      form.querySelector('button[type=submit]').disabled=!ids.size;
+    };
+    form.onchange=update;update();
+  }
+  function offers() {
+    const rows=sorted(c.waitlist.filter(w=>['waiting','offered'].includes(w.status)));
+    return card(rows.map(w=>line(field(w)+' · '+short(w.date)+' · '+w.start+' – '+w.end,w.phone||'Contatto in app',
+      badge(w.status==='offered'?'Opzione fino al '+stamp(w.expiresAt):'In attesa',w.status==='offered'?'a-open':'a-stop')+
+      btn('leaveWait','Rimuovi',w.id,'a-slim'))).join('')||empty('Nessuna richiesta in attesa.'));
+  }
+  function trash() {
+    return card(sorted(c.bookings.filter(b=>b.status==='cancelled')).reverse().map(b=>line(label(b)+' · '+field(b),
+      short(b.date)+' · '+b.start+' – '+b.end+' · '+(b.reason||'Disdetta'),btn('restore','Ripristina',b.id,'a-slim','refresh')))
+      .join('')||empty('Nessuna prenotazione nel cestino.'));
+  }
+  function history() {
+    return card(c.audit.map(x=>line(x.action+' · '+x.actor,x.detail||'',esc(stamp(x.at)))).join('')||empty('Nessuna modifica registrata.'));
+  }
+  const pages={calendar,cash,series:seriesList,settings,reports,clients,offers,trash,history};
+  function render(host) {
+    h=host; c=h.c; esc=h.esc; eur=h.eur; icon=h.icon;
+    if(!h.isStaff)return '';
+    const ctx=[c.id,h.u.id,h.u.role].join('|');
+    if(key!==ctx) {
+      key=ctx;day=h.today;page='calendar';zoom=44;filter='';range='month';scroll=null;
+      view=matchMedia('(max-width: 700px)').matches?'agenda':'day';
+    }
+    const nav=Object.entries(screens).filter(([id])=>id!=='settings'||managers());
+    const links=btn('go','Assistente','assistant','a-slim','sparkles')+
+      (managers()?btn('go','Importa BGT','import','a-slim','download'):'')+
+      btn('go',h.u.role==='owner'?'Accessi':'Centro','settings','a-slim','shield');
+    return `<section class="adm a-stack" id="a-office">
+      <div class="a-mobile-nav"><select class="a-input" data-a-page aria-label="Sezione gestionale">${nav.map(([id,[t]])=>opt(id,t,page)).join('')}</select></div>
+      <nav class="a-tools a-desktop-nav" aria-label="Gestione campi">${nav.map(([id,[t,s]])=>btn('nav',t,id,'a-tab '+(page===id?'a-on':''),s)).join('')}</nav>
+      <div class="a-split"><h2 class="a-h">${screens[page][0]}</h2>${page==='calendar'?btn('new','Prenotazione','','a-cta','plus'):page==='series'?btn('newSeries','Abbonamento','','a-cta','plus'):''}</div>
+      ${pages[page]()}
+      <div class="a-row">${links}</div></section>`;
+  }
+  function act(type,id,el) {
+    const b=booking(id),s=c.series.find(x=>x.id===id);
+    switch(type){
+      case 'nav':page=id;break;
+      case 'go':return h.go(id);
+      case 'prev':case 'next':{
+        const n=type==='prev'?-1:1;
+        if(page==='reports'&&['month','year'].includes(range)){
+          const d=new Date(day.slice(0,7)+'-01T12:00Z');
+          d.setUTCMonth(d.getUTCMonth()+n*(range==='month'?1:12));day=d.toISOString().slice(0,10);
+        }else day=plus(day,n*((page==='reports'?range==='week':page==='calendar'&&view==='week')?7:1));
+        scroll=null;break;
+      }
+      case 'today':day=h.today;scroll=null;break;
+      case 'view':view=id;scroll=null;break;
+      case 'range':range=id;break;
+      case 'day':day=id;view=matchMedia('(max-width: 700px)').matches?'agenda':'day';scroll=null;break;
+      case 'zoom':{
+        const n=Math.max(32,Math.min(68,zoom+Number(id)));
+        if(scroll)scroll.top=scroll.top*n/zoom;
+        zoom=n;break;
+      }
+      case 'new':return editBooking();
+      case 'newSeries':return editBooking(null,null,null,'series');
+      case 'slot':return editBooking(null,id,el.dataset.time);
+      case 'move':return editBooking(b);
+      case 'info':return showBooking(b);
+      case 'receipt':return receipt(b);
+      case 'print':return window.print();
+      case 'cancel':return dialog('Conferma disdetta',summary(b)+input('reason','Motivo facoltativo','','text','maxlength="200"')+submit('Sposta nel cestino'),d=>h.run({type,id,reason:d.reason}));
+      case 'restore':return dialog('Ripristina',summary(b)+submit('Conferma ripristino'),()=>h.run({type,id}));
+      case 'review':return review(s,'approveSeries');
+      case 'reject':return dialog('Rifiuta richiesta',summary(s)+submit('Conferma rifiuto'),()=>h.run({type:'rejectSeries',id}));
+      case 'renew':return dialog('Rinnova abbonamento',summary(s)+note('Fine attuale · '+short(s.until))+input('until','Nuova scadenza',plus(s.until,28),'date','required')+submit('Verifica date'),async d=>{await review(s,'renewSeries',d.until);return false});
+      case 'pause':case 'resume': {
+        const pause=type==='pause';
+        return dialog(pause?'Sospendi abbonamento':'Riprendi abbonamento',summary(s)+
+          note(pause?'Verranno sospese solo le date senza incassi.':'Verranno ripristinate solo le date sospese.')+
+          pair(input('from','Dal',s.date<h.today&&h.today<=s.until?h.today:s.date,'date','required'),input('until','Al',s.until,'date','required'))+
+          (pause?input('reason','Motivo'):'')+submit(pause?'Conferma sospensione':'Ripristina date'),
+          async d=>{const r=await h.run({type:pause?'pauseSeries':'resumeSeries',id,...d});h.close();h.toast(r.count+' date aggiornate')});
+      }
+      case 'dates':return ledger(sorted(c.bookings.filter(b=>b.seriesId===id&&b.status==='confirmed')));
+      case 'client':return ledger(clientGroups()[Number(id)]);
+      case 'close':{
+        const amount=sum(c.payments.filter(p=>!p.closingId&&p.method==='cash'),p=>p.amount);
+        return dialog('Chiusura cassa',note('Chiude tutti i pagamenti dal turno precedente. Contanti attesi '+eur(amount))+
+          money('counted','Contanti contati',amount)+input('note','Note')+submit('Conferma chiusura'),d=>h.run({type,counted:cents(d.counted),note:d.note}));
+      }
+      case 'leaveWait':return dialog('Rimuovi dalla lista',note('Il giocatore perderà la priorità per questo orario.')+submit('Rimuovi'),()=>h.run({type,id}));
+      case 'csv':return exportReport();
+      case 'resource':return editResource(id);
+      case 'offer':return editOffer(id);
+      case 'removeOffer':return dialog('Elimina offerta',note('Le prenotazioni esistenti conservano la tariffa.')+submit('Elimina offerta'),
+        ()=>saveSettings({...c.settings,discounts:c.settings.discounts.filter((_,i)=>i!==+id)}));
+      case 'extras':return dialog('Servizi e premi',Object.entries({...extras,reward:'Premio ogni 10 punti'}).map(([k,t])=>money(k,t,c.settings[k])).join('')+submit('Salva tariffe'),
+        d=>saveSettings({...c.settings,...Object.fromEntries(Object.entries(d).map(([k,v])=>[k,cents(v)]))}));
+      default:return;
+    }
+    h.render();
+  }
+  function listen(node) {
+    node.onclick=async e=>{
+      const target=e.target.closest('[data-a]');
+      if(!target||target.disabled)return;
+      e.preventDefault();
+      try{await act(target.dataset.a,target.dataset.id,target)}catch(err){h.toast(err.message)}
+    };
+  }
+  function bind(h) {
+    const main=document.querySelector('#a-office');
+    if(!main||!h.isStaff)return;
+    listen(main);
+    const nav=main.querySelector('.a-tools'),current=nav.querySelector('.a-on');
+    if(current)nav.scrollLeft=Math.max(0,current.offsetLeft-nav.offsetLeft-30);
+    main.onchange=e=>{
+      if(e.target.matches('[data-a-page]')){page=e.target.value;h.render()}
+      if(e.target.matches('[data-date]')&&e.target.value.length===10){day=e.target.value;scroll=null;h.render()}
+      if(e.target.matches('[data-report-field]')){filter=e.target.value;h.render()}
+    };
+    main.oninput=e=>{
+      if(e.target.matches('[data-client-search]')){
+        const term=e.target.value.trim().toLowerCase();
+        main.querySelectorAll('.a-line').forEach(row=>row.hidden=!row.textContent.toLowerCase().includes(term));
+      }
+    };
+    const sheet=main.querySelector('.a-sheet');if(!sheet)return;
+    const first=sorted(live().filter(b=>b.date===day))[0];
+    const start=first?.start||(day===h.today?h.time:'09:00');
+    sheet.scrollTop=scroll?.top??Math.max(0,(min(start)-570)/30*zoom);
+    sheet.scrollLeft=scroll?.left??0;
+    sheet.onscroll=()=>{if(sheet.isConnected)scroll={top:sheet.scrollTop,left:sheet.scrollLeft}};
+    let dragged=null,target=null;
+    const highlight=cell=>{
+      target?.classList.remove('a-over');
+      target=cell;target?.classList.add('a-over');
+    };
+    const reset=()=>{highlight(null);dragged=null};
+    const over=el=>el?.closest('.a-cell[data-a=slot]');
+    const finish=()=>{
+      if(dragged&&target) {
+        const {id,time}=target.dataset;
+        if(time<='22:00'&&min(time)+duration(dragged)<=1380)editBooking(dragged,id,time);
+        else h.toast('Una prenotazione deve terminare entro le 23:00');
+      }
+      reset();
+    };
+    sheet.ondragstart=e=>{
+      const el=e.target.closest('.a-event[draggable=true]');if(!el)return;
+      dragged=booking(el.dataset.id);e.dataTransfer.effectAllowed='move';e.dataTransfer.setData('text/plain','Sposta prenotazione');
+    };
+    sheet.ondragover=e=>{if(dragged){e.preventDefault();highlight(over(e.target))}};
+    sheet.ondrop=e=>{if(dragged){e.preventDefault();highlight(over(e.target));finish()}};
+    sheet.ondragend=reset;
+    // Keep normal scrolling on touch. Only a deliberate long press grabs a booking.
+    let timer,origin;
+    function cancelHold(){clearTimeout(timer);origin=null;sheet.querySelector('.a-held')?.classList.remove('a-held');reset()}
+    sheet.addEventListener('touchstart',e=>{
+      cancelHold();
+      const el=e.target.closest('.a-event[draggable=true]');
+      if(!el||e.touches.length!==1)return;
+      origin=e.touches[0];
+      timer=setTimeout(()=>{dragged=booking(el.dataset.id);el.classList.add('a-held')},420);
+    },{passive:true});
+    sheet.addEventListener('touchmove',e=>{
+      if(e.touches.length!==1){cancelHold();return}
+      const {clientX:x,clientY:y}=e.touches[0];
+      if(!dragged){if(origin&&Math.hypot(x-origin.clientX,y-origin.clientY)>9)cancelHold();return}
+      e.preventDefault();highlight(over(document.elementFromPoint(x,y)));
+    },{passive:false});
+    sheet.addEventListener('touchend',e=>{
+      clearTimeout(timer);
+      if(dragged){e.preventDefault();finish()}
+      sheet.querySelector('.a-held')?.classList.remove('a-held');
+    },{passive:false});
+    sheet.ontouchcancel=()=>{cancelHold();sheet.querySelector('.a-held')?.classList.remove('a-held')};
+  }
+  return {render,bind};
+})();
+export function renderAdmin(h) {return adminPanel.render(h)}
+export function bindAdmin(h) {adminPanel.bind(h)}

@@ -1,0 +1,51 @@
+/* Le viste della squadra seguono il tema e il colore del centro. */
+.tm { --tm-accent:var(--blue,#0768ec); --tm-line:var(--line,#dde6f3); --tm-sub:var(--muted,#63748b); --tm-bg:var(--paper,#fff); --tm-wash:color-mix(in srgb,var(--tm-accent) 7%,var(--tm-bg)); color:inherit; max-width:1100px; margin:0 auto; }
+.tm * { box-sizing:border-box }
+.tm h1,.tm h2,.tm h3,.tm p { margin:0; line-height:1.28 }
+.tm h1 { font-size:clamp(26px,4vw,36px); letter-spacing:-.04em }
+.tm h2 { font-size:21px; letter-spacing:-.02em }
+.tm h3 { font-size:17px }
+.tm p,.tm small { color:var(--tm-sub); font-size:14px; line-height:1.45 }
+.tm .tm-overline { font-size:12px; color:var(--tm-accent); text-transform:uppercase; font-weight:750; letter-spacing:.075em }
+.tm-stack,.tm form { display:grid; gap:14px; min-width:0; align-content:start }
+.tm-grid { display:grid; gap:16px; grid-template-columns:repeat(auto-fit,minmax(min(100%,390px),1fr)); align-items:start }
+.tm-card { min-width:0; background:var(--tm-bg); padding:clamp(15px,2.4vw,24px); border:1px solid var(--tm-line); border-radius:20px; overflow-wrap:anywhere; display:grid; gap:14px; align-content:start }
+.tm-row { display:flex; flex-wrap:wrap; gap:10px; align-items:center }
+.tm-row>* { min-width:0 }
+.tm-between { justify-content:space-between }
+.tm .tm-person { display:flex; gap:11px; align-items:center; flex-wrap:wrap; padding:10px 0; border-top:1px solid var(--tm-line) }
+.tm-person>div { flex:1 1 98px; min-width:0 }
+.tm-avatar { flex:none; display:grid; place-items:center; width:39px; height:39px; border-radius:14px; background:var(--tm-wash); color:var(--tm-accent); font-weight:750 }
+.tm .tm-button { min-height:42px; display:inline-flex; align-items:center; justify-content:center; padding:10px 16px; border-radius:12px; background:var(--tm-accent); color:#fff; font:inherit; font-size:14px; font-weight:700; cursor:pointer; border:1px solid transparent; text-align:center; text-decoration:none }
+.tm .tm-button.tm-secondary { background:var(--tm-bg); color:var(--tm-accent); border-color:var(--tm-line) }
+.tm .tm-button:hover { filter:brightness(.93) }
+.tm .tm-button:focus-visible { outline:3px solid var(--tm-accent); outline-offset:3px }
+.tm .tm-button:disabled { opacity:.55; cursor:progress }
+.tm .tm-chip { display:inline-flex; align-items:center; padding:5px 10px; font-size:13px; font-weight:650; color:var(--tm-accent); border-radius:10px; background:var(--tm-wash) }
+.tm .tm-chip.tm-positive { background:#dcf7ee; color:#08765b }
+.tm .tm-chip.tm-wait { background:#fff0d9; color:#8d4300 }
+.tm .tm-chip.tm-negative { background:#ffe9ea; color:#b02731 }
+.tm .tm-tabs { display:flex; flex-wrap:wrap; gap:6px; margin:5px 0 2px }
+.tm .tm-tabs .tm-button { flex:1 0 auto; padding:9px 13px }
+.tm .tm-stats { background:var(--tm-wash); border-radius:15px; padding:16px; display:grid; grid-template-columns:repeat(auto-fit,minmax(60px,1fr)); gap:12px; font-variant-numeric:tabular-nums }
+.tm .tm-stats b { display:block; font-size:24px; color:var(--tm-accent) }
+.tm .tm-stats small { font-size:12px }
+.tm :where(input:not([type=checkbox]),select,textarea) { border:1px solid var(--tm-line); border-radius:11px; font:inherit; width:100%; min-width:0; min-height:43px; padding:9px; color:inherit; background:var(--tm-bg) }
+.tm label { display:grid; font-weight:600; gap:6px; min-width:0; font-size:14px }
+.tm label:has(input[type=checkbox]) { display:flex; align-items:center; gap:8px; line-height:1.4 }
+.tm input[type=checkbox] { margin:0; width:19px; height:19px; flex:none; accent-color:var(--tm-accent) }
+.tm .tm-row>label { flex:1 1 98px }
+.tm summary { display:flex; justify-content:space-between; align-items:center; cursor:pointer; font-weight:700; color:var(--tm-accent); padding:8px 0 }
+.tm summary::after { content:'+'; font-size:20px }
+.tm details[open] summary::after { content:'−' }
+.tm details[open] summary { margin-bottom:8px }
+.tm .tm-error { background:#ffeded; color:#972c35; border-radius:12px; padding:12px }
+.tm .tm-error:empty { display:none }
+.tm .tm-score { font-variant-numeric:tabular-nums; color:var(--tm-accent); font-weight:750; font-size:28px; letter-spacing:-.03em }
+.tm .tm-progress { height:6px; width:100%; accent-color:var(--tm-accent) }
+.tm .tm-muted { color:var(--tm-sub) }
+@media(max-width:600px){
+  .tm input,.tm select { font-size:16px }
+  .tm .tm-tabs .tm-button { flex:1 0 40% }
+  .tm .tm-person { gap:8px }
+}

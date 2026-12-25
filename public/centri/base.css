@@ -1,0 +1,188 @@
+/* Campi Aperti — tavolozza azzurra, modalità notte e controlli condivisi */
+:root{--ink:#0b1c3e;--muted:#52647e;--blue:var(--brand,#095fea);--paper:#fff;--green:#107857;--red:#be3143;--line:#dce4ef;--bg:#f4f7fc;--soft:color-mix(in srgb,var(--blue) 8%,var(--paper));--shadow:0 6px 24px #17265908;color-scheme:light}
+:root[data-theme=dark]{--ink:#edf5ff;--muted:#a9bdd3;--paper:#102039;--green:#50e6a5;--red:#ff929d;--line:#2c4361;--bg:#081326;--blue:color-mix(in srgb,var(--brand,#126aff) 44%,#fff);color-scheme:dark;--soft:#1e3555;--shadow:none}
+body:has(#courts){background:var(--bg);color:var(--ink);margin:0;overflow-x:hidden}
+body:has(dialog.ca-modal[open]){overflow:hidden}
+#courts,.ca-modal{font:400 16px/1.45 Inter,"Segoe UI",system-ui,-apple-system,sans-serif;letter-spacing:-.018em;color:var(--ink);text-rendering:optimizeLegibility}
+#courts{min-height:100dvh;background:var(--bg);isolation:isolate}
+:where(#courts,.ca-modal) *{box-sizing:border-box}
+:where(#courts,.ca-modal) :is(button,input,textarea,select){font:inherit;color:inherit;letter-spacing:inherit;min-width:0}
+:where(#courts,.ca-modal) :where(button){border:none;background:none;cursor:pointer;padding:0;touch-action:manipulation}
+:where(#courts,.ca-modal) button{cursor:pointer;transition:background .16s,box-shadow .16s,transform .12s}
+:where(#courts,.ca-modal) button:disabled{opacity:.52;cursor:default}
+:where(#courts,.ca-modal) button:not(:disabled):active{transform:translateY(1px)}
+:where(#courts,.ca-modal) :focus-visible{outline:3px solid #3096fc;outline-offset:3px}
+:where(#courts,.ca-modal) :where(h1,h2,h3,p){margin:0}
+:where(#courts,.ca-modal) :where(h1,h2,h3){letter-spacing:-.042em;line-height:1.15;font-weight:780}
+:where(#courts,.ca-modal) :where(h1){font-size:clamp(25px,3vw,34px)}
+:where(#courts,.ca-modal) :where(h2){font-size:21px}
+:where(#courts,.ca-modal) :where(h3){font-size:19px}
+:where(#courts,.ca-modal) :where(small){display:block;font-size:.86rem;color:var(--muted)}
+:where(#courts,.ca-modal) :where(label){display:grid;gap:6px;min-width:0;font-size:.93rem;font-weight:650}
+:where(#courts,.ca-modal) :where(input:not([type=checkbox],[type=radio]),select,textarea){
+  border-radius:11px;width:100%;border:1px solid var(--line);background:var(--paper);min-height:44px;padding:10px 12px;color:var(--ink);font-weight:500;max-width:100%;
+}
+:where(#courts,.ca-modal) :where(select){appearance:none;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%23758094' stroke-width='2'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");background-position:calc(100% - 10px) center;background-repeat:no-repeat;padding-right:32px}
+:where(#courts,.ca-modal) input:is([type=checkbox],[type=radio]){width:18px;height:18px;accent-color:var(--blue);flex-shrink:0;margin:0}
+:where(#courts,.ca-modal) [hidden]{display:none!important}
+.ui-icon{flex-shrink:0;display:inline-block;vertical-align:middle}
+#courts .row,.ca-modal .row,.spread,.tick{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.spread{justify-content:space-between}
+.stack,.fields{display:grid;gap:14px;min-width:0;grid-template-columns:minmax(0,1fr)}
+.fields{grid-template-columns:repeat(2,minmax(0,1fr))}
+.muted{color:var(--muted)}
+.badge,.deal,.demo-label{display:inline-flex;align-items:center;gap:5px;font-weight:700;color:var(--green);padding:5px 10px;border-radius:20px;background:color-mix(in srgb,var(--green) 10%,var(--paper));font-size:.875rem}
+#courts .btn,.ca-modal .btn,.square,.link,.location{display:inline-flex;justify-content:center;align-items:center;gap:8px;font-size:.94rem;font-weight:680;min-height:42px}
+#courts .btn,.ca-modal .btn,.square{background:var(--paper);padding:9px 16px;border:1px solid var(--line);border-radius:11px}
+#courts .btn.primary,.ca-modal .btn.primary,#courts .booking-panel button[aria-pressed=true]{color:white;border-color:transparent;background:var(--brand,#095fea);box-shadow:0 3px 6px #095fea19}
+#courts .btn.danger,.ca-modal .btn.danger,.error{color:var(--red)}
+#courts .square,.ca-modal .square{height:40px;width:40px;padding:0;min-height:40px}
+#courts .link{color:var(--blue);font-size:.9rem;min-height:32px}
+#courts .link.subtle{color:var(--muted)}
+#courts .btn.large{min-height:54px;font-size:1.09rem;border-radius:14px}
+#courts .card,.ca-modal .card{background:var(--paper);padding:24px;border:1px solid var(--line);border-radius:20px;box-shadow:var(--shadow);min-width:0}
+.tabs{display:flex;align-items:center;gap:5px;background:var(--bg);border-radius:12px;padding:4px;width:fit-content;border:1px solid var(--line);overflow:auto;max-width:100%}
+#courts .tabs button,.ca-modal .tabs button{padding:9px 15px;border-radius:9px;font-weight:650;font-size:.925rem;color:var(--muted);white-space:nowrap}
+#courts .tabs button.active,.ca-modal .tabs button.active{background:var(--paper);color:var(--blue);box-shadow:0 1px 5px #14234017}
+.ca-main,.top-inner{width:min(calc(100% - 64px),1340px);margin:auto}
+.ca-main{padding:26px 0}
+.ca-main.booking-main{max-width:1180px}
+.topbar{background:var(--paper);border-bottom:1px solid var(--line);position:relative;z-index:5}
+.top-inner,.quick,.brand,.ca-nav,.ca-nav button,.sport-tabs,.sport-tabs button,.days,.date-line,.place-head,.duration,.recap-info>div,.month-title,.extra,.ca-modaltop,.venue{display:flex;align-items:center}
+.top-inner,.date-line,.ca-modaltop{justify-content:space-between;gap:10px}
+.top-inner{min-height:76px}
+#courts .brand{gap:10px;font-size:1.31rem;letter-spacing:-.05em;font-weight:800;min-width:0}
+.brand span:nth-child(2){overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:260px}
+.mono{display:inline-block;font-size:2rem;line-height:1;color:var(--blue);font-weight:1000;letter-spacing:-.15em;padding-right:5px;transform:skewX(-11deg)}
+.brand-img{width:44px;max-height:46px;object-fit:contain}
+.ca-nav{gap:4px}.ca-nav button{gap:8px}
+#courts .ca-nav button{padding:12px 14px;border-radius:11px;font-size:.94rem;font-weight:640;color:var(--muted)}
+#courts .ca-nav button.active{background:var(--soft);color:var(--blue)}
+.quick{gap:9px}
+#courts .quick .square{border:none;background:transparent;position:relative}
+#courts .quick .profile{display:none}
+.notification.new:after{content:'';position:absolute;top:7px;right:9px;background:#ff7043;width:8px;height:8px;box-shadow:0 0 0 2px var(--paper);border-radius:50%}
+.demo-label{font-size:.8rem;color:var(--blue);background:var(--soft)}
+.ca-footer{color:var(--muted);font-size:.88rem;text-align:center;padding:8px 18px 34px}
+.ca-mobile,.mobile-confirm{display:none}
+.hero{background:linear-gradient(90deg,rgba(0,23,68,.79),rgba(8,41,108,.28) 51%,transparent 78%),url('/centri/hall.webp') center 66%/cover;color:#fff;display:flex;align-items:center;min-height:235px;padding:32px 42px;border-radius:23px;margin-bottom:22px;overflow:hidden}
+#courts .hero h1{font-size:clamp(2.4rem,4.2vw,3.8rem);letter-spacing:-.056em;line-height:1.06;font-weight:810;margin:12px 0}
+.hero p{font-weight:530;opacity:.97}.hero p span{margin:0 4px}
+#courts .location{border:1px solid #ffffff50;background:#ffffff1a;backdrop-filter:blur(8px);border-radius:24px;padding:6px 13px;color:white;font-size:14px;min-height:34px}
+.ca-columns{display:grid;grid-template-columns:minmax(0,1fr) minmax(290px,32%);gap:22px;align-items:start}
+.recap{position:sticky;top:16px;gap:18px}
+.sport-tabs{gap:6px;overflow:auto;scrollbar-width:none;padding-bottom:19px;border-bottom:1px solid var(--line);scrollbar-width:none}
+#courts .sport-tabs button{font-weight:650;font-size:.96rem;gap:8px;justify-content:center;min-height:46px;border:1px solid var(--line);background:var(--paper);padding:0 11px;flex-shrink:0;border-radius:12px}
+.date-line{margin:18px 0 12px}
+#courts .month-title{position:relative;font-size:1.15rem;font-weight:740;gap:8px}
+#courts .month-title input{position:absolute;inset:0;opacity:0;cursor:pointer}
+.month-title input::-webkit-calendar-picker-indicator{position:absolute;inset:0;width:100%;height:100%;cursor:pointer}
+.days{gap:9px}
+#courts .days button{display:grid;justify-items:center;gap:2px;flex:1;background:var(--paper);font-weight:750;border:1px solid var(--line);border-radius:12px;padding:9px 0;font-size:1.2rem}
+.days span{font-size:.9rem;font-weight:550}
+.days button[aria-pressed=false] span{color:var(--muted)}
+.available{margin:24px 0 2px}
+#courts .duration{position:relative}
+.duration svg{position:absolute;left:12px;pointer-events:none;color:var(--blue)}
+#courts .duration select{padding:8px 29px 8px 37px;font-size:.94rem;min-height:38px}
+.venue-times{padding:16px 0 8px}
+.venue-times+.venue-times{border-top:1px solid var(--line);margin-top:7px}
+.venue-times:last-child{padding-bottom:0}
+.place-head{gap:12px;margin:0 0 14px}
+.place-head>strong{margin-left:auto;font-size:1.17rem}
+.place-head s{color:var(--muted);font-size:.88rem;font-weight:520}
+.place-kind{display:grid;place-items:center;background:var(--soft);color:var(--blue);border-radius:12px;width:42px;height:42px}
+.place-name span{color:var(--muted);font-size:.87rem}
+.time-picks{display:grid;grid-template-columns:repeat(6,1fr);gap:8px;margin-bottom:8px}
+#courts .time-picks button{font-size:1rem;font-variant-numeric:tabular-nums;font-weight:680;background:var(--soft);color:var(--blue);min-height:46px;border-radius:11px;padding:6px 4px;border:1px solid transparent}
+.time-picks small{color:inherit!important;font-size:.8rem!important}
+.recap-info{display:grid;gap:16px;padding:5px 0}
+.recap-info>div{gap:11px;font-weight:550}
+.recap-info>div svg{color:var(--blue)}
+.recap-total{padding-top:16px;border-top:1px solid var(--line)}
+.recap-total strong{font-size:1.53rem;letter-spacing:-.04em}
+#courts .loyalty{background:linear-gradient(100deg,var(--soft),var(--paper));line-height:1.5}
+.loyalty b,.loyalty strong{color:var(--blue)}
+.loyalty b svg{margin-right:5px}
+.loyalty p{font-size:.925rem;margin-top:8px;color:var(--muted)}
+.ca-modal{padding:0;border:none;border-radius:22px;width:min(550px,calc(100% - 26px));max-width:none;max-height:91dvh;background:var(--paper);box-shadow:0 20px 70px #081c4e3b;overflow:auto;overscroll-behavior:contain}
+.ca-modal:has(.adm){width:min(640px,calc(100% - 26px))}
+.ca-modal::backdrop{background:#07183780;backdrop-filter:blur(4px)}
+.ca-modaltop{background:var(--paper);padding:16px 22px;position:sticky;top:0;z-index:4;border-bottom:1px solid var(--line)}
+.ca-modaltop h2{font-size:1.3rem}
+.ca-modal>form{padding:20px 22px 24px}
+.ca-toast{position:fixed;bottom:110px;left:50%;transform:translateX(-50%);background:#102039;color:white;padding:13px 20px;border:1px solid #ffffff40;box-shadow:0 8px 25px #0001;border-radius:14px;z-index:10000;max-width:min(91vw,550px);width:max-content;font-size:.96rem}
+.ca-modal .ca-toast{bottom:22px}
+.ca-search{position:relative;display:flex;align-items:center}
+.ca-search svg{position:absolute;left:13px;color:var(--muted)}
+.ca-modal .ca-search input{padding-left:42px}
+.ca-modal .venue{display:flex;gap:18px;border:1px solid var(--line);text-align:left;border-radius:13px;padding:16px}
+.ca-modal .venue.here{border-color:var(--blue);background:var(--soft)}
+.venue span:nth-child(2){flex:1;min-width:0;overflow-wrap:anywhere}
+.notice,.extra,.share-row{padding-block:11px;border-bottom:1px solid var(--line)}
+.extra{display:flex;gap:12px;align-items:center}
+.extra>span{flex:1}.extra svg{color:var(--blue)}
+.ca-modal .extra input[type=number]{width:75px}
+.summary-top{display:grid;gap:4px;padding:15px;background:var(--soft);border-radius:12px}
+.summary-top span{font-size:.925rem}
+.mine{max-width:940px;margin:auto}
+.mine .summary-top{padding:0;background:none}
+#courts .empty{text-align:center;justify-items:center}
+@media(hover:hover){
+ #courts button:not(:disabled):not(.primary):hover,.ca-modal .btn:not(.primary):hover{color:var(--blue);background:var(--soft)}
+ #courts .time-picks button:hover,#courts .days button:hover{border-color:var(--blue)}
+ #courts button.primary:not(:disabled):hover,.ca-modal button.primary:hover{box-shadow:inset 0 0 0 100px #061f531f}
+}
+@media(max-width:1100px){
+ .top-inner,.ca-main{width:calc(100% - 36px)}
+ #courts .ca-nav button{padding:11px 9px;font-size:.89rem}
+ .ca-nav svg{display:none}.time-picks{grid-template-columns:repeat(3,1fr)}
+ #courts .card{padding:19px}
+}
+@media(max-width:890px){
+ .top-inner{min-height:64px}.top-inner .ca-nav{display:none}
+ .ca-mobile{display:flex;justify-content:space-around;position:fixed;bottom:0;left:0;right:0;z-index:40;background:var(--paper);border-top:1px solid var(--line);padding:7px 4px max(8px,env(safe-area-inset-bottom))}
+ .ca-nav svg{display:block}
+ #courts .ca-mobile button{flex-direction:column;gap:3px;flex:1;font-size:.78rem;line-height:1.3;padding:6px 2px;background:none}
+ #courts .ca-mobile button.active{background:transparent}
+ .ca-footer{padding-bottom:110px}#courts:has(.mobile-confirm) .ca-footer{padding-bottom:172px}
+ .ca-columns{grid-template-columns:minmax(0,1fr);gap:14px}.recap{position:static}
+ .hero{min-height:205px;padding:24px;margin-bottom:15px}
+ .hero h1{max-width:330px}
+ .mobile-confirm{display:flex;position:fixed;left:0;right:0;bottom:calc(64px + max(0px,env(safe-area-inset-bottom) - 8px));align-items:center;justify-content:space-between;background:var(--paper);border-top:1px solid var(--line);z-index:39;box-shadow:0 -8px 22px #14367810;padding:10px 16px}
+ .mobile-confirm span{overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+ #courts .mobile-confirm .btn{flex-shrink:0}
+ .booking-box .recap-info,.booking-box h2,.recap-total,#continue{display:none}
+ #courts .booking-box{padding:9px}.ca-main{padding:16px 0}
+ .ca-modal :is(input,select,textarea){font-size:16px!important}
+}
+@media(max-width:620px){
+ .top-inner,.ca-main{width:calc(100% - 24px)}
+ #courts .brand{font-size:1.07rem;gap:7px}.mono{font-size:1.7rem}
+ .brand span:nth-child(2){max-width:36vw}
+ .quick{gap:0}.demo-label{padding:3px 7px;font-size:.74rem;border-radius:8px}
+ .hero{border-radius:17px;min-height:178px;padding:20px;background-position:60% 65%;margin-bottom:13px}
+ #courts .hero h1{max-width:225px;font-size:2.19rem;line-height:1;margin:10px 0 8px}
+ .hero p{font-size:.86rem;max-width:230px;text-shadow:0 1px 4px #001532}
+ #courts .location{padding:4px 10px;font-size:.81rem;min-height:27px}
+ #courts .card{padding:15px;border-radius:17px}
+ .sport-tabs{padding-bottom:13px;gap:7px;scrollbar-width:none}
+ #courts .sport-tabs button{padding:0 12px;font-size:.88rem;min-height:42px;gap:6px}
+ .sport-tabs button svg{width:18px}.date-line{margin:13px 0 9px}
+ #courts .month-title{font-size:1rem;gap:5px}
+ #courts .date-line .row{gap:5px}.date-line .square{width:32px!important;min-height:32px!important;height:32px!important;border-radius:9px}
+ #courts .date-line .link{margin-right:2px;font-size:.86rem}
+ .days{gap:4px}#courts .days button{font-size:1.08rem;line-height:1.3;border-radius:10px;padding-block:9px}
+ .days span{font-size:.8rem}
+ .available{margin:18px 0 0}
+ #courts .available h2{font-size:1.13rem}#courts .duration select{font-size:.88rem;min-height:36px}
+ .place-head{margin-bottom:11px}.place-name span{font-size:.84rem}
+ .ca-modal>form{padding:16px}
+ .ca-nav{gap:0}#courts .ca-mobile button{font-size:.76rem;letter-spacing:-.04em}
+ .ca-modal .fields{gap:8px}.ca-modaltop{padding:13px 16px}
+}
+@media(max-width:385px){.date-line #to-today{display:none}#courts .ca-mobile button{font-size:.7rem}.ca-main,.top-inner{width:calc(100% - 16px)}#courts .card{padding:12px}.quick .demo-label{display:none}.available .duration svg{display:none}#courts .duration select{padding-left:10px}}
+
+#courts .month-title{display:flex;align-items:center}
+#courts .sport-tabs::-webkit-scrollbar{display:none}
+#courts .ca-compare{margin:10px 0 -12px;font-size:.9rem;display:flex;width:100%;padding:7px;min-height:38px;border-radius:11px;background:var(--soft)}
