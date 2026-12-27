@@ -1,21 +1,23 @@
 "use client";
 import React,{useEffect,useRef,useState} from "react";
+import {loginPage} from "../gioca/account";
+import BgtTeams from "./club-bgt";
 import Stasera from "./club-stasera";
 import League from "./club-league";
 import Studio from "./club-studio";
 import "./club.css";
 
-const destinations={home:"Il mio Club",stasera:"Stasera",league:"League",studio:"Last Minute",club:"Profilo",presenze:"Presenze"};
+const destinations={home:"Il mio Club",stasera:"Partite e SOS",league:"League",studio:"Last Minute",club:"Profilo",presenze:"Presenze"};
 const local=d=>d?.slice(0,10).split("-").reverse().join("/");
 const money=n=>(n/100).toLocaleString("it-IT",{style:"currency",currency:"EUR"});
 const items=[
-  ["stasera","Voglio giocare stasera","Scegli livello, zona e orario. Trova un gruppo o rispondi a un SOS.","M13 2 4 14h7l-1 8 10-13h-8z"],
+  ["stasera","Trova una partita","Indica quando puoi giocare o cerca chi manca alla tua partita.","M13 2 4 14h7l-1 8 10-13h-8z"],
   ["league","Tap&Play League","Crea la tua squadra, lancia una sfida e vota i migliori in campo.","M7 3h10v6a5 5 0 0 1-10 0zM7 5H3v2q0 5 5 5m9-7h4v2q0 5-5 5m-4 2v6m-5 1h10"],
   ["studio","Last Minute","Scopri le offerte di oggi e scegli i centri da seguire.","M4 13 14 3h7v7L11 20a2 2 0 0 1-3 0l-4-4a2 2 0 0 1 0-3Zm13-6h.01"],
   ["club","Punti e premi","Invita un amico e porta al centro il tuo codice Club.","M3 9h18v4H3zm2 4v8h14v-8m-7-4v12m0-12q-9 0-7-5 3-4 7 5 4-9 7-5 2 5-7 5"]
 ];
 function CardIcon({path}){return <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeLinecap="round" strokeLinejoin="round" strokeWidth="1.8" width="26" height="26"><path d={path}/></svg>}
-function Home({data,common,go}){
+function Home({data,common,go,busy,send}){
   const me=common.me,manager=common.centers.some(c=>c.manage),offer=data.studio.offers[0];
   const votes=data.league.cards?.filter(c=>c.choices).length||0;
   const calls=data.stasera.calls?.filter(c=>!c.host&&!c.joined&&c.valid&&!c.taken).length||0;
@@ -44,6 +46,7 @@ function Home({data,common,go}){
           <span>{tab==="studio"&&manager?"Ore libere, incassi e promozioni dei tuoi centri.":tab==="studio"&&offer?offer.center+" · "+offer.start+" · "+money(offer.price):description}</span>
         </span><svg aria-hidden="true" width="18" height="18" viewBox="0 0 18 18"><path d="M3 15 15 3H4m11 0v11" fill="none" stroke="currentColor" strokeWidth="1.8"/></svg>
       </button>)}</div>
+    <BgtTeams {...{data:data.bgt,send,busy}}/>
     {!!data.club.notices.length&&<section className="cp-card cp-stack"><h2>Avvisi Club</h2><div className="cp-list">{data.club.notices.map(n=><div key={n.id} className="cp-item"><span className="cp-muted">{local(n.at)}</span> {n.text}</div>)}</div></section>}
   </div>;
 }
@@ -163,7 +166,7 @@ export default function Club({account}){
       const response=await fetch("/api/portale/club",{method:"POST",cache:"no-store",credentials:"same-origin",
         headers:{"Content-Type":"application/json","x-tap-profile":account.id},body:JSON.stringify(input)});
       const result=await response.json().catch(()=>({}));
-      if(response.status===401){location.replace("/accedi?vista=club");return false}
+      if(response.status===401){loginPage();return false}
       if(!response.ok)throw Error(result.error||"Servizio non disponibile. Riprova tra poco.");
       if(result.archive){
         const link=document.createElement("a");
@@ -171,7 +174,14 @@ export default function Club({account}){
         link.download="TapPlay-Club.json";link.click();setTimeout(()=>URL.revokeObjectURL(link.href),10000);
       }else{
         setData(result.data);
-        if(input.type==="club.enter"||input.type==="club.erase")go("home");
+        if(input.type==="bgt.send"&&result.handoff){
+          const url=new URL("https://www.bergamotornei.org/iscrizioni/campionati");
+          url.searchParams.set("formula",result.handoff.mode);
+          url.hash="tap="+encodeURIComponent(JSON.stringify(result.handoff));
+          window.location.assign(url.href);
+        }
+        if(input.type==="club.enter")go(["bgt","sos"].includes(new URLSearchParams(location.search).get("da"))?"stasera":"home");
+        else if(input.type==="club.erase")go("home");
         setMessage(result.message||"");
       }
       return true;

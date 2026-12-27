@@ -64,6 +64,37 @@ function Opportunities({data,common,send,busy}){
   </div>;
 }
 
+function BergamoTornei({periods,today}){
+  const [days,select]=useState(30);
+  const r=periods?.find(item=>item.days===days);
+  if(!r)return null;
+  return <section className="cp-card cp-stack">
+    <div className="cp-between">
+      <div><div className="cp-kicker">Dai link di Bergamo Tornei</div><h3>Risultati BGT</h3></div>
+      <div className="cp-row">{periods.map(p=><button type="button" className={p===r?"active":"secondary"} key={p.days}
+        aria-pressed={p===r} onClick={()=>select(p.days)}>{p.days} giorni</button>)}</div>
+    </div>
+    <p className="cp-muted">Dal {date(r.from)} al {date(today)} · in base al giorno di apertura del link</p>
+    {r.visits||r.bookings?<div className="cp-grid">
+      <div><small>Accessi da BGT</small><div className="cp-big">{r.visits}</div>
+        <p className="cp-muted">Nuovi clienti Tap&amp;Play del centro · {r.newClients}</p></div>
+      <div><small>Prenotazioni confermate</small><div className="cp-big">{r.bookings}</div>
+        <p className="cp-muted">Tempo prenotato · {hours(r.minutes)}</p></div>
+      <div><small>Incassato</small><div className="cp-big">{money(r.received)}</div>
+        <p className="cp-muted">Valore complessivo · {money(r.total)}</p></div>
+      <div><small>Da incassare</small><div className="cp-big">{money(Math.max(0,r.total-r.received))}</div>
+        <p className="cp-muted">Saldo sulle conferme, anche future</p></div>
+    </div>:<p className="cp-note">Ancora nessun accesso registrato da un link BGT nel periodo selezionato.</p>}
+    <details><summary><strong>Come leggere i dati</strong></summary>
+      <p className="cp-muted">Contiamo un accesso al giorno per account che apre un orario disponibile del centro da un link BGT.
+        Escludiamo i profili di gestione del centro e gli amministratori. I dati partono dall’attivazione del conteggio.</p>
+      <p className="cp-muted">La prenotazione deve riguardare proprio quell’orario ed essere confermata entro 45 minuti.
+        Escludiamo disdette, rimborsi e assenze segnalate. Le ore comprendono anche le prenotazioni future.
+        I nuovi clienti sono gli account alla prima prenotazione valida presso questo centro.</p>
+    </details>
+  </section>;
+}
+
 function Summary({report:r,common}){
   return <>
     {r.morning&&<p className="cp-note"><b>All’apertura · ore {r.morning.time}</b> {r.morning.count} prenotazioni per {money(r.morning.value)} e {hours(r.morning.minutes)} ancora libere. Sotto trovi i dati aggiornati.</p>}
@@ -77,6 +108,7 @@ function Summary({report:r,common}){
           <p className="cp-muted">{r.forecast===null?"Servono almeno due giornate confrontabili e uno storico di prenotazioni.":"Media dello stesso giorno nelle ultime "+r.samples+" settimane, corretta per le conferme e la disponibilità residua."}</p></div>
       </div>
     </section>
+    <BergamoTornei periods={r.bgt} today={common.today}/>
     <div className="cp-grid">
       <section className="cp-card cp-stack"><h3>Rendimento per fascia</h3>
         <p className="cp-muted">Ultimi 28 giorni · valore totale e media per ora prenotata</p>

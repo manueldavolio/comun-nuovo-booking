@@ -263,6 +263,14 @@ function payBtn(h,el,a){
     location.assign(r.url);
   }catch(e){h.toast(e.message);el.disabled=false}};
 }
+function sosLink(h,b){
+  if(!h.tap||h.demo||h.guest||h.isolated||!h.u.id||b.userId!==h.u.id||b.status!=="confirmed"||
+    b.date+b.start<=h.today+h.time||b.date>plus(h.today,21)||closure(h.c,b.date)||
+    !field(h,b.resourceId)?.active||!field(h,b.resourceId).sports?.includes(b.sport)||h.c.games?.some(g=>!g.cancelled&&g.bookingId===b.id)||
+    h.c.matches?.some(m=>m.bookingId===b.id))return "";
+  const query=new URLSearchParams({vista:"club",pannello:"stasera",da:"sos",center:h.c.id,partita:b.id});
+  return `<a class="btn" href="/area?${h.esc(query.toString())}">${h.icon("users",18)} Cerca un giocatore</a>`;
+}
 function detail(h,b,just=false){
   if(!b)return;
   const {esc,eur,icon}=h;
@@ -275,6 +283,7 @@ function detail(h,b,just=false){
     ${!cancelled&&b.parts>1&&h.isolated?'<small>Puoi consultare le quote qui. I link per i giocatori sono disponibili nel portale pubblico.</small>':""}
     ${shut&&!cancelled?'<small>Il centro è chiuso in questa data. La prenotazione è rimasta in agenda. Per conferma contatta la struttura.</small>':""}
     ${gameButton(h,b)}
+    ${sosLink(h,b)}
     ${!cancelled&&!shut&&h.c.food?.enabled&&b.date>=h.today?`<button type="button" class="btn primary" id="book-table">${icon("coffee",18)} Prenota un tavolo ${h.c.food.discount?" · −"+h.c.food.discount+"%":""}</button>`:""}
     ${!cancelled&&!shut&&!h.c.games?.some(g=>g.mine&&g.bookingId===b.id)?`<button type="button" id="invite-team" class="btn">${icon("users",18)} Organizza la partita</button>`:""}
     ${!b.paid&&!cancelled&&b.date+b.start>h.today+h.time?`<small>${esc(cancellationText(b,h.ctx.now))}</small><button type="button" class="btn danger" id="cancel-booking">Disdici prenotazione</button>`:""}`);
@@ -307,7 +316,7 @@ export function renderMine(h){
   const waits=c.waitlist.filter(w=>w.userId===u.id&&field(h,w.resourceId)&&['offered','waiting'].includes(w.status));
   const series=c.series.filter(s=>s.userId===u.id&&field(h,s.resourceId));
   return `<section class="mine stack"><div class="spread"><h1>Le mie prenotazioni</h1><button class="btn primary" id="new-me">${icon('plus',17)} Prenota</button></div><div class="tabs"><button class="${!past?"active":""}" id="upcoming">In programma</button><button class="${past?"active":""}" id="past">Storico</button></div>
-    ${items.map(b=>`<div class="card spread">${ticket(h,b)}<strong>${b.status==="cancelled"?(b.lateCancellation?"Disdetta tardiva":"Annullata"):b.paid>=b.total?"Pagata":eur(b.total-b.paid)+" da pagare"}</strong><button class="btn" data-detail="${esc(b.id)}">Dettagli e quote</button></div>`).join("")||'<div class="card muted">Nessuna prenotazione per questo periodo.</div>'}
+    ${items.map(b=>`<div class="card spread">${ticket(h,b)}<strong>${b.status==="cancelled"?(b.lateCancellation?"Disdetta tardiva":"Annullata"):b.paid>=b.total?"Pagata":eur(b.total-b.paid)+" da pagare"}</strong><button class="btn" data-detail="${esc(b.id)}">Dettagli e quote</button>${sosLink(h,b)}</div>`).join("")||'<div class="card muted">Nessuna prenotazione per questo periodo.</div>'}
     ${waits.length?'<h2>Lista di attesa</h2>':''}
     ${waits.map(w=>`<div class="card spread">${ticket(h,w)}${w.status==='offered'?`<button class="btn primary" data-accept="${esc(w.id)}">Conferma entro le ${new Date(w.expiresAt).toLocaleTimeString("it-IT",{hour:'2-digit',minute:'2-digit',timeZone:'Europe/Rome'})}</button>`:"In attesa"}<button class="btn" data-leave="${esc(w.id)}">Esci dalla lista</button></div>`).join("")}
     ${series.length?'<h2>Abbonamenti</h2>':''}
