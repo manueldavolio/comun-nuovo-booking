@@ -40,7 +40,7 @@ function Sheet({title,children,close,busy}){
 }
 function Customer({booking:b}){
   return <>
-    <strong>{b.name}</strong>
+    <strong>{b.name}{b.arrivals?" · ✓ "+b.arrivals:""}</strong>
     {b.phone&&<a href={"tel:"+b.phone.replace(/[^\d+]/g,"")}><Icon name="phone" size={15}/>{b.phone}</a>}
   </>;
 }
@@ -54,7 +54,7 @@ function Agenda({fields,items,inspect}){
         <div className="op-field">{fields.find(f=>f.id===b.resourceId)?.name}{b.sport&&" · "+b.sport}</div>
       </div>
       {real?<>
-        <div className="op-customer"><strong>{b.name}</strong>
+        <div className="op-customer"><strong>{b.name}{b.arrivals?" · ✓ "+b.arrivals:""}</strong>
           {b.hasPhone&&<button type="button" className="op-reveal" onClick={()=>inspect(b)}>Dettagli</button>}
         </div>
         <div className="op-price">
@@ -96,12 +96,12 @@ function Grid({day,fields,items,morning,create,inspect,busy,from,until,starts,zo
               if(bottom<=top)return null;
               const real=isBooking(b), position={top:percent(top-first),height:percent(bottom-top)};
               const payment=real&&due(b)?(b.needsCheck?"Da verificare ":"Da pagare ")+money(due(b)):"Pagato";
-              const label=[f.name,span(b),real?b.name:"Non disponibile",real?payment:""].filter(Boolean).join(" · ");
+              const label=[f.name,span(b),real?b.name:"Non disponibile",real?payment:"",b.arrivals?"Ingressi: "+b.arrivals:""].filter(Boolean).join(" · ");
               return real?<button type="button" key={b.id} className={"op-slot"+(due(b)?"":" op-settled")} title={label} aria-label={label} style={position} onClick={()=>inspect(b)}>
-                <span className="op-range">{span(b)}</span><strong>{b.name}</strong>
+                <span className="op-range">{span(b)}</span><strong>{b.name}{b.arrivals?" · ✓ "+b.arrivals:""}</strong>
                 <span className="op-payment">{b.sport&&<span>{b.sport} · </span>}{money(b.total)}{!due(b)&&" ✓"}</span>
                 {b.paid>0&&due(b)>0&&<span className="op-balance">Restano {money(due(b))}</span>}
-              </button>:<div key={i} style={position} className="op-slot op-block" title={label}><span className="op-range">{span(b)}</span><strong>Blocco</strong></div>;
+              </button>:<div key={i} style={position} className="op-slot op-block" title={label}><span className="op-range">{span(b)}</span><strong>Blocco{b.arrivals?" · ✓ "+b.arrivals:""}</strong></div>;
             })}
           </div>
         </div>;
@@ -189,7 +189,7 @@ function PaymentForm({day,booking:b,busy,run,error,clear}){
     <p className="op-date-title">{dateText(day.date)}</p>
     <div className="op-summary">
       <strong>{day.resources.find(f=>f.id===b.resourceId)?.name} · {b.sport}</strong><span>{span(b)}</span>
-      <div className="op-customer"><strong>{b.name}</strong>
+      <div className="op-customer"><strong>{b.name}{b.arrivals?" · ✓ "+b.arrivals:""}</strong>
         <Contact day={day} booking={b} busy={busy} run={run}/>
       </div>
       <div className="op-row"><span>Prezzo</span><strong>{money(b.total)}</strong></div>
@@ -383,7 +383,7 @@ export default function Operatore({account,centerId}){
   return <div className={grid?"op op-table":"op"}>
     <header><div className="op-wrap op-row">
       {account.desk?<div className="op-logo">{logo}</div>:<a className="op-logo" href="/" aria-label={brand.name+" home"}>{logo}</a>}
-      <nav>{!account.desk&&<a href="/area?vista=centri">Centri</a>}
+      <nav><a href={"/area?vista=servizi&da=banco&pannello=checkin&center="+encodeURIComponent(centerId)}>Check-in</a>{!account.desk&&<a href="/area?vista=centri">Centri</a>}
         <button type="button" onClick={()=>logout().catch(e=>setError(e.message))}><Icon name="logout" size={16}/>Esci</button>
       </nav>
     </div></header>

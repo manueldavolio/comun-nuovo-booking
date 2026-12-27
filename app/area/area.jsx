@@ -10,9 +10,11 @@ import Operatore from "./operatore";
 import {localClub,venueId} from "../../lib/portale/venues.mjs";
 import "./area.css";
 
+const Services=dynamic(()=>import("./services"),{loading:()=> <p role="status">Apro i servizi…</p>});
 const Club=dynamic(()=>import("./club"),{loading:()=> <p role="status">Apro il Club…</p>});
 const styles=["base","admin","games","team","manage","network","onboard","food","studio","finance"];
 export default function Area(){
+  const [services,setServices]=useState(null);
   const [dashboard,setDashboard]=useState(null);
   const [club,setClub]=useState(null);
   const [operator,setOperator]=useState(null);
@@ -31,6 +33,7 @@ export default function Area(){
       setAlerts(null);
       setOperator(null);
       setDashboard(null);
+      setServices(null);
       setClub(null);
       location.reload();
     }
@@ -43,6 +46,11 @@ export default function Area(){
       if(!account||account.mfa)return loginPage();
       const params=new URLSearchParams(location.search);
       const view=params.get("vista");
+      if(view==="servizi"){
+        setServices({account,initial:params.get("pannello"),center:account.desk?localClub:params.get("center"),
+          counter:account.desk||params.get("da")==="banco",office:account.desk||["gestore","banco"].includes(params.get("da"))});
+        return;
+      }
       const staff=["admin","settings","finance","kitchen","assistant","studio","import","staff-profile"].includes(view);
       const personalOperator=account.role!=="admin"&&account.operatorOnly===true;
       const requested=view==="operatore"?params.get("center"):null;
@@ -82,6 +90,7 @@ export default function Area(){
     };
   },[]);
   const banner=alerts?<BookingAlerts key={alerts.uid} {...alerts}/>:null;
+  if(services)return <Services {...services}/>;
   if(club)return <>{banner}<Club account={club}/></>;
   if(operator)return <Operatore {...operator}/>;
   if(dashboard)return <>{banner}<Centri {...dashboard}/></>;

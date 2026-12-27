@@ -1,0 +1,57 @@
+.tpplus{--ink:#07142d;--blue:#174eae;--lime:#c9fa43;--line:#dce4ef;background:#f3f6fb;min-height:100dvh;color:var(--ink);font:450 16px/1.5 TapGeist,Arial,sans-serif;overflow-wrap:anywhere;padding-bottom:64px}
+.tpplus *{box-sizing:border-box;min-width:0}
+.tpplus :is(h1,h2,h3,p,dl,dd){margin:0}
+.tpplus h1{font-size:clamp(1.45rem,3vw,2rem);font-weight:810;letter-spacing:-.04em;line-height:1.16}
+.tpplus :is(h2,h3){font-size:1.18rem;line-height:1.28;letter-spacing:-.02em;font-weight:745}
+.tpplus h2{font-size:1.34rem}
+.tpplus header{color:white;background:var(--ink)}
+.tpplus main,.tpplus header>div{max-width:1120px;padding-inline:24px;margin:auto}
+.tpplus .row{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+.tpplus header>div{min-height:68px;padding-block:10px;font-size:.95rem}
+.tpplus a{text-decoration:none;color:inherit;font-weight:660}
+.tpplus a:hover{text-decoration:underline}
+.tpplus .tpplus-logo{display:flex;align-items:center;gap:6px;margin-right:auto;font-size:1.42rem;font-style:italic;letter-spacing:-.06em;font-weight:900}
+.tpplus button,.tpplus input,.tpplus select,.tpplus textarea{min-height:44px;font:inherit;border-radius:12px;padding:10px 14px;max-width:100%}
+.tpplus button{background:var(--ink);color:white;cursor:pointer;border:1px solid transparent;font-size:.96rem;font-weight:680;line-height:1.3}
+.tpplus button.secondary,.tpplus nav button{border-color:var(--line);background:white;color:var(--ink)}
+.tpplus header button,.tpplus .tpplus-status button{background:#ffffff1a;min-height:36px}
+.tpplus button:not(:disabled):hover{filter:brightness(.93);border-color:#8194b8}
+.tpplus button:disabled{opacity:.55;cursor:default}
+.tpplus :focus-visible{outline:3px solid #3777f3;outline-offset:3px}
+.tpplus :is(input,textarea,select){font-size:16px;width:100%;margin-top:5px;font-weight:470}
+.tpplus :is(input,select){appearance:auto;-webkit-appearance:auto}
+.tpplus input[type=checkbox]{width:20px;height:20px;min-width:20px;min-height:20px;margin:0;padding:0;accent-color:var(--blue)}
+.tpplus label{display:block;font-size:.92rem;font-weight:630;flex:1 1 155px}
+.tpplus label.row{display:grid;grid-template-columns:22px 1fr}
+.tpplus .tpplus-top{justify-content:space-between;margin-block:28px 20px}
+.tpplus small{display:block;color:var(--blue);font-size:.87rem;font-weight:680}
+.tpplus nav{display:flex;flex-wrap:wrap;gap:6px;margin:0 0 24px}
+.tpplus nav button{border-radius:24px}
+.tpplus nav button[aria-current=page]{background:var(--lime);border-color:#b4e23d}
+.tpplus section,.tpplus form,.tpplus article,.tpplus .cards{display:grid;gap:16px;align-content:start}
+.tpplus article{background:#fff;border:1px solid var(--line);border-radius:20px;padding:22px;gap:14px;box-shadow:0 3px 12px #11284c04}
+.tpplus .cards{grid-template-columns:repeat(auto-fit,minmax(min(100%,320px),1fr));align-items:start}
+.tpplus .muted,.tpplus dt{color:#4d5e75;font-size:.94rem}
+.tpplus summary{color:var(--blue);font-weight:680;cursor:pointer;padding:9px 0}
+.tpplus details{border-top:1px solid var(--line)}
+.tpplus details[open]>:not(summary){margin-top:12px}
+.tpplus .tpplus-status{background:#134a40;color:white;display:flex;align-items:center;justify-content:space-between;gap:12px;position:sticky;top:10px;z-index:5;border-radius:14px;padding:12px 16px;margin:0 0 16px;box-shadow:0 3px 14px #06153021}
+.tpplus .tpplus-status[role=alert]{background:#8c2630}
+.tpplus .totals{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:16px}
+.tpplus .totals dd{font-weight:780;font-size:1.45rem;letter-spacing:-.04em}
+.tpplus dl .row,.tpplus .margin{justify-content:space-between;font-variant-numeric:tabular-nums;padding-block:5px}
+.tpplus .margin{display:flex;flex-wrap:wrap;gap:8px;color:#0c5844;background:#e8f7f0;border-radius:10px;padding:12px}
+.tpplus .margin.loss{color:#912332;background:#fff0eb}
+@media(max-width:600px){
+  .tpplus main,.tpplus header>div{padding-inline:14px}
+  .tpplus header>div{font-size:.84rem;min-height:58px}
+  .tpplus .tpplus-logo{font-size:1.15rem}
+  .tpplus header img{width:24px}
+  .tpplus nav button{padding:9px 12px;font-size:.88rem}
+  .tpplus article{padding:16px}
+  .tpplus .tpplus-top{margin:18px 0 14px}
+  .tpplus .row{gap:9px}
+  .tpplus .totals{grid-template-columns:1fr 1fr}
+  .tpplus .totals dd{font-size:1.21rem}
+}
+@media(max-width:380px){.op header nav{flex-wrap:wrap;gap:4px 8px}.op header .op-row{height:auto;min-height:58px;flex-wrap:wrap}}

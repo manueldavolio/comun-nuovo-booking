@@ -368,6 +368,7 @@ function Venue({item,admin,open}){
     </dl>}
     <div className="tc-row tc-controls">
       <a className="tc-button" href={href("admin",id)}><Icon name="calendar"/>Apri agenda</a>
+      <a className="tc-button tc-secondary" href={href("servizi",id)+"&da=gestore"}>{manage?"Corsi, buoni e redditività":"Check-in e buoni"}</a>
       {manage&&<a className="tc-button tc-secondary" href={href("admin",id)+"&pannello=campi"}><Icon name="settings"/>Modifica campi</a>}
       {manage&&<button type="button" className="tc-button tc-secondary" onClick={()=>open("calendar",item)}><Icon name="clock"/>Orari e chiusure</button>}
       {manage&&<a className="tc-button tc-secondary" href={href("import",id)}><Icon name="download"/>Importa CSV</a>}

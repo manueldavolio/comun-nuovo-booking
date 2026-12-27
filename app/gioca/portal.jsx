@@ -232,6 +232,7 @@ export default function Portal({initial,preview}) {
           {!preview&&!account?.desk&&<div className="tp-play-now">
             <a href="/area?vista=club"><Icon name="bolt"/>Tap&amp;Play Club</a>
             <a href="/area?vista=club&pannello=stasera">Stasera gioco</a>
+            <a href="/area?vista=servizi">Corsi e servizi</a>
           </div>}
           {preview&&<div className="tp-play-now"><a href="/gioca/area?vista=stasera"><Icon name="bolt"/>Stasera gioco</a><a href="/gioca/area?vista=lastminute"><Icon name="flame"/>Last Minute</a></div>}
         </div>

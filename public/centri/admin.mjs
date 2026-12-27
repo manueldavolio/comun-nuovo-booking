@@ -296,7 +296,7 @@ const adminPanel = (() => {
       ${periodPicker()}
       ${card('<h3>Da incassare fino al '+short(day)+' · '+eur(sum(unpaid,due))+'</h3>'+(unpaid.map(bookingLine).join('')||empty('Nessuna quota in sospeso.')))}
       ${historical.length?card('<details><summary>Importi storici da verificare · '+historical.length+' prenotazioni</summary><p>I pagamenti effettuati prima del passaggio potrebbero non risultare nello storico.</p>'+historical.map(bookingLine).join('')+'</details>'):''}
-      ${card('<h3>Movimenti del giorno · '+eur(sum(paid,p=>p.amount))+'</h3>'+(paid.map(p=>line(booking(p.bookingId)?.name||'Pagamento',stamp(p.at)+' · '+labels[p.method],eur(p.amount))).join('')||empty('Nessun movimento.')))}
+      ${card('<h3>Movimenti del giorno · '+eur(sum(paid,p=>p.amount))+'</h3>'+(paid.map(p=>line(p.passId?(p.passKind==='gift'?'Vendita gift card':'Vendita carnet'):booking(p.bookingId)?.name||'Pagamento',stamp(p.at)+' · '+labels[p.method],eur(p.amount))).join('')||empty('Nessun movimento.')))}
       ${card('<h3>Chiusure precedenti</h3>'+([...c.closings].reverse().map(x=>line(stamp(x.at)+' · '+x.actor,
         `Contanti ${eur(x.cash)} · Carta ${eur(x.card)} · Online ${eur(x.online)} · Contati ${eur(x.counted)} · ${x.note||''}`,
         badge('Differenza '+eur(x.difference),x.difference?'a-stop':'a-paid'))).join('')||empty('Nessun turno chiuso.')))}`;
@@ -310,7 +310,7 @@ const adminPanel = (() => {
     const all=sorted(live().filter(b=>b.date>=a&&b.date<z&&(!filter||b.resourceId===filter)));
     const real=all.filter(b=>b.status==='confirmed');
     const ids=new Set(c.bookings.filter(b=>!filter||b.resourceId===filter).map(b=>b.id));
-    const paid=sum(c.payments.filter(p=>p.date>=a&&p.date<z&&ids.has(p.bookingId)),p=>p.amount);
+    const paid=sum(c.payments.filter(p=>p.date>=a&&p.date<z&&(ids.has(p.bookingId)||!filter&&p.passId)),p=>p.amount);
     const windows=new Map(arr(days,i=>{const d=plus(a,i);return [d,closed(d)?[]:opening(d)]}));
     const openMinutes=sum([...windows.values()].flat(),duration);
     const inside=b=>sum(windows.get(b.date)||[],w=>Math.max(0,Math.min(min(w.end),min(b.end))-Math.max(min(w.start),min(b.start))));
@@ -410,6 +410,10 @@ const adminPanel = (() => {
     return note(`<strong>${esc(label(b))}</strong> · ${esc(field(b))}<br>${short(b.date)} · ${b.start} – ${b.end} · ${esc(b.sport||'Blocco')}`);
   }
   function showBooking(b) {
+    if(b.courseId&&h.single&&window.courtsAuth?.staff){
+      location.assign('/area?vista=servizi&da=gestore&pannello=courses&center='+encodeURIComponent(c.id));
+      return;
+    }
     const stopped=b.status==='block';
     const items=Object.entries(extras).filter(([k])=>b.extras?.[k]).map(([k,t])=>b.extras[k]+' × '+t);
     const text=[b.phone,b.note,items.join(' · ')].filter(Boolean).map(esc).join('<br>');
