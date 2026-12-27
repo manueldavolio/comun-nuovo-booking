@@ -39,7 +39,7 @@ const staffViews=['admin','studio','finance','kitchen','settings','assistant','i
 const guestMessage="Prenotazioni e notifiche restano visibili su questo dispositivo finché non esci o cancelli i dati del browser.";
 const h={tap,office,isolated,esc,eur,icon,date,run,go,toast,render,modal,close,login,roles,choose,selectCenter,newCenter,logout,
   openAlerts:()=>alertSettings(h),alertSettings:()=>alertSettings(h),
-  bgtVisit,network:a=>api(a),bookOffer:i=>bookOffer(h,i),propose:i=>propose(h,i),publish:(...args)=>publish(h,...args),partners,launchpad:sections,portalUrl,
+  network:a=>api(a),bookOffer:i=>bookOffer(h,i),propose:i=>propose(h,i),publish:(...args)=>publish(h,...args),partners,launchpad:sections,portalUrl,
   overview:async()=>(await api({type:"overview"})).items,
   search:async data=>(await api({...data,type:"search"})).items,
   quote:a=>quote(h.c,h.u,a,h.ctx),slots:a=>slots(h.c,h.u,a,h.ctx),player:{},url:location.pathname};
@@ -166,21 +166,7 @@ async function endSession(){
   stop();
   location.replace(h.staff?adminLogin:guestEntry);
 }
-// Statistics are optional. A failed or slow request must never block booking.
-let bgtProof=null;
-async function bgtVisit(slot){
-  const centerId=selected,signal=controller.signal;
-  try{
-    const r=await fetch("/api/portale/club",{method:"POST",credentials:"same-origin",cache:"no-store",signal,
-      headers:{"Content-Type":"application/json","X-Tap-Profile":window.courtsAuth.profile},
-      body:JSON.stringify({type:"studio.bgtVisit",source:"bgt",centerId,...slot})});
-    if(!r.ok||r.redirected)return;
-    const {proof}=await r.json();
-    if(!signal.aborted&&proof&&selected===centerId)bgtProof=proof;
-  }catch{/* La disponibilità resta utilizzabile. */}
-}
 async function api(action,id=selected){
-  if(tap&&!h.staff&&action.type==="book"&&bgtProof)action={...action,bgtProof};
   if(h.single&&(action.type.startsWith('net.')||['newCenter','invite','accept'].includes(action.type)))throw new Error('Funzione non disponibile per questo centro.');
   const signal=h.single?controller?.signal:undefined;
   const token=tap||h.staff?'':await window.courtsAuth?.token();
@@ -220,7 +206,6 @@ async function run(action){
       return d.result;
     }
     if(["branding","settings","accept"].includes(action.type))centers=(await api({type:"list"})).centers;
-    if(action.type==="book")bgtProof=null;
     hydrate(d);
     if(!["seriesPreview","plan","importPreview","share"].includes(action.type))render();
     return d.result;
@@ -429,7 +414,6 @@ async function init(){
   h.staff=h.single&&window.courtsAuth.staff===true;
   h.url=h.single?guestEntry:location.pathname;
   h.propose=h.single?undefined:i=>propose(h,i);
-  bgtProof=null;
   params=new URLSearchParams(location.search);
   h.pannello=tap?params.get("pannello"):null;
   if(!tap&&"serviceWorker" in navigator){

@@ -27,7 +27,5 @@ export function openTapLink(h,params,root){
   const end=String(Math.floor(finish/60)).padStart(2,"0")+":"+String(finish%60).padStart(2,"0");
   if(!scheduled(h.c,date,start,end))return invalid();
   if(!h.slots({resourceId,date,minutes}).includes(start))return h.toast("Questo orario non è più libero. Scegli un altro turno.");
-  const slot={date,start,end,sport,resourceId};
-  h.bookOffer({...slot,available:true});
-  if(h.tap&&one("fonte")==="bgt"&&one("center")===h.c.id)h.bgtVisit?.(slot);
+  h.bookOffer({date,start,end,sport,resourceId,available:true});
 }

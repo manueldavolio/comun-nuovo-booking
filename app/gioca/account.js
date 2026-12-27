@@ -63,7 +63,7 @@ export async function logout(){
 function destination(path){
   const from=new URLSearchParams(location.search);
   const target=new URL(path,location.origin);
-  for(const key of ["vista","sicurezza","centro","orari","pannello","da","fonte","campo","sport","data","ora","durata","center","partita","quota","iniziativa"]){
+  for(const key of ["vista","sicurezza","centro","orari","pannello","da","campo","sport","data","ora","durata","center","partita","quota","iniziativa"]){
     if(from.getAll(key).length===1)target.searchParams.set(key,from.get(key));
   }
   return target;
