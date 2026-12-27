@@ -302,7 +302,7 @@ function singleControls(){
     const venue=esc(current.name);
     row.innerHTML=`${!h.staff&&centers.length>1?`<button type="button" class="tap-location">${venue} ${icon('chevronDown',16)}</button>`:`<strong>${venue}</strong>`}
       <a href="/area?vista=servizi&amp;center=${encodeURIComponent(current.id)}${h.staff?'&amp;da=gestore':''}">${h.staff?'Servizi e incassi':'Corsi e buoni'}</a>
-      <a href="/area?vista=servizi&amp;pannello=checkin&amp;center=${encodeURIComponent(current.id)}${h.staff?'&amp;da=gestore':''}">Check-in QR</a>
+      <a href="/area?vista=servizi&amp;pannello=checkin&amp;center=${encodeURIComponent(current.id)}${h.staff?'&amp;da=gestore':''}">Ingresso e QR</a>
       <a href="/area?vista=centri">${icon('brief',16)} ${label}</a>
       ${h.staff?'<a href="/area?vista=mine">Giocatore</a>':''}`;
     const chooseVenue=row.querySelector('button');

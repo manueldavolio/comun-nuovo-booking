@@ -8,7 +8,7 @@ import Passes from "./passes";
 import Profit from "./profit";
 import "./services.css";
 
-const titles={courses:"Corsi e istruttori",checkin:"Check-in QR",passes:"Gift card e carnet",reviews:"Recensioni",profit:"Redditività"};
+const titles={courses:"Corsi e istruttori",checkin:"Ingresso e QR",passes:"Gift card e carnet",reviews:"Recensioni",profit:"Redditività"};
 async function request(account,params,signal){
   let response;
   try{
@@ -27,6 +27,11 @@ export default function Services({account,initial,center,office,counter}){
   const [tab,setTab]=useState(initial),[error,setError]=useState(""),[notice,setNotice]=useState("");
   const [busy,setBusy]=useState(true),[locked,setLocked]=useState(false);
   const pending=useRef(null),dead=useRef(false);
+  const [pinSession,clearPin]=useState(0);
+  // PIN responses never enter the regular agenda state, messages or URL.
+  function reveal(bookingId,signal){
+    return request(account,{office:false,centerId:data.id,action:{type:"entrance.reveal",bookingId}},signal);
+  }
   const back=counter?"/area?vista=operatore&center="+encodeURIComponent(center||""):office?"/area?vista=centri":"/area?vista=mine";
   function address(id,key){
     const params=new URLSearchParams({vista:"servizi",center:id,pannello:key});
@@ -93,13 +98,13 @@ export default function Services({account,initial,center,office,counter}){
     <header><div className="row">
       <a className="tpplus-logo" href={account.desk?back:"/"}><img src="/portale/simbolo.svg" alt="" width="31"/>Tap&amp;Play</a>
       <a href={back}>{counter?"Agenda":office?"I miei centri":"Prenotazioni"}</a>
-      <button onClick={()=>logout().catch(()=>setError("Verifica la connessione per uscire."))}>Esci</button>
+      <button onClick={()=>{clearPin(n=>n+1);logout().catch(()=>setError("Verifica la connessione per uscire."))}}>Esci</button>
     </div></header>
     <main aria-busy={busy}>
       <div className="row tpplus-top">
         <div><small>{office?(data?.desk?"Banco":"Gestione centro"):"Servizi del centro"}</small>
           {centers.length>1?<select disabled={busy} aria-label="Centro" value={data?.id||""}
-            onChange={e=>location.assign(address(e.target.value,current))}>
+            onChange={e=>{clearPin(n=>n+1);location.assign(address(e.target.value,current))}}>
             {!data&&<option value="">Scegli un centro</option>}
             {centers.map(c=><option key={c.id} value={c.id}>{c.name} · {c.city}</option>)}
           </select>:<h1>{data?.name||"Tap&Play"}</h1>}</div>
@@ -114,7 +119,7 @@ export default function Services({account,initial,center,office,counter}){
       {!data&&busy&&<p role="status">Apro i servizi…</p>}
       {data&&<section aria-label={titles[current]}>
         {current==="courses"?<Courses {...props}/>:current==="passes"?<Passes key={data.id} {...props}/>:
-          current==="profit"?<Profit {...props}/>:<Visits key={current} {...props} tab={current}/>}
+          current==="profit"?<Profit {...props}/>:<Visits key={[current,data.id,account.id,pinSession].join("/")} {...props} tab={current} reveal={reveal}/>}
       </section>}
     </main>
   </div>;

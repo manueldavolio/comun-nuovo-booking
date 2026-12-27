@@ -55,3 +55,8 @@
   .tpplus .totals dd{font-size:1.21rem}
 }
 @media(max-width:380px){.op header nav{flex-wrap:wrap;gap:4px 8px}.op header .op-row{height:auto;min-height:58px;flex-wrap:wrap}}
+.tpplus .tpplus-entrance,.tpplus .tpplus-secret{display:grid;gap:10px}
+.tpplus .tpplus-entrance{padding:14px;border:1px solid #d6e2fc;background:#f4f8ff;border-radius:14px}
+.tpplus .tpplus-entrance [role=alert]{color:#8c2630}
+.tpplus .tpplus-secret>strong{text-align:center;font:700 clamp(1.15rem,6vw,1.8rem)/1.35 ui-monospace,monospace;letter-spacing:.08em;color:var(--blue);overflow-wrap:anywhere}
+@media print{.tpplus .tpplus-secret{display:none!important}}

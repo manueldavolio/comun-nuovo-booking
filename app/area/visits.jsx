@@ -110,12 +110,80 @@ function Desk({visits,run,busy}){
   </>;
 }
 
-function Ticket({item,busy,run}){
+const timestamp=iso=>new Date(iso).toLocaleString("it-IT",{
+  timeZone:"Europe/Rome",day:"2-digit",month:"2-digit",hour:"2-digit",minute:"2-digit"
+});
+
+function EntrancePin({item,reveal}){
+  const {from,until,available}=item.entrance;
+  const [value,setValue]=useState(""), [loading,setLoading]=useState(false), [error,setError]=useState("");
+  const ref=useRef(null);
+  function close(){
+    const job=ref.current;
+    ref.current=null;
+    if(job){job.controller.abort();clearTimeout(job.timer)}
+    setValue("");setLoading(false);setError("");
+  }
+  useEffect(()=>{
+    function sessionChanged(event){if(event.key==="tap-session-changed")close()}
+    function visibility(){if(document.hidden)close()}
+    document.addEventListener("visibilitychange",visibility);
+    window.addEventListener("storage",sessionChanged);
+    window.addEventListener("pagehide",close);
+    window.addEventListener("beforeprint",close);
+    return ()=>{
+      document.removeEventListener("visibilitychange",visibility);
+      window.removeEventListener("storage",sessionChanged);
+      window.removeEventListener("pagehide",close);
+      window.removeEventListener("beforeprint",close);
+      const job=ref.current;
+      if(job){job.controller.abort();clearTimeout(job.timer)}
+      ref.current=null;
+    };
+  },[]);
+  async function show(){
+    if(!available||document.hidden||ref.current)return;
+    const job={controller:new AbortController()};
+    ref.current=job;
+    setError("");setLoading(true);
+    job.timer=setTimeout(()=>{
+      if(job!==ref.current)return;
+      close();setError("La richiesta è scaduta. Riprova.");
+    },12000);
+    try{
+      const answer=await reveal(item.bookingId,job.controller.signal);
+      if(ref.current!==job||document.hidden)return;
+      const delay=Math.min(30000,Math.min(Date.parse(until),Date.parse(answer.until))-Date.now());
+      if(!(delay>0)||typeof answer.pin!=="string"||!answer.pin.length)throw Error();
+      clearTimeout(job.timer);
+      job.timer=setTimeout(close,delay);
+      setValue(answer.pin);setLoading(false);
+    }catch{
+      if(job!==ref.current)return;
+      close();setError("PIN non disponibile. Aggiorna la prenotazione o contatta il centro.");
+    }
+  }
+  return <div className="tpplus-entrance">
+    <strong>PIN d’ingresso</strong>
+    <p className="muted">Visibile nell’app dal {timestamp(from)} al {timestamp(until)} (ora italiana). L’apertura del varco è gestita dal centro.</p>
+    {value?<div className="tpplus-secret">
+      <strong translate="no" dir="ltr">{value}</strong>
+      <button type="button" className="secondary" onClick={close}>Nascondi subito</button>
+      <p className="muted">Il PIN si nasconde entro 30 secondi. Non condividerlo.</p>
+    </div>:available?<button type="button" onClick={show} disabled={loading}>{loading?"Recupero PIN…":"Mostra PIN d’ingresso"}</button>:
+      <p className="muted">Durante la fascia indicata premi Aggiorna per vedere il pulsante.</p>}
+    {error&&<p role="alert">{error}</p>}
+  </div>;
+}
+
+function Ticket({item,busy,run,reveal}){
   const path=item.code?visitQR(item.code).map((row,y)=>row.map((dark,x)=>
     dark?"M"+x+" "+y+"h1v1h-1z":"").join("")).join(""):"";
   return <article>
     <Slot item={item}/>
-    {item.checkedAt?<p><strong>Ingresso verificato alle {hour(item.checkedAt)}</strong></p>:
+    {item.entrance&&!busy&&<EntrancePin key={[item.bookingId,item.entrance.from,item.entrance.until].join("/")} item={item} reveal={reveal}/>}
+    {item.entrance&&!item.ended&&<strong>Check-in di presenza</strong>}
+    {!item.ended&&(item.checkedAt?<p><strong>Presenza verificata alle {hour(item.checkedAt)}</strong></p>:
       !item.active?<p className="muted">Il QR sarà disponibile da un’ora prima dell’inizio. Premi Aggiorna quando arrivi.</p>:
       item.code?<div style={{textAlign:"center"}}>
         <svg role="img" aria-label="Codice QR per il banco del centro" width="232" height="232" style={{maxWidth:"100%",height:"auto"}}
@@ -124,7 +192,7 @@ function Ticket({item,busy,run}){
         </svg>
         <div style={{fontFamily:"monospace",fontSize:"1.15em",letterSpacing:"0.02em"}}>{item.code.match(/.{4}/g).join(" ")}</div>
         <p className="muted">Mostra il codice al banco entro le {item.end}. Poi premi Aggiorna per vedere la conferma.</p>
-      </div>:<button type="button" disabled={busy} onClick={()=>run({type:"visit.issue",bookingId:item.bookingId})}>Mostra il mio QR</button>}
+      </div>:<button type="button" disabled={busy} onClick={()=>run({type:"visit.issue",bookingId:item.bookingId})}>Mostra QR di presenza</button>)}
   </article>;
 }
 
@@ -147,7 +215,7 @@ function Review({item,run,busy}){
     </form>
   </article>;
 }
-export default function Visits({data,run,busy,tab}){
+export default function Visits({data,run,busy,tab,reveal}){
   const {visits,manager,staff,desk}=data;
   if(!visits.enabled)return <article>Check-in e valutazioni saranno disponibili dopo l’apertura del centro.</article>;
   if(tab==="reviews")return <>
@@ -167,8 +235,13 @@ export default function Visits({data,run,busy,tab}){
     {(staff||desk||manager)&&<Desk {...{visits,run,busy}}/>}
     {!desk&&<>
       <h2>I miei ingressi</h2>
+      {visits.entranceMode==="free"?
+        <p className="muted">Ingresso libero. Il QR è facoltativo e serve per registrare la presenza al banco.</p>:
+        visits.entranceMode==="pin"?
+        <p className="muted">Solo chi ha prenotato può vedere il PIN d’ingresso. Il QR serve separatamente per registrare la presenza al banco.</p>:
+        <p className="muted">Mostra il QR al banco per registrare la presenza.</p>}
       {visits.mine.length===0?<article>Non hai attività in programma in questo centro.</article>:
-        <div className="cards">{visits.mine.map(item=><Ticket key={item.bookingId} {...{item,run,busy}}/>)}</div>}
+        <div className="cards">{visits.mine.map(item=><Ticket key={item.bookingId} {...{item,run,busy,reveal}}/>)}</div>}
     </>}
   </>;
 }

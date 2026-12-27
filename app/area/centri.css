@@ -197,3 +197,9 @@ body:has(.tc-panel[open]){overflow:hidden}
  .tc .tc-shift select{padding-inline:3px}
  .tc-week-day .tc-row{gap:0 9px}
 }
+
+.tc-entrance .tc-row{flex-wrap:wrap;gap:4px 20px}
+.tc .tc-entrance .tc-entry-check{display:flex;align-items:flex-start;gap:10px;cursor:pointer;min-height:42px}
+.tc .tc-entrance .tc-entry-check input{appearance:auto;accent-color:var(--blue);flex:0 0 20px;width:20px;min-height:20px;height:20px;padding:0;margin:0}
+.tc .tc-entry-check:has(input:disabled){color:var(--muted);cursor:default}
+@media(max-width:480px){.tc .tc-entrance .tc-pair{grid-template-columns:1fr}}

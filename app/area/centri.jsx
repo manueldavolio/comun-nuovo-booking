@@ -7,10 +7,11 @@ import {icons} from "../../public/centri/icons.mjs";
 import Calendar,{initialCalendar,calendarPayload} from "./orari";
 import "./centri.css";
 import Security from "./sicurezza";
+import Entrance,{initialEntrance,entrancePayload} from "./entrance";
 
 const roles={owner:"Titolare",manager:"Responsabile",staff:"Staff",operator:"Operatore",admin:"Super Admin",player:"Giocatore"};
 const states={pending:"In verifica",approved:"Approvato",rejected:"Da correggere",suspended:"Sospeso"};
-const actions={approved:"Approva",rejected:"Rifiuta",suspended:"Sospendi",resubmit:"Invia di nuovo",commission:"Modifica commissione",operators:"Operatori",calendar:"Orari e chiusure"};
+const actions={entrance:"Accesso al centro",approved:"Approva",rejected:"Rifiuta",suspended:"Sospendi",resubmit:"Invia di nuovo",commission:"Modifica commissione",operators:"Operatori",calendar:"Orari e chiusure"};
 const sports=["Calcetto","Calcio a 7","Calcio","Padel","Tennis","Pickleball","Basket","Pallavolo","Beach volley","Badminton"];
 const currency=new Intl.NumberFormat("it-IT",{style:"currency",currency:"EUR",minimumFractionDigits:0});
 const money=n=>currency.format((n??0)/100);
@@ -166,6 +167,7 @@ function ActionDialog({action,close,save,reload}){
   const reason=type==="rejected"||type==="suspended";
   const operators=type==="operators";
   const [hoursStep,setHoursStep]=useState(false);
+  const [entrance,setEntrance]=useState(()=>initialEntrance(item));
   const [calendar,setCalendar]=useState(()=>initialCalendar(item));
   const [review,setReview]=useState(null);
   const editing=type==="calendar"||hoursStep;
@@ -242,6 +244,7 @@ function ActionDialog({action,close,save,reload}){
         setBusy(false);lock.current=false;
         return;
       }
+      if(creating||type==="entrance")payload.entrance=entrancePayload(item,entrance,form);
       if(editing){
         Object.assign(payload,calendarPayload(calendar));
         if(review)payload.reviewedCount=review.review;
@@ -258,7 +261,7 @@ function ActionDialog({action,close,save,reload}){
       }else if(commission){
         payload.commissionBps=scaled(form.get("rate"),100);
         if(payload.commissionBps===null)throw Error("Inserisci una percentuale tra 0 e 100, con al massimo due decimali.");
-      }else if(!creating&&type!=="resubmit"){
+      }else if(!creating&&type!=="resubmit"&&type!=="entrance"){
         payload.reason=String(form.get("reason")||"").trim();
         if(reason&&!payload.reason)throw Error("Specifica il motivo per il gestore.");
       }
@@ -293,7 +296,7 @@ function ActionDialog({action,close,save,reload}){
           <code ref={secret} dir="ltr"/>
           <button type="button" onClick={copy} className="tc-button" aria-live="polite">{copied?"Password copiata":"Copia password"}</button>
         </div>}
-        {revealed?null:operators?<Operators item={item} selected={selected} select={select} deskAction={deskAction} onDesk={onDesk}/>:creating||editing?<>{creating?<div className="tc-stack" style={{display:hoursStep?"none":"flex"}}><Fields fields={fields} onChange={setFields}/></div>:<strong>{item.name}</strong>}
+        {revealed?null:type==="entrance"?<Entrance item={item} value={entrance} change={setEntrance}/>:operators?<Operators item={item} selected={selected} select={select} deskAction={deskAction} onDesk={onDesk}/>:creating||editing?<>{creating?<div className="tc-stack" style={{display:hoursStep?"none":"flex"}}><Fields fields={fields} onChange={setFields}/><Entrance value={entrance} change={setEntrance}/></div>:<strong>{item.name}</strong>}
           {editing&&<Calendar item={item} value={calendar} change={next=>{setCalendar(next);setReview(null);setError("")}}/>}
           {creating&&editing&&<p>Appena registrato il centro potrai importare da Playtomic o da un altro gestionale con un file CSV.</p>}</>:<>
           <div><h3>{item.name}</h3><p>{item.address} · {item.city}</p></div>
@@ -308,7 +311,7 @@ function ActionDialog({action,close,save,reload}){
         <div className="tc-row">
           <button type="button" className="tc-button tc-secondary" disabled={busy} onClick={hoursStep?()=>showHours(false):!revealed&&(selected||deskAction)?()=>select(null):dismiss}>{hoursStep?"Indietro":revealed?"Fine":"Annulla"}</button>
           {!revealed&&<button type="submit" className={"tc-button"+(reason||selected||deskAction==="desk.disable"?" tc-danger":"")} disabled={busy}>
-            {busy?"Invio…":deskAction==="desk.rotate"?"Conferma rigenerazione":deskAction==="desk.disable"?"Conferma disattivazione":selected?"Conferma revoca":operators?"Aggiungi operatore":creating?hoursStep?"Registra centro":"Continua":type==="calendar"?review?"Conferma orari":"Salva orari":commission?"Conferma percentuale":type==="resubmit"?actions[type]:"Conferma"}
+            {busy?"Invio…":type==="entrance"?entrance.enabled?"Salva e attiva PIN":"Salva accesso":deskAction==="desk.rotate"?"Conferma rigenerazione":deskAction==="desk.disable"?"Conferma disattivazione":selected?"Conferma revoca":operators?"Aggiungi operatore":creating?hoursStep?"Registra centro":"Continua":type==="calendar"?review?"Conferma orari":"Salva orari":commission?"Conferma percentuale":type==="resubmit"?actions[type]:"Conferma"}
           </button>}
         </div>
       </div>
@@ -371,6 +374,7 @@ function Venue({item,admin,open}){
       <a className="tc-button tc-secondary" href={href("servizi",id)+"&da=gestore"}>{manage?"Corsi, buoni e redditività":"Check-in e buoni"}</a>
       {manage&&<a className="tc-button tc-secondary" href={href("admin",id)+"&pannello=campi"}><Icon name="settings"/>Modifica campi</a>}
       {manage&&<button type="button" className="tc-button tc-secondary" onClick={()=>open("calendar",item)}><Icon name="clock"/>Orari e chiusure</button>}
+      {manage&&<button type="button" className="tc-button tc-secondary" onClick={()=>open("entrance",item)}><Icon name="shield"/>Accesso al centro</button>}
       {manage&&<a className="tc-button tc-secondary" href={href("import",id)}><Icon name="download"/>Importa CSV</a>}
     </div>
     {manage&&<div className="tc-row tc-controls">
@@ -458,6 +462,7 @@ function Directory({account,initialNew}){
     close();
     change("centers");
     const messages={
+      entrance:payload.entrance?.enabled?"Accesso aggiornato. PIN attivo.":"Impostazioni di accesso salvate.",
       calendar:"Orari e chiusure aggiornati.",
       "desk.disable":"Account del bar disattivato.",
       "operator.add":response.invited?"Invito creato. Avvisa il dipendente di accettarlo su Tap&Play da Accesso gestore entro 7 giorni.":"Operatore aggiunto. Ricordagli di usare la stessa email per accedere.",

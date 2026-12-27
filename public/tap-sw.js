@@ -42,9 +42,10 @@ self.addEventListener("push",event=>event.waitUntil((async()=>{
   const hash=await crypto.subtle.digest("SHA-256",new TextEncoder().encode(sub.endpoint));
   if(Array.from(new Uint8Array(hash),n=>n.toString(16).padStart(2,"0")).join("")!==item.device)return;
   const club=item.kind==="games"&&["club","club-studio"].includes(item.view);
-  const body=club?(item.view==="club"?"Apri Stasera per vedere le novità del Club.":"Ci sono offerte last minute nel Club."):item.kind==="security"?"Apri la sezione Sicurezza di Tap&Play.":item.kind==="test"?"Gli avvisi su questo dispositivo funzionano.":item.kind==="games"?"Ci sono partite aperte nella tua zona.":
+  const entrance=item.kind==="personal"&&item.view==="entrance";
+  const body=entrance?"Trovi gli orari di accesso nella tua prenotazione":club?(item.view==="club"?"Apri Stasera per vedere le novità del Club.":"Ci sono offerte last minute nel Club."):item.kind==="security"?"Apri la sezione Sicurezza di Tap&Play.":item.kind==="test"?"Gli avvisi su questo dispositivo funzionano.":item.kind==="games"?"Ci sono partite aperte nella tua zona.":
     item.kind==="staff"?"Hai un aggiornamento dal centro sportivo.":"Hai un nuovo avviso su Tap&Play.";
-  const view=club?item.view:["mine","admin","games","board"].includes(item.view)?item.view:"mine";
+  const view=entrance||club?item.view:["mine","admin","games","board"].includes(item.view)?item.view:"mine";
   await self.registration.showNotification("Tap&Play",{body,tag:item.tag,icon:"/gioca/icon-192.png",
     data:{view,center:item.center,security:item.kind==="security"}});
 })()));
@@ -59,7 +60,9 @@ self.addEventListener("notificationclick",event=>{
     event.waitUntil(self.clients.openWindow(url.href));
     return;
   }
-  if(["mine","admin","games","board"].includes(view))url.searchParams.set("vista",view);
+  if(view==="entrance")url.searchParams.set("vista","servizi");
+  else if(["mine","admin","games","board"].includes(view))url.searchParams.set("vista",view);
   if(/^(?:comun-nuovo|tp-venue-[a-f0-9-]{36})$/i.test(center))url.searchParams.set("center",center);
+  if(view==="entrance")url.searchParams.set("pannello","checkin");
   event.waitUntil(self.clients.openWindow(url.href));
 });
