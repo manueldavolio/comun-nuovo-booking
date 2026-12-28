@@ -126,14 +126,14 @@ export async function alertSettings(h){
   syncAlerts(h);
   const s=live,e=h.esc;
   const loading=h.modal('Preferenze notifiche','<p role="status">Carico le tue preferenze…</p>');
-  let data;s.loading=true;
-  try{data=await refresh(s)}
+  let data,centers;s.loading=true;
+  try{[data,centers]=await Promise.all([refresh(s),h.alertCenters?h.alertCenters():h.centers])}
   catch(error){if(loading.isConnected)loading.querySelector('p').textContent=error.message;return}
   finally{s.loading=false}
-  if(!loading.isConnected||!data)return;
-  const p=data.prefs,cities=unique([...h.centers.map(c=>c.city),...p.cities]);
-  const sports=unique([...h.centers.flatMap(c=>c.sports||[]),p.sport]);
-  const staff=h.centers.some(c=>['owner','manager','staff'].includes(c.role));
+  if(!loading.isConnected||!active(s)||!data)return;
+  const p=data.prefs,cities=unique([...centers.map(c=>c.city),...p.cities]);
+  const sports=unique([...centers.flatMap(c=>c.sports||[]),p.sport]);
+  const staff=centers.some(c=>['owner','manager','staff'].includes(c.role));
   const tick=(key,title,desc)=>`<div><label class="tick"><input type="checkbox" name="${key}" ${p[key]?'checked':''}>${title}</label><small>${desc}</small></div>`;
   let push,device=devices(s),allowed=system()&&Notification.permission!=='denied';
   if(h.tap){

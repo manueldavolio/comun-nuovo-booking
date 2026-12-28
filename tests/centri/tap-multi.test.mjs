@@ -76,6 +76,29 @@ function fixture(){
   return {store,read,notices,others,userCalls,request,apply,decision,approved,play,manage,book,catalog};
 }
 
+test("Apertura diretta dell'agenda · legge la sola sede autorizzata e ricontrolla i permessi a ogni accesso",async()=>{
+  const {store,read,apply,manage,play}=fixture();
+  const id=await apply("Sede privata");
+  const before=read(id),calls=[];
+  store.all=async()=>assert.fail("Elenco non necessario per l'apertura diretta");
+  store.load=async key=>{calls.push(key);return read(key)};
+  const res=await manage(owner,id);
+  assert.equal(res.headers.get("cache-control"),"private, no-store");
+  const result=await ok(res);
+  assert.equal(result.center.id,id);
+  assert.equal(result.u.role,"owner");
+  assert.equal(result.revision,before.revision);
+  assert.deepEqual(calls,[id]);
+  await denied(manage(alice,id,{type:"get",...forged},forged));
+  await denied(play(owner,id));
+  assert.deepEqual(read(id),before);
+  const revoked=read(id).data;
+  revoked.members=[];
+  assert.ok(await store.save(revoked,before.revision));
+  await denied(manage(owner,id));
+  assert.deepEqual(calls,[id,id,id,id]);
+});
+
 test("La candidatura crea una sede privata del richiedente, senza modificare Comun Nuovo",async()=>{
   const {request,read,play,manage,decision,catalog}=fixture();
   const before=read(cn);

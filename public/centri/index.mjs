@@ -432,14 +432,25 @@ async function init(){
         stop();location.replace(h.staff?adminLogin:guestEntry);
       },{signal});
     }
-    const d=await api({type:"list"});centers=d.centers;state=d;Object.assign(h,{u:d.auth,today:d.today,demo:d.demo,director:d.director});
-    if(!centers.length){
+    const explicit=tap&&params.has("center");
+    const direct=explicit&&h.staff;
+    if(explicit&&(params.getAll("center").length!==1||!params.get("center")))
+      throw Error("Centro non disponibile per questo account. Torna al portale per scegliere una sede.");
+    // The manage/get endpoint checks the session and the role on the requested
+    // venue itself. Staff only need the full list when choosing alert filters.
+    h.alertCenters=direct?async()=>(await api({type:"list"})).centers:null;
+    const d=direct?null:await api({type:"list"});
+    centers=d?d.centers:[];
+    if(d){
+      state=d;
+      Object.assign(h,{u:d.auth,today:d.today,demo:d.demo,director:d.director});
+    }
+    if(!direct&&!centers.length){
       if(h.single)throw Error('Il calendario del centro non è disponibile. Riprova tra poco.');
       root.innerHTML=`<main class="ca-main stack"><h1>Campi Aperti</h1>${office?'<section class="card stack"><b>Gestione privata</b><p>Crea il tuo primo centro operativo. L’archivio parte vuoto ed è indipendente dalle prenotazioni di Comun Nuovo e dai dati di prova.</p><p>Puoi trasferire i movimenti in Gestiamola e proporre offerte a BGT con conferma separata.</p><a href="/">Torna alla prova</a></section>':'<p>Non ci sono ancora centri pubblicati.</p>'}<button class="btn primary" id="create">${d.auth.id?"Registra il primo centro":"Accedi o registrati"}</button><button class="btn" id="supply">Proponi un’offerta come fornitore</button></main>`;
       $("#create").onclick=newCenter;$("#supply").onclick=()=>pitch(h);return;
     }
-    const explicit=tap&&params.has("center");
-    if(explicit&&(params.getAll("center").length!==1||!centers.some(c=>c.id===params.get("center"))))
+    if(explicit&&!direct&&!centers.some(c=>c.id===params.get("center")))
       throw Error("Centro non disponibile per questo account. Torna al portale per scegliere una sede.");
     const wanted=explicit?params.get("center"):h.single?centers[0].id:params.get("center")||(d.demo&&params.get('prova')?params.get('prova')+'-'+d.auth.id:localStorage.getItem(venueKey));
     const vista=tap&&h.staff&&params.get("vista")==="staff-profile"?"account":params.get("vista");
@@ -463,11 +474,19 @@ async function init(){
       await openShare(h,code);
     }else if(fromPortal&&!signal.aborted&&selected===wanted)openTapLink(h,params,root);
     if(signal.aborted)return;
-    interval=setInterval(()=>reload().catch(()=>{}),30000);
-    window.addEventListener("focus",()=>reload().catch(()=>{}),{signal});
+    let refreshing=false;
+    const refresh=async()=>{
+      if(refreshing)return;
+      refreshing=true;
+      try{await reload()}catch{}finally{refreshing=false}
+    };
+    interval=setInterval(refresh,30000);
+    window.addEventListener("focus",refresh,{signal});
     if(h.staff)document.addEventListener('visibilitychange',()=>{
       // The OS may resume a suspended app in a form that skips normal agenda refreshes.
-      if(!document.hidden)void api({type:"list"}).catch(()=>{});
+      if(document.hidden)return;
+      if(direct&&tab==="admin"&&!busy&&!$("dialog[open]"))void refresh();
+      else void api({type:"list"}).catch(()=>{});
     },{signal});
     
   }catch(e){
@@ -491,4 +510,5 @@ function stop(){
 window.addEventListener("start-centri",init);
 window.addEventListener("stop-centri",stop);
 window.addEventListener('pagehide',()=>{if(h.single&&root?.isConnected)stop()});
-window.addEventListener('pageshow',event=>{if(event.persisted&&window.courtsAuth?.single)init()});
+// Tap&Play already rechecks the full session on a restored page in Area.
+window.addEventListener('pageshow',event=>{if(!tap&&event.persisted&&window.courtsAuth?.single)init()});

@@ -20,9 +20,29 @@ export default function Area(){
   const [operator,setOperator]=useState(null);
   const [alerts,setAlerts]=useState(null);
   const [failed,setFailed]=useState(false);
+  const [opening,setOpening]=useState("");
+  const [slow,setSlow]=useState(false);
   useEffect(()=>{
     let active=true;
     const tag=document.createElement("script");
+    const params=new URLSearchParams(location.search);
+    const view=params.get("vista");
+    const staff=["admin","settings","finance","kitchen","assistant","studio","import","staff-profile"].includes(view);
+    // Load only public code in parallel. No private request before session and MFA.
+    let loading;
+    function loadCalendar(){
+      if(!loading)loading=new Promise(resolve=>{
+        tag.type="module";
+        tag.src="/centri/index.mjs";
+        tag.onload=()=>resolve(true);
+        tag.onerror=()=>resolve(false);
+        document.head.appendChild(tag);
+      });
+      return loading;
+    }
+    const delayed=setTimeout(()=>{
+      if(active&&document.querySelector("#courts .tap-opening"))setSlow(true);
+    },8000);
     function reset(){
       window.dispatchEvent(new Event("stop-centri"));
       delete window.courtsAuth;
@@ -41,17 +61,16 @@ export default function Area(){
     function onShow(e){if(e.persisted)reload()}
     window.addEventListener("pageshow",onShow);
     window.addEventListener("storage",onStorage);
-    session().then(account=>{
+    const checking=session();
+    if(staff&&venueId(params.get("center"))&&params.get("centro")!=="nuovo")loadCalendar();
+    checking.then(async account=>{
       if(!active)return;
       if(!account||account.mfa)return loginPage();
-      const params=new URLSearchParams(location.search);
-      const view=params.get("vista");
       if(view==="servizi"){
         setServices({account,initial:params.get("pannello"),center:account.desk?localClub:params.get("center"),
           counter:account.desk||params.get("da")==="banco",office:account.desk||["gestore","banco"].includes(params.get("da"))});
         return;
       }
-      const staff=["admin","settings","finance","kitchen","assistant","studio","import","staff-profile"].includes(view);
       const personalOperator=account.role!=="admin"&&account.operatorOnly===true;
       const requested=view==="operatore"?params.get("center"):null;
       const centerId=account.desk?localClub:requested||account.operatorCenter;
@@ -73,15 +92,16 @@ export default function Area(){
         setDashboard({account,initialNew});
         return;
       }
+      setOpening(staff&&view==="admin"?"Carico il calendario…":"Carico la tua area…");
+      const loaded=await loadCalendar();
+      if(!active)return;
+      if(!loaded){setFailed(true);return}
       window.courtsAuth={single:true,staff,profile:account.id,managed:account.managed,director:account.role==="admin",logout,loginPage};
-      tag.type="module";
-      tag.src="/centri/index.mjs";
-      tag.onload=()=>window.dispatchEvent(new Event("start-centri"));
-      tag.onerror=()=>setFailed(true);
-      document.head.appendChild(tag);
+      window.dispatchEvent(new Event("start-centri"));
     }).catch(()=>{if(active)setFailed(true)});
     return ()=>{
       active=false;
+      clearTimeout(delayed);
       window.removeEventListener("pageshow",onShow);
       window.removeEventListener("storage",onStorage);
       tag.onload=tag.onerror=null;
@@ -98,10 +118,19 @@ export default function Area(){
     {banner}
     {styles.map(style=><link key={style} rel="stylesheet" href={"/centri/"+style+".css"}/>)}
     <div id="courts" data-single="" data-tap="">
-      <main className="tap-opening" role="status">
-        <a href="/"><img src="/portale/simbolo.svg" width="38" alt=""/>Tap&amp;Play</a>
-        {failed?<><p>Non riesco ad aprire la tua area. Controlla la connessione.</p>
-          <button type="button" onClick={()=>location.reload()}>Riprova</button></>:<p>Verifica dell’accesso…</p>}
+      <main className="tap-opening">
+        <header><a href="/"><img src="/portale/simbolo.svg" width="32" alt=""/>Tap&amp;Play</a></header>
+        <section>
+          <div className="tap-wait" role="status">
+            {!failed&&<span className="tap-spin" aria-hidden="true"/>}
+            <p>{failed?"Non riesco ad aprire la tua area.":opening||"Verifica dell’accesso…"}</p>
+          </div>
+          {(failed||slow)&&<div className="tap-retry">
+            <p>{failed?"Controlla la connessione e riprova.":"Sta richiedendo più tempo del solito."}</p>
+            <button type="button" onClick={()=>location.reload()}>Riprova</button>
+          </div>}
+          {!failed&&<div className="tap-placeholder" aria-hidden="true"><i/><i/><i/><i/></div>}
+        </section>
       </main>
     </div>
   </>;

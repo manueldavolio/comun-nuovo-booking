@@ -1,6 +1,18 @@
 @font-face{font-family:TapGeist;src:url("/portale/geist-latin.woff2") format("woff2");font-weight:100 900;font-display:swap}
 #courts[data-tap],body:has(#courts[data-tap]) .ca-modal{font-family:TapGeist,Arial,sans-serif}
-#courts[data-tap] .tap-opening{display:grid;place-content:center;justify-items:center;gap:14px;min-height:100dvh;background:#061128;color:white}
+#courts[data-tap] .tap-opening{min-height:100dvh;background:var(--bg,#f4f7fc);color:var(--ink,#0b1c3e)}
+.tap-booking-alerts:has(~ #courts[data-tap] .tap-opening){display:none}
+#courts[data-tap] .tap-opening header{display:flex;align-items:center;background:#07142d;padding:0 max(4%,(100% - 1340px)/2);height:clamp(60px,8vw,76px)}
+#courts[data-tap] .tap-opening section{width:min(92%,1340px);margin:clamp(24px,4vw,48px) auto}
+#courts[data-tap] .tap-wait{display:flex;align-items:center;gap:11px;font-size:clamp(1rem,3vw,1.3rem);font-weight:750}
+#courts[data-tap] .tap-spin{width:20px;height:20px;border-radius:50%;border:3px solid #91a5cd66;border-top-color:#4078f6;animation:tap-turn .8s linear infinite}
+@keyframes tap-turn{to{transform:rotate(1turn)}}
+#courts[data-tap] .tap-retry{margin-top:16px;display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+#courts[data-tap] .tap-retry button{background:#cbfb46;color:#081632;font-weight:750;padding:10px 20px;min-height:44px;border-radius:10px}
+#courts[data-tap] .tap-placeholder{margin-top:24px;display:grid;grid-template-columns:repeat(2,1fr);gap:10px}
+#courts[data-tap] .tap-placeholder i{background:currentColor;opacity:.065;border-radius:12px;height:64px}
+#courts[data-tap] .tap-placeholder i:nth-child(n+3){height:clamp(120px,22vh,210px);grid-column:1/-1}
+@media(prefers-reduced-motion:reduce){#courts[data-tap] .tap-spin{animation:none}}
 #courts[data-tap] .tap-opening a,#courts[data-tap] .tap-home{display:inline-flex;align-items:center;color:white;gap:6px;font-size:1.26rem;font-weight:900;letter-spacing:-.06em;font-style:italic;white-space:nowrap;text-decoration:none}
 #courts[data-tap] .topbar{background:#07142d;color:white;border:0}
 #courts[data-tap] .topbar .square,#courts[data-tap] .topbar .ca-nav button{color:#e8efff;background:transparent}
