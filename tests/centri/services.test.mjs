@@ -59,6 +59,49 @@ test("Servizi · scritture concorrenti, QR letto da banco già aperto, presenze 
   assert.equal(rated.visits.average,4);
   assert.equal((await run(player,{type:"visit.rate",bookingId:"B",scores:[1,1,1,1]},{},later)).status,400);
 });
+test("Agenda gestore · solo il numero di presenze valide del centro, senza scritture o dettagli personali",async()=>{
+  const {run,c}=fixture();
+  const get=async (account,workspace="manage")=>{
+    const res=await run(account,{type:"get"},{workspace});
+    assert.equal(res.status,200);
+    return (await res.json()).center;
+  };
+  c().bookings[0].extras={pizza:2,drink:1};
+  c().food={enabled:true,menu:[],reservations:[{id:"T",bookingId:"B",date:clock.today,
+    start:"20:00",end:"21:00",userId:player.id,status:"reserved",guests:2,subtotal:500,rate:0}]};
+  const issued=await ok(run(player,{type:"visit.issue",bookingId:"B"}));
+  const code=issued.visits.mine[0].code;
+  const pending=await get(manager);
+  assert.ok(!JSON.stringify(pending).includes(code));
+  assert.ok(!("arrivals" in pending.bookings[0]));
+  await ok(run(desk,{type:"visit.check",code}));
+  const v=c().visits[0];
+  c().visits.push({...v,userId:"guest-private"},{...v},{...v,userId:"unverified",checkedAt:null},
+    {...v,userId:"old",ownerId:"other-owner"},{...v,userId:"moved",start:"17:30"});
+  const before=structuredClone(c());
+  const agenda=await get(manager);
+  assert.deepEqual(agenda.bookings[0],{...before.bookings[0],arrivals:2});
+  assert.equal(agenda.food.reservations[0].bookingId,"B");
+  assert.ok(!("visits" in agenda));
+  assert.ok(!JSON.stringify(agenda).includes("guest-private"));
+  for(const account of [manager,player,user("other")]){
+    const shown=await get(account,"play");
+    assert.ok(!("visits" in shown));
+    assert.ok(shown.bookings.every(b=>!("arrivals" in b)));
+  }
+  assert.equal((await run(player,{type:"get"},{workspace:"manage",staff:true})).status,404);
+  assert.deepEqual(c(),before);
+  const second=fixture();
+  second.c().id="tp-venue-00000000-0000-4000-8000-000000000001";
+  second.c().application={status:"approved"};
+  const res=await second.run(manager,{type:"get"},{workspace:"manage"});
+  assert.ok(!("arrivals" in (await res.json()).center.bookings[0]));
+  c().listed=false;
+  assert.ok(!("arrivals" in (await get(manager)).bookings[0]));
+  c().listed=true;
+  c().bookings[0].status="cancelled";
+  assert.ok(!("arrivals" in (await get(manager)).bookings[0]));
+});
 test("Servizi · i ricavi per campo attribuiscono una sola volta le quote di carnet, anche sulle lezioni",async()=>{
   const {run,c}=fixture();
   const code="AA".repeat(16);

@@ -1,5 +1,8 @@
 // Lucide icons, see LICENSE-lucide.txt
 export const icons={
+ "dining": '<path d="M4 3v6a3 3 0 0 0 6 0V3M7 3v18M19 21V3c-3 1-5 5-5 10h5"/>',
+ "basketball": '<circle cx="12" cy="12" r="10"/><path d="M2 12h20M12 2v20M5 5q7 7 0 14M19 5q-7 7 0 14"/>',
+ "volleyball": '<circle cx="12" cy="12" r="10"/><path d="M12 12 4 17m8-5 8 5m-8-5V2M8 3v7l-6 4m20-1-6-4V3m-9 17 5-3 5 3"/>',
  "calendar": "<path d=\"M8 2v4\"/><path d=\"M16 2v4\"/><rect width=\"18\" height=\"18\" x=\"3\" y=\"4\" rx=\"2\"/><path d=\"M3 10h18\"/><path d=\"M8 14h.01\"/><path d=\"M12 14h.01\"/><path d=\"M16 14h.01\"/><path d=\"M8 18h.01\"/><path d=\"M12 18h.01\"/><path d=\"M16 18h.01\"/>",
  "clock": "<circle cx=\"12\" cy=\"12\" r=\"10\"/><path d=\"M12 6v6h4\"/>",
  "users": "<path d=\"M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2\"/><path d=\"M16 3.128a4 4 0 0 1 0 7.744\"/><path d=\"M22 21v-2a4 4 0 0 0-3-3.87\"/><circle cx=\"9\" cy=\"7\" r=\"4\"/>",

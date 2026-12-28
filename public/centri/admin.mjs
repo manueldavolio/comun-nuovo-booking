@@ -1,5 +1,6 @@
 import {dayWindows,scheduled,normalizeSchedule} from './schedule.mjs';
 import {defaultNotice,hoursLabel,isLate,maxNotice,startsAt} from './cancellation.mjs';
+import {agendaTotals,centerHeading,serviceIcons,serviceIndex,sportIcon} from './calendar-ui.mjs';
 /** Multi-centre back office. Dates and times are civil Europe/Rome strings. */
 const adminPanel = (() => {
   let h, c, esc, eur, icon, key, day, view, page, zoom, range, scroll, filter, morning;
@@ -74,8 +75,8 @@ const adminPanel = (() => {
   const tabs = (action,items,current) => `<div class="a-tabs">${Object.entries(items).map(([v,t])=>`<button type="button" class="a-tab ${current===v?'a-on':''}" aria-pressed="${current===v}" data-a="${action}" data-id="${v}">${esc(t)}</button>`).join('')}</div>`;
   const line = (main,sub,end='',lead='') => `<div class="a-line">${lead}<div class="a-grow"><strong>${esc(main)}</strong><div class="a-sub">${esc(sub)}</div></div>${end}</div>`;
   const card = body => '<section class="a-card">'+body+'</section>';
-  const bookingLine = b => line(agendaName(b),field(b)+' · '+(b.sport || b.note || state(b)),
-    badge(b.status==='block'?'Blocco':due(b)?eur(due(b))+balanceLabel([b]):'Pagata',cls(b))+btn('info','Apri',b.id,'a-slim'),
+  const bookingLine = (b,marks='') => line(agendaName(b),field(b)+' · '+(b.sport || b.note || state(b)),
+    marks+badge(b.status==='block'?'Blocco':due(b)?eur(due(b))+balanceLabel([b]):'Pagata',cls(b))+btn('info','Apri',b.id,'a-slim'),
     `<span class="a-time">${short(b.date)}<br>${b.start} – ${b.end}</span>`);
   const actions = (body) => '<div class="a-row">'+body+'</div>';
   function dialog(title,body,save) {
@@ -177,7 +178,29 @@ const adminPanel = (() => {
       <span class="a-morning-count">${count===1?'1 impegno':count+' impegni'}</span>${icon('chevronDown',18)}
     </button>`;
   }
-  function grid(rows,{from,last}) {
+  function calendarBalance(b) {
+    if (b.status!=='confirmed') return '';
+    if (verify(b)) return 'Da verificare';
+    return due(b)>0?'Da incassare '+eur(due(b)):'Pagata · '+eur(b.total);
+  }
+  function slotContents(b,fit,minutes,step,items) {
+    const name=esc(agendaName(b));
+    if(!fit){
+      const amount=minutes*step/30>77&&b.status==='confirmed'
+        ?`<span class="a-amount"><span>${esc(b.sport)} · </span>${eur(b.total)}${due(b)===0?' ✓':''}</span>`:'';
+      return `<span class="a-when">${b.start} – ${b.end}</span><strong>${name}</strong>${amount}`;
+    }
+    const header=`<span class="a-slot-head"><span class="a-when">${b.start}–${b.end}</span>${serviceIcons(h,items)}</span>`;
+    let amount='';
+    if(b.status==='confirmed'){
+      const label=verify(b)?'Da verificare':due(b)>0
+        ?`<span>Da incassare </span>${eur(due(b))}`
+        :`✓ <span>Pagata · </span>${eur(b.total)}`;
+      amount=`<span class="a-balance">${label}</span>`;
+    }
+    return `${header}<strong>${name}</strong>${amount}`;
+  }
+  function grid(rows,{from,last},services) {
     const shut=closed(day);
     if(last<=from)return card(empty('Nessun impegno in questa giornata.'));
     const fit=overview(),clock=min(h.time)-from,step=zoom;
@@ -196,7 +219,9 @@ const adminPanel = (() => {
       <button type="button" class="a-btn" data-a="zoom" data-id="25" aria-label="Ingrandisci" ${zoom>=250?'disabled':''}>+</button>
     </div>`:actions(btn('zoom','−','-4','a-slim')+'<small>'+Math.round(step/44*100)+'%</small>'+btn('zoom','+','4','a-slim'));
     return `<div class="a-sheet" tabindex="0" data-from="${from}" aria-label="Orari dei campi dalle ${hh(from)} alle ${hh(last)}"><div class="a-grid" style="${sizing};--n:${list.length}">
-      <div class="a-name">Ora</div>${list.map(r=>`<div class="a-name" title="${esc(r.name)}">${esc(r.name)}</div>`).join('')}
+      <div class="a-name">Ora</div>${list.map(r=>fit?
+        `<div class="a-name" title="${esc([r.name,...(r.sports||[])].join(' · '))}">${icon(sportIcon(r.sports),18)}<span>${esc(r.name)}</span></div>`:
+        `<div class="a-name" title="${esc(r.name)}">${esc(r.name)}</div>`).join('')}
       <div class="a-ruler">${ticks.map(t=>`<div class="a-hour">${t}</div>`).join('')}<div class="a-hour a-last">${hh(last)}</div></div>
       ${list.map(r=>`<div class="a-col">
         ${ticks.map(t=>`<button type="button" aria-label="${esc(r.name)} ${t}" data-id="${esc(r.id)}" data-time="${t}" class="a-cell" ${r.active&&available.has(t)?'data-a="slot"':'disabled'}><span>+</span></button>`).join('')}
@@ -205,18 +230,18 @@ const adminPanel = (() => {
           const minutes=Math.min(last,min(b.end))-visibleStart;
           const top=distance(visibleStart-from,fit?1:3);
           const height=fit?`max(1px,${distance(minutes,-2)})`:`${Math.max(1,minutes*step/30-6)}px`;
-          const price=b.status==='confirmed'?eur(b.total):'';
-          const details=[agendaName(b),b.start+'–'+b.end,state(b),b.note].filter(Boolean).join(' · ');
+          const items=services(b);
+          const balance=fit?calendarBalance(b):'';
+          const details=[agendaName(b),b.start+'–'+b.end,balance||state(b),fit&&b.sport,...items.map(i=>i[1]),b.note].filter(Boolean).join(' · ');
           return `<button type="button" data-a="${b.hold?'nav':'info'}" data-id="${b.hold?'offers':esc(b.id)}" draggable="${!shut&&!b.noShowAt&&b.status==='confirmed'}"
             class="a-event ${cls(b)} ${!fit&&minutes*step/30<59?'a-short':''}${min(b.start)<from?' a-continued':''}" style="top:${top};height:${height}"
-            title="${esc(details)}" ${fit?`aria-label="${esc([r.name,details,price].filter(Boolean).join(' · '))}"`:''}>
-            <span class="a-when">${b.start}${fit?'–':' – '}${b.end}</span><strong>${esc(agendaName(b))}</strong>
-            ${(fit||minutes*step/30>77)&&price?`<span class="a-amount"><span>${esc(b.sport)} · </span>${price}${due(b)===0?' ✓':''}</span>`:''}</button>`;
+            title="${esc(details)}" ${fit?`aria-label="${esc(r.name+' · '+details)}"`:''}>
+            ${slotContents(b,fit,minutes,step,items)}</button>`;
         }).join('')}
         ${day===h.today&&clock>=0&&clock<last-from?`<div class="a-now" style="top:${distance(clock)}"></div>`:''}
       </div>`).join('')}</div></div>
-      ${outside.length?card('<strong>Fuori griglia</strong>'+outside.map(bookingLine).join('')):''}
-      <div class="a-split">${actions(badge('Pagata','a-paid')+badge(rows.some(verify)?'Saldo da verificare':'Da pagare','a-open')+badge('Blocco','a-stop'))}
+      ${outside.length?card('<strong>Fuori griglia</strong>'+outside.map(b=>bookingLine(b,serviceIcons(h,services(b)))).join('')):''}
+      <div class="a-split">${actions(badge('Pagata','a-paid')+badge(!fit&&rows.some(verify)?'Saldo da verificare':'Da pagare','a-open')+badge('Blocco','a-stop'))}
       ${zoomTools}</div>`;
   }
   function calendar() {
@@ -228,27 +253,32 @@ const adminPanel = (() => {
     const holds=view==='day'?c.waitlist.filter(w=>w.date===day&&w.status==='offered'&&w.expiresAt>h.ctx.now)
       .map(w=>({...w,name:'In opzione',status:'block',hold:true,note:'Lista di attesa'})):[];
     const entries=[...all,...holds];
+    const branded=overview();
+    const services=branded?serviceIndex(c):()=>[];
     const period=bounds(week?arr(7,i=>opening(plus(start,i))).flat():opening(day),entries);
     const rows=period.split&&!morning?entries.filter(b=>min(b.end)>afternoon):entries;
     const shut=!week&&closed(day);
     const outside=!week&&!shut&&entries.some(b=>!opening(day).some(w=>w.start<=b.start&&b.end<=w.end));
     const pending=c.series.filter(s=>s.status==='pending').length;
-    const totals=stats([['Prenotazioni',real.length],['Ore prenotate',hours(sum(real,duration))],['Incassato',eur(sum(real,b=>b.paid))],[real.some(verify)?'Saldo da verificare':'Da incassare',eur(sum(real,due))]]);
+    const totals=branded?agendaTotals(h,week?arr(7,i=>plus(start,i)):[day],entries,real,verify)
+      :stats([['Prenotazioni',real.length],['Ore prenotate',hours(sum(real,duration))],['Incassato',eur(sum(real,b=>b.paid))],[real.some(verify)?'Saldo da verificare':'Da incassare',eur(sum(real,due))]]);
     return `<div class="a-split a-picker">${periodPicker()}${tabs('view',{day:'Giorno',week:'Settimana',agenda:'Agenda'},view)}</div>
       ${shut?closureBanner(shut):''}
       ${outside?note('Alcuni impegni sono fuori dagli orari attuali. Restano visibili in agenda.'):''}
       ${!week&&closed(day)&&real.length?note(overview()?'Verifica in agenda gli impegni presi prima della chiusura.':'La giornata contiene impegni precedenti alla chiusura. Controllali in agenda.'):''}
       ${pending?note(btn('nav','Richieste di abbonamento · '+pending,'series','a-slim','refresh')):''}
+      ${branded?totals:''}
       ${h.single?period.split?morningButton(entries,period.first):'':totals}
       <div id="a-schedule" class="a-stack">
       ${week?`<div class="a-week">${arr(7,i=>{
         const date=plus(start,i), group=rows.filter(b=>b.date===date);
         return `<button type="button" class="a-card" data-a="day" data-id="${date}"><strong>${fmt(date,{weekday:'short',day:'numeric',month:'short'})}</strong>
-        ${closed(date)?badge('Chiuso · '+closed(date).reason,'a-stop'):''}<small>${group.length} impegni</small>${group.map(b=>`<span class="a-pill ${cls(b)}">${b.start} · ${esc(field(b))}<br>${esc(agendaName(b))}</span>`).join('')}</button>`;
-      }).join('')}</div>`:view==='agenda'?card(rows.map(bookingLine).join('')||empty(period.split&&!morning?'Nessun impegno dalle 16:00.':'Nessun impegno in questa giornata.')):grid(rows,period)}
+        ${closed(date)?badge('Chiuso · '+closed(date).reason,'a-stop'):''}<small>${group.length} impegni</small>${group.map(b=>`<span class="a-pill ${cls(b)}">${b.start} · ${esc(field(b))}<br>${esc(agendaName(b))}
+          ${branded&&b.status==='confirmed'?`<br>${calendarBalance(b)}`:''}${serviceIcons(h,services(b))}</span>`).join('')}</button>`;
+      }).join('')}</div>`:view==='agenda'?card(rows.map(b=>bookingLine(b,serviceIcons(h,services(b)))).join('')||empty(period.split&&!morning?'Nessun impegno dalle 16:00.':'Nessun impegno in questa giornata.')):grid(rows,period,services)}
       </div>
       <p class="a-sub">Orari italiani${week||shut?'':' · '+windowText(day)}. Seleziona un impegno per modificarlo o spostarlo.</p>
-      ${h.single?`<section class="a-totals"><h3>Totali ${week?'della settimana':'della giornata'}</h3>${totals}</section>`:''}`;
+      ${h.single&&!branded?`<section class="a-totals"><h3>Totali ${week?'della settimana':'della giornata'}</h3>${totals}</section>`:''}`;
   }
   function seriesList() {
     const all=['pending','active','rejected'].map((status,i)=>{
@@ -294,8 +324,8 @@ const adminPanel = (() => {
     return `<div class="a-split"><h3>Turno aperto</h3>${btn('close','Chiudi cassa','','a-cta','wallet')}</div>
       ${stats([...amounts,['Totale turno',eur(sum(unclosed,p=>p.amount))]])}
       ${periodPicker()}
-      ${card('<h3>Da incassare fino al '+short(day)+' · '+eur(sum(unpaid,due))+'</h3>'+(unpaid.map(bookingLine).join('')||empty('Nessuna quota in sospeso.')))}
-      ${historical.length?card('<details><summary>Importi storici da verificare · '+historical.length+' prenotazioni</summary><p>I pagamenti effettuati prima del passaggio potrebbero non risultare nello storico.</p>'+historical.map(bookingLine).join('')+'</details>'):''}
+      ${card('<h3>Da incassare fino al '+short(day)+' · '+eur(sum(unpaid,due))+'</h3>'+(unpaid.map(b=>bookingLine(b)).join('')||empty('Nessuna quota in sospeso.')))}
+      ${historical.length?card('<details><summary>Importi storici da verificare · '+historical.length+' prenotazioni</summary><p>I pagamenti effettuati prima del passaggio potrebbero non risultare nello storico.</p>'+historical.map(b=>bookingLine(b)).join('')+'</details>'):''}
       ${card('<h3>Movimenti del giorno · '+eur(sum(paid,p=>p.amount))+'</h3>'+(paid.map(p=>line(p.passId?(p.passKind==='gift'?'Vendita gift card':'Vendita carnet'):booking(p.bookingId)?.name||'Pagamento',stamp(p.at)+' · '+labels[p.method],eur(p.amount))).join('')||empty('Nessun movimento.')))}
       ${card('<h3>Chiusure precedenti</h3>'+([...c.closings].reverse().map(x=>line(stamp(x.at)+' · '+x.actor,
         `Contanti ${eur(x.cash)} · Carta ${eur(x.card)} · Online ${eur(x.online)} · Contati ${eur(x.counted)} · ${x.note||''}`,
@@ -415,7 +445,8 @@ const adminPanel = (() => {
       return;
     }
     const stopped=b.status==='block';
-    const items=Object.entries(extras).filter(([k])=>b.extras?.[k]).map(([k,t])=>b.extras[k]+' × '+t);
+    const items=overview()?[]:Object.entries(extras).filter(([k])=>b.extras?.[k]).map(([k,t])=>b.extras[k]+' × '+t);
+    const services=overview()?serviceIcons(h,serviceIndex(c)(b),true):'';
     const text=[b.phone,b.note,items.join(' · ')].filter(Boolean).map(esc).join('<br>');
     const payments=c.payments.filter(p=>p.bookingId===b.id);
     const amount=!stopped&&due(b)>0;
@@ -423,7 +454,7 @@ const adminPanel = (() => {
     const attendance=!stopped&&managers()&&startsAt(b)<=Date.parse(h.ctx.now)
       ?btn('noShow',b.noShowAt?'Rimuovi assenza':'Segna assenza',b.id,'','users'):'';
     const form=dialog(stopped?'Blocco campo':'Prenotazione',
-      summary(b)+(verify(b)?note(verifyNote):'')+(text?`<p>${text}</p>`:'')+
+      summary(b)+services+(verify(b)?note(verifyNote):'')+(text?`<p>${text}</p>`:'')+
       (stopped?'':stats([['Totale',eur(b.total)],['Incassato',eur(b.paid)],['Residuo',eur(due(b))]]))+
       (b.noShowAt?note('Assenza registrata il '+esc(stamp(b.noShowAt))+'. Rimuovila per modificare o disdire la prenotazione.'):'')+
       actions((b.noShowAt?'':btn('move','Modifica',b.id,'','edit'))+(b.paid||b.noShowAt?'':btn('cancel',stopped?'Rimuovi blocco':'Disdici',b.id,'a-danger','trash'))+attendance+(stopped?'':btn('receipt','Ricevuta',b.id,'','download')))+
@@ -697,7 +728,7 @@ const adminPanel = (() => {
     return `<section class="adm a-stack" id="a-office"${h.single&&page==='calendar'?' data-schedule=""':''}${compact?' data-overview=""':''}>
       ${compact?'':menu}
       <nav class="a-tools a-desktop-nav" aria-label="Gestione campi">${nav.map(([id,[t,s]])=>btn('nav',t,id,'a-tab '+(page===id?'a-on':''),s)).join('')}${compact?hoursLink():''}</nav>
-      <div class="a-split a-heading">${compact?menu:''}<h2 class="a-h">${screens[page][0]}</h2>${page==='calendar'?calendarAction:page==='closures'?btn('newClosure','Nuova chiusura','','a-cta','plus'):page==='series'?btn('newSeries','Abbonamento','','a-cta','plus'):''}</div>
+      <div class="a-split a-heading">${compact?menu:''}<h2 class="a-h">${compact?centerHeading(h):''}${screens[page][0]}</h2>${page==='calendar'?calendarAction:page==='closures'?btn('newClosure','Nuova chiusura','','a-cta','plus'):page==='series'?btn('newSeries','Abbonamento','','a-cta','plus'):''}</div>
       ${page==='calendar'&&managers()&&h.tap&&!compact?actions(btn('nav','Campi e tariffe','settings','a-slim','court')+hoursLink()):''}
       ${pages[page]()}
       <div class="a-row">${links}${compact?hoursLink():''}</div></section>`;
@@ -805,6 +836,11 @@ const adminPanel = (() => {
     const main=document.querySelector('#a-office');
     if(!main||!h.isStaff)return;
     listen(main);
+    const logo=main.querySelector('.a-identity img');
+    if(logo){
+      logo.onerror=()=>logo.remove();
+      if(logo.complete&&!logo.naturalWidth)logo.remove();
+    }
     const nav=main.querySelector('.a-tools'),current=nav.querySelector('.a-on');
     if(current)nav.scrollLeft=Math.max(0,current.offsetLeft-nav.offsetLeft-30);
     main.onchange=e=>{

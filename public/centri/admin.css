@@ -238,22 +238,14 @@
 }
 .adm[data-overview] .a-event strong {font-size:clamp(10.5px,11cqi,16px)}
 .adm[data-overview] .a-event span {font-size:clamp(9px,9cqi,13px)}
-.adm[data-overview] .a-amount {display:flex;align-items:baseline;gap:3px}
-.adm[data-overview] .a-amount span {overflow:hidden;white-space:pre;text-overflow:ellipsis}
-@container (max-width:96px) {
-  .adm[data-overview] .a-amount span {display:none}
-}
 @container (max-height:43px) {
   .adm[data-overview] .a-event strong {font-size:11px}
   .adm[data-overview] .a-event span {font-size:9px}
 }
-@container (max-height:33px) {
-  .adm[data-overview] .a-event .a-amount {display:none}
-}
 @container (max-width:60px) {
   .adm[data-overview] .a-event .a-when {font-size:clamp(8px,16.3cqi,9.5px);letter-spacing:-.055em}
 }
-@container (max-height:24px) or (max-width:41px) {
+@container (max-height:24px) or (max-width:58px) {
   .adm[data-overview] .a-event .a-when {display:none}
 }
 .adm[data-overview] .a-zoom {display:flex;align-items:center}
@@ -369,3 +361,118 @@
 }
 
 :root[data-theme=dark] .adm[data-overview] :is(.a-tab.a-on,.a-btn.a-cta) {color:#07142d}
+
+/* Calendario Tap&Play. La fascia del centro non sostituisce i colori degli incassi. */
+.adm[data-overview] .a-now {z-index:1}
+.adm[data-overview] .a-now::before {content:"";position:absolute;top:-2px;left:0;background:#f24b53;width:5px;height:6px;border-radius:50%}
+.adm[data-overview] .a-identity {
+  position:relative;display:inline-grid;place-items:center;vertical-align:middle;
+  width:1.26em;height:1.26em;margin:0 .32em .09em 0;border-radius:28%;overflow:hidden;
+  color:#cbfb46;background:#07142d;border:2px solid var(--venue)
+}
+.adm[data-overview] .a-identity svg {width:64%;height:64%}
+.adm[data-overview] .a-identity img {position:absolute;inset:0;width:100%;height:100%;object-fit:contain;background:white}
+.adm[data-overview] .a-name {
+  background:#081a37;color:#fff;display:flex;gap:7px;align-items:center;justify-content:center;
+  border-color:#314261;box-shadow:inset 0 -3px var(--brand,#c9fa43);padding:0 6px 3px
+}
+.adm[data-overview] .a-name:first-child {color:#c9fa43;box-shadow:inset 0 -3px #c9fa43}
+.adm[data-overview] .a-name svg {color:#c9fa43;flex-shrink:0}
+.adm[data-overview] .a-name:not(:first-child) {container-type:inline-size}
+@container (max-width:70px) {
+  .adm[data-overview] .a-name svg {display:block}
+  .adm[data-overview] .a-name span {width:100%;text-align:center}
+}
+.adm[data-overview] .a-name:not(:first-child) {background:linear-gradient(125deg,#081a37,color-mix(in srgb,var(--brand,#2764ba) 19%,#081a37))}
+.adm[data-overview] .a-name span {min-width:0;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.adm[data-overview] .a-dashboard {
+  grid-column:1/-1;display:grid;grid-template-columns:repeat(5,minmax(0,1fr));
+  border:1px solid var(--line);border-radius:13px;background:var(--ap);overflow:hidden
+}
+.adm[data-overview] .a-figure {display:flex;flex-direction:column;justify-content:center;position:relative;
+  gap:3px;min-width:0;padding:10px clamp(8px,1.4vw,20px)}
+.adm[data-overview] .a-figure + .a-figure {border-left:1px solid var(--line)}
+.adm[data-overview] .a-figure small {display:flex;align-items:center;gap:6px;line-height:1.2;font-size:13px;font-weight:650}
+.adm[data-overview] .a-figure strong {font-size:clamp(17px,1.8vw,25px);line-height:1.14;letter-spacing:-.035em;overflow-wrap:anywhere}
+.adm[data-overview] .a-in strong {color:#097252}
+.adm[data-overview] .a-out strong {color:#104dc1}
+:root[data-theme=dark] .adm[data-overview] .a-in strong {color:#58e9b5}
+:root[data-theme=dark] .adm[data-overview] .a-out strong {color:#99caff}
+.adm[data-overview] .a-util {background:#0b2141;color:#fff}
+.adm[data-overview] .a-util small {color:#deebff}
+.adm[data-overview] .a-util strong,.adm[data-overview] .a-util svg {color:#cbfb46}
+.adm[data-overview] .a-util meter {position:absolute;bottom:0;left:0;appearance:none;width:100%;height:4px;border:0;background:#334968}
+.adm[data-overview] .a-util meter::-webkit-meter-bar {background:#334968;border:0;border-radius:0}
+.adm[data-overview] .a-util meter::-webkit-meter-optimum-value {background:#cbfb46}
+.adm[data-overview] .a-util meter::-moz-meter-bar {background:#cbfb46}
+.adm[data-overview] .a-review {grid-column:1/-1;padding:6px 12px;font-size:13px;font-weight:600;display:flex;align-items:center;gap:7px;background:var(--tint)}
+.adm[data-overview] .a-review svg {flex:none}
+.adm .a-services {display:inline-flex;align-items:center;gap:5px;max-width:100%;flex-wrap:wrap}
+.adm .a-services > span {display:inline-flex;align-items:center;gap:2px;font-weight:680;line-height:1.1}
+.adm .a-services-detail > span {border-radius:8px;gap:6px;background:var(--tint);padding:7px 10px;font-size:14px}
+.adm[data-overview] .a-week .a-pill {display:block}
+.adm[data-overview] .a-week .a-services {display:flex;margin-top:3px}
+.adm[data-overview] .a-event .a-slot-head {display:flex;align-items:center;justify-content:space-between;gap:5px;width:100%}
+.adm[data-overview] .a-event .a-when {flex:none}
+.adm[data-overview] .a-event .a-services {flex-wrap:nowrap;overflow:hidden;gap:4px}
+.adm[data-overview] .a-event .a-services > span {flex:none;font-size:11px}
+.adm[data-overview] .a-event .a-balance {font-weight:770}
+.adm[data-overview] .a-event .a-balance span {font-weight:560}
+.adm[data-overview] .a-event .a-balance,.adm[data-overview] .a-event .a-slot-head {line-height:1.14}
+.adm[data-overview] .a-event .a-services svg {width:1.18em;height:1.18em}
+.adm[data-overview] .a-event strong {display:block;white-space:nowrap;max-width:100%;text-overflow:ellipsis}
+@container (min-height:84px) {
+  .adm[data-overview] .a-event strong {display:-webkit-box;white-space:normal;-webkit-line-clamp:2}
+}
+@container (max-width:154px) {
+  .adm[data-overview] .a-event .a-balance span {display:none}
+  .adm[data-overview] .a-event .a-services > span:nth-child(n+3) {display:none}
+  .adm[data-overview] .a-event .a-services:has(>span:nth-child(3))::after {content:"+";font-weight:900}
+}
+@container (max-width:119px) {
+  .adm[data-overview] .a-event .a-slot-head:has(.a-services) .a-when {display:none}
+  .adm[data-overview] .a-event .a-services > span {font-size:10px}
+  .adm[data-overview] .a-event .a-slot-head {justify-content:flex-start}
+}
+@container (max-height:43px) {
+  .adm[data-overview] .a-event .a-slot-head {display:none}
+}
+@container (max-height:24px) {
+  .adm[data-overview] .a-event .a-balance {display:none}
+}
+@media (max-width:890px) {
+  .adm[data-overview] .a-figure {padding:8px;gap:3px}
+  .adm[data-overview] .a-figure small {font-size:11px}
+  .adm[data-overview] .a-name {gap:4px}
+  .adm[data-overview] .a-name svg {width:15px;height:15px}
+}
+@media (max-width:700px) {
+  #courts:has(.adm[data-overview]) .tap-context > :first-child {flex:1 0 100%}
+  .adm[data-overview] .a-figure small svg {display:none}
+  .adm[data-overview] .a-figure {padding:7px 4px;justify-content:space-between}
+  .adm[data-overview] .a-figure small {font-size:clamp(9px,1.9vw,11px);overflow-wrap:anywhere}
+  .adm[data-overview] .a-figure strong {font-size:clamp(13px,2.7vw,16px)}
+  .adm[data-overview] .a-dashboard {border-radius:9px}
+  .adm[data-overview] .a-name {padding-inline:1px;gap:2px}
+  .adm[data-overview] .a-name svg {width:12px;height:12px}
+  .adm[data-overview] .a-review {font-size:10.5px;padding:5px 7px}
+}
+@media (max-width:510px) {
+  .adm[data-overview] .a-dashboard {grid-template-columns:repeat(6,minmax(0,1fr))}
+  .adm[data-overview] .a-figure {grid-column:span 2;display:flex;flex-direction:row;align-items:center;gap:2px;padding:5px 6px}
+  .adm[data-overview] .a-figure small {font-size:10.5px}
+  .adm[data-overview] .a-figure strong {font-size:14px;min-width:0}
+  .adm[data-overview] .a-in,.adm[data-overview] .a-out {grid-column:span 3;background:var(--tint);border-bottom:1px solid var(--line);padding-block:7px}
+  .adm[data-overview] .a-figure:nth-child(3) {border-left:0}
+  .adm[data-overview] .a-figure meter {height:2px}
+  .adm[data-overview] .a-name {height:39px;flex-direction:column;gap:0}
+  .adm[data-overview] .a-name svg {width:11px;height:11px}
+  .adm[data-overview] .a-event .a-services > span {font-size:9px}
+  .adm[data-overview] .a-identity {width:22px;height:22px;margin-right:4px}
+}
+@media (max-width:385px) {
+  .adm[data-overview] .a-figure:not(.a-in,.a-out) {flex-direction:column;align-items:start}
+  .adm[data-overview] .a-identity {width:17px;height:17px;margin-right:2px}
+  .adm[data-overview] .a-heading .a-h {font-size:16px}
+  .adm[data-overview] .a-tabs .a-tab {padding-inline:5px}
+}

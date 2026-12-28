@@ -108,6 +108,7 @@ function mgVenue(h){
     <label>Nome del centro<input name="name" maxlength="70" required value="${e(c.name)}"></label>
     <label>Comune<input name="city" maxlength="70" required value="${e(c.city)}"></label>
     <label>Indirizzo<input name="address" maxlength="140" required value="${e(c.address)}"></label>
+    ${h.tap?`<p class="muted">Il calendario usa il logo accanto al titolo e il colore del centro sotto i nomi dei campi.${c.listed && !globalThis.courtsAuth?.director?' Se cambi nome, comune, indirizzo o logo, il centro torna privato fino alla verifica della direzione.':''}</p>`:''}
     <div class="mg-logo"><label>Colore<input type="color" name="color" required value="${e(c.color)}"></label>
       <label>Logo · URL HTTPS<input type="url" name="logo" maxlength="500" placeholder="https://…" value="${e(c.logo)}"></label></div>
     <label class="mg-check"><input type="checkbox" name="listed" ${h.demo?"disabled":""} ${c.listed?'checked':''}>${h.office?'Abilita le proposte a BGT':'Mostra questo centro nella ricerca'}</label>
