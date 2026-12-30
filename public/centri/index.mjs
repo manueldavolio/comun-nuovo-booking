@@ -108,6 +108,14 @@ function modal(title,body,cb){
     catch(err){error.hidden=false;error.textContent=err.message;error.scrollIntoView({block:"nearest"})}
     finally{saving=false;if(submit)submit.disabled=false}
   };
+  if(h.practice){
+    const mark=document.createElement("small");
+    mark.className="tap-proof";
+    mark.textContent="Demo privata · solo dati di prova, nessun invio o addebito";
+    form.prepend(mark);
+    const phone=form.elements.namedItem("phone");
+    if(phone?.required&&!phone.value)phone.value="0000000000";
+  }
   d.showModal();return form;
 }
 function login(){
@@ -168,10 +176,11 @@ async function endSession(){
 }
 async function api(action,id=selected){
   if(h.single&&(action.type.startsWith('net.')||['newCenter','invite','accept'].includes(action.type)))throw new Error('Funzione non disponibile per questo centro.');
+  if(h.practice&&!id)id=params.get("center");
   const signal=h.single?controller?.signal:undefined;
   const token=tap||h.staff?'':await window.courtsAuth?.token();
   const endpoint=tap?"/api/portale/area":h.staff?'/api/admin/campi':office?"/api/centri?gestione=1":"/api/centri";
-  const r=await fetch(endpoint,{method:"POST",credentials:"same-origin",cache:"no-store",signal,headers:{"Content-Type":"application/json",...(tap?{"X-Tap-Profile":window.courtsAuth.profile}:{}),...(token?{Authorization:"Bearer "+token}:{})},body:JSON.stringify({action,centerId:id,revision:version,...(tap?{workspace:h.staff?"manage":"play"}:{})})});
+  const r=await fetch(endpoint,{method:"POST",credentials:"same-origin",cache:"no-store",signal,headers:{"Content-Type":"application/json",...(tap?{"X-Tap-Profile":window.courtsAuth.profile}:{}),...(token?{Authorization:"Bearer "+token}:{})},body:JSON.stringify({action,centerId:id,revision:version,...(tap?{workspace:h.staff?"manage":"play",...(h.practice?{practice:true}:{})}:{})})});
   const data=await r.json().catch(()=>({error:"Connessione non disponibile. Riprova."}));
   if(signal?.aborted)throw new DOMException('Sessione terminata','AbortError');
   if(tap&&(r.status===401||data.login||r.redirected)){
@@ -192,7 +201,7 @@ function hydrate(d){
   state=d;current=d.center;version=d.revision;
   Object.assign(h,{centers,c:d.center,u:d.u,isStaff:d.u.role!=="player",today:d.today,time:d.time,ctx:{today:d.today,time:d.time,now:d.now},demo:d.demo,director:d.director,channel:d.channel,online:d.online,whatsapp:d.whatsapp,player:{...d.u,role:'player'}});
   h.guest=h.single&&!h.staff&&(d.auth?.guest||d.u.guest||d.u.id?.startsWith('ospite-'));
-  syncAlerts(h);
+  if(!h.practice)syncAlerts(h);
 }
 async function run(action){
   if(busy)throw new Error("Operazione in corso, attendi.");
@@ -305,6 +314,16 @@ function singleControls(){
       <a href="/area?vista=servizi&amp;pannello=checkin&amp;center=${encodeURIComponent(current.id)}${h.staff?'&amp;da=gestore':''}">Ingresso e QR</a>
       <a href="/area?vista=centri">${icon('brief',16)} ${label}</a>
       ${h.staff?'<a href="/area?vista=mine">Giocatore</a>':''}`;
+    if(h.practice){
+      row.classList.add("tap-simulation");
+      const id=encodeURIComponent(current.id);
+      row.innerHTML=`<strong>Demo privata · ${venue}</strong>
+        <a href="/area?vista=centri&amp;pannello=demo">Tre sedi</a>
+        <a href="/area?vista=${h.staff?'book':'admin'}&amp;center=${id}">${h.staff?'Giocatore':'Gestore'}</a>
+        <a href="/area?vista=operatore&amp;center=${id}">Operatore</a>
+        <a href="/area?vista=servizi&amp;center=${id}${h.staff?'&amp;da=gestore':''}">Servizi e QR</a>
+        <small>Solo dati di prova · nessun addebito o invio</small>`;
+    }
     const chooseVenue=row.querySelector('button');
     if(chooseVenue)chooseVenue.onclick=choose;
     root.querySelector('.ca-main').prepend(row);
@@ -391,6 +410,13 @@ function render(){
     <footer class="ca-footer">${h.single?'':`<div class="nt-partner">${isolated?office?'<a href="/">Torna alla prova</a>':'<a href="/?gestione=1">Gestione privata</a>':''}<button data-nav="partner">Partner · BGT &amp; ASI</button>${!h.isStaff&&h.director?'<button data-nav="network">Direzione rete</button>':''}</div>`}${h.demo?"Versione di prova · archivio separato · nessun addebito":office?"Gestione privata · archivio separato da Comun Nuovo":tap?`Tap&amp;Play · Orari italiani<div style="display:flex;flex-wrap:wrap;justify-content:center;gap:8px 16px;margin-top:12px"><a href="/informazioni#privacy">Privacy</a><a href="/informazioni#condizioni">Condizioni</a><a href="/informazioni#assistenza">Assistenza e gestione account</a></div>`:"Campi Aperti · Orari italiani"}</footer>
     <nav class="ca-nav ca-mobile">${tabs}</nav>`;
   if(h.single)singleControls();
+  if(h.practice){
+    const landing="/area?vista=centri&pannello=demo";
+    root.querySelectorAll('[data-nav="alerts"],[data-nav="alertPrefs"],[data-nav="portal"],[data-nav="account"],[data-copy],[data-mg="portal"]').forEach(el=>el.remove());
+    root.querySelectorAll('a[href*="orari="]').forEach(el=>{el.href=landing+"&orari="+encodeURIComponent(current.id)});
+    const home=root.querySelector(".tap-home");
+    if(home)home.href=landing;
+  }
   root.querySelectorAll("[data-nav]").forEach(el=>el.onclick=()=>{
     const key=el.dataset.nav;
     if(key==="choose")return choose();
@@ -412,6 +438,7 @@ function render(){
 }
 async function init(){
   root=$("#courts");if(!root)return;
+  h.practice=tap&&window.courtsAuth?.practice===true;
   h.single=window.courtsAuth?.single===true;
   h.staff=h.single&&window.courtsAuth.staff===true;
   h.url=h.single?guestEntry:location.pathname;

@@ -459,13 +459,27 @@ const adminPanel = (() => {
       (b.noShowAt?note('Assenza registrata il '+esc(stamp(b.noShowAt))+'. Rimuovila per modificare o disdire la prenotazione.'):'')+
       actions((b.noShowAt?'':btn('move','Modifica',b.id,'','edit'))+(b.paid||b.noShowAt?'':btn('cancel',stopped?'Rimuovi blocco':'Disdici',b.id,'a-danger','trash'))+attendance+(stopped?'':btn('receipt','Ricevuta',b.id,'','download')))+
       (payments.length?'<div>'+payments.map(p=>line(stamp(p.at),labels[p.method]+(p.part?' · Quota '+p.part:''),eur(p.amount))).join('')+'</div>':'')+
-      (amount?'<h3>Registra pagamento</h3>'+
+      (amount?'<h3>'+ (h.practice?'Simula un pagamento':'Registra pagamento')+'</h3>'+
+        '<small>Per un acconto inserisci solo la somma ricevuta. Il residuo resta da incassare.</small>'+
         (b.shares?.length>1?choices('share','Quota',opt('0','Intero saldo',0)+shares.map(s=>opt(s.index,'Quota '+s.index+' · '+eur(s.amount-s.paid))).join('')):'')+
-        pair(money('amount','Importo',due(b)),method())+submit('Registra pagamento'):''),
+        pair(money('amount','Importo',due(b)),method())+
+        '<small data-residual></small>'+submit(h.practice?'Registra nella demo':'Registra pagamento'):''),
       async d=>{if(!amount)return false;await h.run({type:'pay',id:b.id,amount:cents(d.amount),method:d.method,part:+d.share||undefined})});
+    if(form.elements.amount){
+      const update=()=>{
+        const value=cents(form.elements.amount.value),target=form.querySelector('[data-residual]');
+        const part=shares.find(s=>s.index===+form.elements.share?.value);
+        const limit=part?part.amount-part.paid:due(b);
+        form.elements.amount.max=decimal(limit);
+        form.elements.amount.min='0.01';
+        target.textContent=value>0&&value<=limit?(value===due(b)?'Saldo completo':'Residuo dopo il pagamento · '+eur(due(b)-value)):'Inserisci un importo fino a '+eur(limit);
+      };
+      form.elements.amount.addEventListener('input',update);update();
+    }
     if(form.elements.share)form.elements.share.onchange=()=>{
       const s=shares.find(x=>x.index===+form.elements.share.value);
       form.elements.amount.value=decimal(s?s.amount-s.paid:due(b));
+      form.elements.amount.dispatchEvent(new Event('input'));
     };
   }
   function receipt(b) {
@@ -474,7 +488,7 @@ const adminPanel = (() => {
       <small>Riferimento ${esc(b.id)}</small><div>
       ${line('Totale','',eur(b.total))}${c.payments.filter(p=>p.bookingId===b.id).map(p=>line(labels[p.method],stamp(p.at),eur(p.amount))).join('')}
       ${line('Incassato','',eur(b.paid))}${line('Residuo','',eur(due(b)))}</div>
-      <small>Riepilogo non fiscale</small></div>`+btn('print','Stampa o salva PDF','','a-cta'));
+      <small>${h.practice?'DEMO · Nessun pagamento reale · ':''}Riepilogo non fiscale</small></div>`+btn('print','Stampa o salva PDF','','a-cta'));
   }
   const method = () => choices('method','Metodo',opt('cash','Contanti')+opt('card','Carta'));
   async function review(s,type,until=s.until) {
@@ -554,7 +568,12 @@ const adminPanel = (() => {
         day=d.date;
         if(h.single&&min(a.start)<afternoon){morning=true;scroll=null}
         if(page==='calendar')h.render();
-        h.close();h.toast(moving?(result.count||1)+' modifiche salvate':block?'Campo bloccato':'Prenotazione salvata');
+        h.close();
+        if(result?.whatsappIssue){
+          const issue=result.whatsappIssue==='meta190'?'WhatsApp non inviato. Verifica l’autorizzazione Meta (190).':
+            result.whatsappIssue==='notSent'?'WhatsApp non inviato.':'Invio WhatsApp non verificato.';
+          h.toast('Prenotazione salvata. '+issue+' Avvisa il cliente.');
+        }else h.toast(moving?(result.count||1)+' modifiche salvate':block?'Campo bloccato':'Prenotazione salvata');
       });
     const f=form.elements;
     const read=()=>{
@@ -909,3 +928,4 @@ const adminPanel = (() => {
 })();
 export function renderAdmin(h) {return adminPanel.render(h)}
 export function bindAdmin(h) {adminPanel.bind(h)}
+

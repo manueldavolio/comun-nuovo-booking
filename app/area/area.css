@@ -26,3 +26,8 @@
 #courts[data-tap] .tap-context>:first-child{margin-right:auto;overflow-wrap:anywhere;min-width:0;max-width:100%;text-align:left}
 #courts[data-tap] .tap-context a:hover{text-decoration:underline}
 #courts[data-tap] .booking-main>.tap-context{grid-column:1/-1;margin-bottom:0}
+#courts .tap-context.tap-simulation{background:#102849;color:#fff;display:flex;flex-wrap:wrap;gap:8px 18px;align-items:center;padding:11px 15px;border-radius:12px}
+#courts .tap-simulation strong{color:#cbfb46}
+#courts .tap-simulation a{color:white;text-decoration:underline;text-underline-offset:3px}
+#courts .tap-simulation small{color:#e4edff}
+dialog.ca-modal .tap-proof{display:block;color:#094686;background:#eaf3ff;padding:8px 12px;border-radius:8px}

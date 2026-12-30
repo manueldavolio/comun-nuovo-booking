@@ -2,6 +2,7 @@
 
 import { useState, useEffect, useRef } from "react";
 import Mappa from "./mappa";
+import { paymentLabel } from "../../public/centri/payment-place.mjs";
 import { icons } from "../../public/centri/icons.mjs";
 import { brand } from "./brand.mjs";
 import { observeAccount, operatorAgenda } from "./account";
@@ -91,7 +92,7 @@ function Booking({choice,preview,close}){
     <div className="tp-summary">
       <b><Icon name="calendar"/>{formatDay(date,true)}</b>
       <b><Icon name="clock"/>{item.start} – {item.end} · {minutes} min</b>
-      <b><Icon name="wallet"/>Pagamento al bar</b>
+      <b><Icon name="wallet"/>Pagamento {paymentLabel(venue)}</b>
       {discounted&&<b className="tp-save">Promo · Risparmi {money(discounted.standard-item.total)}</b>}
       <div className="tp-spread">Totale campo<strong>{money(item.total)}</strong></div>
     </div>
@@ -274,7 +275,7 @@ export default function Portal({initial,preview}) {
                   <b>Centro chiuso fino a {formatDay(v.until,true)} compreso.</b>
                   {v.reopens<=next(data.today,365)&&<button className="tp-link" onClick={()=>showDay(v.reopens)}>Vedi {formatDay(v.reopens,true)} <Icon name="arrow" size={16}/></button>}
                 </div>:v.fields.filter(f=>f.sports.includes(applied.sport)).map(f=><Field key={[f.id,date,applied.sport,applied.when,duration].join(':')} field={f} sport={applied.sport} when={applied.when} select={item=>!loading&&setModal({item,field:f,venue:v,date,minutes:duration})}/>)}
-                <div className="tp-payment"><Icon name="wallet" size={16}/> Pagamento al bar <span>·</span> Prezzi per campo</div>
+                <div className="tp-payment"><Icon name="wallet" size={16}/> Pagamento {paymentLabel(v)} <span>·</span> Prezzi per campo</div>
               </article>)}
             </section>
           </div>

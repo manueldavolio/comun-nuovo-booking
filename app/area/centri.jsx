@@ -408,6 +408,8 @@ export default function Centri({account,initialNew=false}){
   </div>;
   if(account.role==="admin"&&typeof window!=="undefined"&&new URLSearchParams(location.search).get("sicurezza")==="1")
     return <Security account={account} Icon={Icon}/>;
+  if(account.role==="admin"&&typeof window!=="undefined"&&new URLSearchParams(location.search).get("pannello")==="demo")
+    return <Practice account={account}/>;
   return <Directory account={account} initialNew={initialNew}/>;
 }
 
@@ -501,6 +503,7 @@ function Directory({account,initialNew}){
         <div className="tc-row ts-actions">
           {!operatorOnly&&account.managed&&<a className="tc-button ts-security-link" href="/area?vista=centri&pannello=avvisi">Notifiche</a>}
           {!operatorOnly&&<a className="tc-button ts-security-link" href="/area?vista=club&pannello=studio">Assistente e Club</a>}
+          {admin&&<a className="tc-button ts-security-link" href="/area?vista=centri&pannello=demo"><Icon name="shield"/>Demo privata</a>}
           {admin&&<a className="tc-button ts-security-link" href="/area?vista=centri&sicurezza=1"><Icon name="shield"/>Sicurezza</a>}
           {data&&!operatorOnly&&<button className="tc-button tc-lime" onClick={()=>open("apply")}><Icon name="plus"/>Registra un centro</button>}
         </div>
@@ -544,5 +547,87 @@ function Directory({account,initialNew}){
       </>}
     </main>
     {action&&data&&!operatorOnly&&<ActionDialog action={action} close={close} save={save} reload={reload}/>}
+  </div>;
+}
+
+function Practice({account}){
+  const [items,setItems]=useState(null),[error,setError]=useState(""),[action,setAction]=useState(null);
+  const [version,refresh]=useState(0),[busy,setBusy]=useState(false),[notice,setNotice]=useState("");
+  useEffect(()=>{
+    const controller=new AbortController();
+    setError("");setItems(null);
+    request(account.id,{type:"list",practice:true},controller.signal)
+      .then(data=>{
+        if(controller.signal.aborted)return;
+        setItems(data.items);
+        const url=new URL(location.href);
+        const item=data.items.find(c=>c.id===url.searchParams.get("orari"));
+        if(item){
+          url.searchParams.delete("orari");history.replaceState(null,"",url);
+          setAction({type:"calendar",item});
+        }
+      })
+      .catch(e=>{if(!controller.signal.aborted)setError(e.message)});
+    return ()=>controller.abort();
+  },[account.id,version]);
+  async function save(payload){
+    const res=await request(account.id,{...payload,practice:true});
+    if(res.review)return res;
+    setAction(null);setNotice(payload.type==="practice.reset"?"Esempi ripristinati.":"Modifiche salvate solo nella demo.");
+    refresh(n=>n+1);
+    return res;
+  }
+  async function reset(item){
+    if(busy||!window.confirm("Ripristinare gli esempi di "+item.name+"? Le modifiche di prova di questa sola sede verranno eliminate."))return;
+    setBusy(true);setError("");setNotice("");
+    try{await save({type:"practice.reset",id:item.id,revision:item.revision,confirm:true})}
+    catch(e){setError(e.message)}finally{setBusy(false)}
+  }
+  return <div className="tc tc-practice">
+    <div className="tc-night">
+      <header className="tc-wrap tc-spread">
+        <a className="tc-mark" href="/area?vista=centri"><img src={brand.mark} width="36" alt=""/>{brand.name}</a>
+        <a href="/area?vista=centri">Esci dalla demo</a>
+      </header>
+      <div className="tc-wrap tc-head">
+        <span className="tc-kicker"><Icon name="shield"/>Demo privata · Solo direzione</span>
+        <h1>{items?.[0]?.networkName||"Centri dimostrativi"}</h1>
+        <p>Apri l’agenda o prova a prenotare come giocatore. I dati restano separati dai centri operativi.</p>
+      </div>
+    </div>
+    <main className="tc-wrap">
+      <p className="tc-note"><strong>Usa solo dati di fantasia.</strong> Tariffe, incassi e prenotazioni sono esempi. Nessun addebito, invio di messaggi o apertura dei cancelli.</p>
+      {notice&&<p role="status" className="tc-success">{notice}</p>}
+      {error&&<p role="alert">{error} <button className="tc-link" onClick={()=>refresh(n=>n+1)}>Ricarica</button></p>}
+      {!items&&!error&&<p role="status">Apro le agende di prova…</p>}
+      {items?.length===0&&<p>Nessun centro di prova configurato.</p>}
+      <div className="tc-grid">
+        {items?.map(item=><article key={item.id} className="tc-card tc-stack">
+          <div className="tc-spread"><span className="tc-state"><Icon name="shield" size={14}/> Privato</span>
+            <small>{item.fields.length===1?"1 campo":item.fields.length+" campi"}</small></div>
+          <div><h2>{item.name}</h2><p className="tc-location">{item.address} · {item.city}</p></div>
+          <div>{item.fields.map(field=><div key={field.name} className="tc-demo-field"><strong>{field.name}</strong>
+            <p>{field.sports.join(" · ")}</p></div>)}</div>
+          {item.hint&&<p className="tc-demo-hint">{item.hint}</p>}
+          <div className="tc-stack tc-demo-main">
+            <a className="tc-button" href={href("admin",item.id)}><Icon name="calendar"/>Apri agenda</a>
+            <div className="tc-row"><a className="tc-button tc-secondary" href={href("book",item.id)}>Giocatore</a>
+              <a className="tc-button tc-secondary" href={href("operatore",item.id)}>Operatore</a></div>
+          </div>
+          <details><summary>Impostazioni e altre prove</summary>
+            <div className="tc-stack">
+              <a className="tc-link" href={href("settings",item.id)}>Centro e punto di pagamento</a>
+              <a className="tc-link" href={href("admin",item.id)+"&pannello=campi"}>Campi e tariffe</a>
+              <button className="tc-link" onClick={()=>setAction({type:"calendar",item})}>Orari e chiusure</button>
+              <button className="tc-link" onClick={()=>setAction({type:"entrance",item})}>Accesso e domotica</button>
+              <a className="tc-link" href={href("servizi",item.id)+"&da=gestore"}>Corsi, QR e redditività</a>
+              <a className="tc-link" href={href("import",item.id)}>Prova importazione CSV</a>
+              <button className="tc-link tc-red" disabled={busy} onClick={()=>reset(item)}>Ripristina esempi</button>
+            </div>
+          </details>
+        </article>)}
+      </div>
+    </main>
+    {action&&<ActionDialog action={action} close={()=>setAction(null)} save={save} reload={()=>refresh(n=>n+1)}/>}
   </div>;
 }

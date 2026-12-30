@@ -3,6 +3,7 @@
 import {useCallback,useEffect,useRef,useState} from "react";
 import {logout,loginPage} from "../gioca/account";
 import {brand} from "../gioca/brand.mjs";
+import {practiceId} from "../../lib/portale/venues.mjs";
 import {icons} from "../../public/centri/icons.mjs";
 import {dayWindows,scheduled} from "../../public/centri/schedule.mjs";
 import {hoursLabel} from "../../public/centri/cancellation.mjs";
@@ -383,13 +384,13 @@ export default function Operatore({account,centerId}){
   return <div className={grid?"op op-table":"op"}>
     <header><div className="op-wrap op-row">
       {account.desk?<div className="op-logo">{logo}</div>:<a className="op-logo" href="/" aria-label={brand.name+" home"}>{logo}</a>}
-      <nav><a href={"/area?vista=servizi&da=banco&pannello=checkin&center="+encodeURIComponent(centerId)}>Check-in</a>{!account.desk&&<a href="/area?vista=centri">Centri</a>}
+      <nav><a href={"/area?vista=servizi&da=banco&pannello=checkin&center="+encodeURIComponent(centerId)}>Check-in</a>{!account.desk&&<a href={practiceId(centerId)?"/area?vista=centri&pannello=demo":"/area?vista=centri"}>Centri</a>}
         <button type="button" onClick={()=>logout().catch(e=>setError(e.message))}><Icon name="logout" size={16}/>Esci</button>
       </nav>
     </div></header>
     <main className="op-wrap" aria-busy={busy&&!sheet}>
       <div className="op-heading">
-        <div><p className="op-tag">Area operatore</p><h1>{day?.name||"Agenda"}</h1></div>
+        <div><p className="op-tag">{practiceId(centerId)?"Demo privata · incassi simulati":"Area operatore"}</p><h1>{day?.name||"Agenda"}</h1></div>
         {day&&<button type="button" className="op-primary" aria-label="Nuova prenotazione" disabled={disabled} onClick={()=>create()}>
           <Icon name="plus"/><span>Nuova prenotazione</span><span className="op-short">Prenota</span>
         </button>}
@@ -452,4 +453,3 @@ export default function Operatore({account,centerId}){
     </Sheet>}
   </div>;
 }
-

@@ -1,6 +1,7 @@
 "use client";
 import {useEffect,useRef,useState} from "react";
 import {loginPage,logout} from "../gioca/account";
+import {practiceId} from "../../lib/portale/venues.mjs";
 import {deskIdleMs} from "../../public/centri/desk-time.mjs";
 import Courses from "./courses";
 import Visits from "./visits";
@@ -32,7 +33,8 @@ export default function Services({account,initial,center,office,counter}){
   function reveal(bookingId,signal){
     return request(account,{office:false,centerId:data.id,action:{type:"entrance.reveal",bookingId}},signal);
   }
-  const back=counter?"/area?vista=operatore&center="+encodeURIComponent(center||""):office?"/area?vista=centri":"/area?vista=mine";
+  const practice=practiceId(center);
+  const back=practice?"/area?vista=centri&pannello=demo":counter?"/area?vista=operatore&center="+encodeURIComponent(center||""):office?"/area?vista=centri":"/area?vista=mine";
   function address(id,key){
     const params=new URLSearchParams({vista:"servizi",center:id,pannello:key});
     if(office)params.set("da",counter?"banco":"gestore");
@@ -65,7 +67,7 @@ export default function Services({account,initial,center,office,counter}){
     try{
       let id=data?.id;
       if(!id){
-        const result=await send({action:{type:"services.list"}});
+        const result=await send({...(practice?{centerId:center}:{}),action:{type:"services.list"}});
         if(controller.signal.aborted)return false;
         setCenters(result.centers);
         if(!result.centers.length)throw Error("Non ci sono centri disponibili per questo profilo.");
@@ -97,12 +99,12 @@ export default function Services({account,initial,center,office,counter}){
   return <div className="tpplus">
     <header><div className="row">
       <a className="tpplus-logo" href={account.desk?back:"/"}><img src="/portale/simbolo.svg" alt="" width="31"/>Tap&amp;Play</a>
-      <a href={back}>{counter?"Agenda":office?"I miei centri":"Prenotazioni"}</a>
+      <a href={back}>{practice?"Centri demo":counter?"Agenda":office?"I miei centri":"Prenotazioni"}</a>
       <button onClick={()=>{clearPin(n=>n+1);logout().catch(()=>setError("Verifica la connessione per uscire."))}}>Esci</button>
     </div></header>
     <main aria-busy={busy}>
       <div className="row tpplus-top">
-        <div><small>{office?(data?.desk?"Banco":"Gestione centro"):"Servizi del centro"}</small>
+        <div><small>{practice?"Demo privata · operazioni simulate":office?(data?.desk?"Banco":"Gestione centro"):"Servizi del centro"}</small>
           {centers.length>1?<select disabled={busy} aria-label="Centro" value={data?.id||""}
             onChange={e=>{clearPin(n=>n+1);location.assign(address(e.target.value,current))}}>
             {!data&&<option value="">Scegli un centro</option>}

@@ -1,3 +1,4 @@
+import {paymentPlaces,paymentPlace,paymentLabel} from "./payment-place.mjs";
 /** Account, ruoli e configurazione del solo centro selezionato. */
 function mgButton(h,action,label,icon='',kind='',id=''){
   return `<button class="btn ${kind}" type="button" data-mg="${action}" data-id="${h.esc(id)}">${icon?h.icon(icon,18):''}${h.esc(label)}</button>`;
@@ -135,6 +136,13 @@ function mgVenue(h){
           <p><b>Responsabile</b> gestisce anche impianti, tariffe e importazione delle prenotazioni.</p>
           <p><b>Titolare</b> gestisce anche accessi, dati e visibilità del centro.</p>
         </div>
+        <h3>Pagamento in sede</h3>
+        ${owner||u.role==='manager'?`<form id="mg-payment-place" class="mg-stack">
+          <label>Dove si paga?<select name="paymentPlace" required>${Object.entries(paymentPlaces).map(([key,label])=>
+            `<option value="${key}" ${paymentPlace(c)===key?'selected':''}>${label[0].toUpperCase()+label.slice(1)}</option>`).join('')}</select></label>
+          <p class="muted">L’indicazione vale per le nuove prenotazioni di questo centro.</p>
+          <button type="submit" class="btn primary">Salva punto di pagamento</button>
+        </form>`:`<p>Pagamento ${paymentLabel(c)}</p>`}
         <h3>Servizi del centro</h3>
         <div class="mg-info">
           <span>Pagamenti online · ${!h.demo&&h.online?'Configurati':'Non attivi'}</span>
@@ -207,6 +215,18 @@ export function bindSettings(h) {
         });
       }
     }catch(error){h.toast(error.message)}
+  };
+  const payment=root.querySelector('#mg-payment-place');
+  if(payment)payment.onsubmit=async ev=>{
+    ev.preventDefault();
+    if(h.c.id!==center||!['owner','manager'].includes(h.u.role))return;
+    const submit=payment.querySelector('button[type=submit]');
+    if(submit.disabled)return;
+    submit.disabled=true;
+    try{
+      await h.run({type:'paymentPlace',paymentPlace:payment.elements.paymentPlace.value});
+      h.toast('Punto di pagamento aggiornato');
+    }catch(error){h.toast(error.message)}finally{submit.disabled=false}
   };
   const form=root.querySelector('#mg-branding');
   if(form)form.onsubmit=async ev=>{

@@ -7,7 +7,7 @@ import Centri from "./centri";
 import BookingAlerts from "./booking-alerts.jsx";
 import {alertScope} from "./booking-alerts.mjs";
 import Operatore from "./operatore";
-import {localClub,venueId} from "../../lib/portale/venues.mjs";
+import {practiceId,localClub,venueId} from "../../lib/portale/venues.mjs";
 import "./area.css";
 
 const Services=dynamic(()=>import("./services"),{loading:()=> <p role="status">Apro i servizi…</p>});
@@ -82,7 +82,8 @@ export default function Area(){
         setOperator({account,centerId});
         return;
       }
-      const scope=alertScope(account,staff||view==="centri"||view==="operatore"||!view);
+      const practice=practiceId(params.get("center"))||params.get("pannello")==="demo";
+      const scope=!practice&&alertScope(account,staff||view==="centri"||view==="operatore"||!view);
       if(scope&&params.get("sicurezza")!=="1"&&params.get("centro")!=="nuovo"){
         setAlerts({uid:account.id,scope,show:params.get("pannello")==="avvisi"});
       }
@@ -96,7 +97,7 @@ export default function Area(){
       const loaded=await loadCalendar();
       if(!active)return;
       if(!loaded){setFailed(true);return}
-      window.courtsAuth={single:true,staff,profile:account.id,managed:account.managed,director:account.role==="admin",logout,loginPage};
+      window.courtsAuth={single:true,staff,practice:practiceId(params.get("center")),profile:account.id,managed:account.managed,director:account.role==="admin",logout,loginPage};
       window.dispatchEvent(new Event("start-centri"));
     }).catch(()=>{if(active)setFailed(true)});
     return ()=>{
