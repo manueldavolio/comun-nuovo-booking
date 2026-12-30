@@ -113,6 +113,7 @@ function modal(title,body,cb){
     mark.className="tap-proof";
     mark.textContent="Demo privata · solo dati di prova, nessun invio o addebito";
     form.prepend(mark);
+    form.querySelectorAll('[data-copy],[data-st-action="share"]').forEach(el=>el.remove());
     const phone=form.elements.namedItem("phone");
     if(phone?.required&&!phone.value)phone.value="0000000000";
   }
@@ -412,7 +413,7 @@ function render(){
   if(h.single)singleControls();
   if(h.practice){
     const landing="/area?vista=centri&pannello=demo";
-    root.querySelectorAll('[data-nav="alerts"],[data-nav="alertPrefs"],[data-nav="portal"],[data-nav="account"],[data-copy],[data-mg="portal"]').forEach(el=>el.remove());
+    root.querySelectorAll('[data-nav="alerts"],[data-nav="alertPrefs"],[data-nav="portal"],[data-nav="account"],[data-copy],[data-mg="portal"],[data-mg="share"],.nt-tools').forEach(el=>el.remove());
     root.querySelectorAll('a[href*="orari="]').forEach(el=>{el.href=landing+"&orari="+encodeURIComponent(current.id)});
     const home=root.querySelector(".tap-home");
     if(home)home.href=landing;
@@ -445,6 +446,7 @@ async function init(){
   h.propose=h.single?undefined:i=>propose(h,i);
   params=new URLSearchParams(location.search);
   h.pannello=tap?params.get("pannello"):null;
+  h.demoDate=h.practice?params.get("data"):null;
   if(!tap&&"serviceWorker" in navigator){
     const scope=location.pathname==="/"?"/":"/centri/";
     navigator.serviceWorker.register(scope+"sw.js",{scope,updateViaCache:"none"}).catch(()=>{});

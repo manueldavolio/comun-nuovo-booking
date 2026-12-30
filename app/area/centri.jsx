@@ -610,7 +610,7 @@ function Practice({account}){
             <p>{field.sports.join(" · ")}</p></div>)}</div>
           {item.hint&&<p className="tc-demo-hint">{item.hint}</p>}
           <div className="tc-stack tc-demo-main">
-            <a className="tc-button" href={href("admin",item.id)}><Icon name="calendar"/>Apri agenda</a>
+            <a className="tc-button" href={href("admin",item.id)+(item.demoDate?"&data="+item.demoDate:"")}><Icon name="calendar"/>Apri agenda{item.demoDate?" · "+item.demoDate.slice(5).split("-").reverse().join("/"):""}</a>
             <div className="tc-row"><a className="tc-button tc-secondary" href={href("book",item.id)}>Giocatore</a>
               <a className="tc-button tc-secondary" href={href("operatore",item.id)}>Operatore</a></div>
           </div>

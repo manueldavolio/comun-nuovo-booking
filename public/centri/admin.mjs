@@ -732,6 +732,7 @@ const adminPanel = (() => {
     const ctx=[c.id,h.u.id,h.u.role,!!h.single,!!h.tap].join('|');
     if(key!==ctx) {
       key=ctx;day=h.today;page='calendar';zoom=h.tap&&h.single?100:h.single?56:44;filter='';range='month';scroll=null;
+      if(h.practice&&/^\d{4}-\d{2}-\d{2}$/.test(h.demoDate||'')&&c.bookings.some(b=>b.date===h.demoDate))day=h.demoDate;
       if(h.tap&&managers()&&h.pannello==='campi')page='settings';
       morning=false;view=defaultView();
     }
