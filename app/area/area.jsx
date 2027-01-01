@@ -4,6 +4,7 @@ import {useEffect,useState} from "react";
 import {session,loginPage,logout,operatorAgenda} from "../gioca/account";
 import dynamic from "next/dynamic";
 import Centri from "./centri";
+import Inbox from "./inbox.jsx";
 import BookingAlerts from "./booking-alerts.jsx";
 import {alertScope} from "./booking-alerts.mjs";
 import Operatore from "./operatore";
@@ -84,7 +85,10 @@ export default function Area(){
       }
       const scope=alertScope(account,staff||view==="centri"||view==="operatore"||!view);
       if(scope&&params.get("sicurezza")!=="1"&&params.get("centro")!=="nuovo"){
-        setAlerts({uid:account.id,scope,show:params.get("pannello")==="avvisi"});
+        const show=params.get("pannello")==="avvisi";
+        const focus=/^#tp-[a-f0-9]{24}$/.test(location.hash)?location.hash.slice(1):"";
+        setAlerts({uid:account.id,scope,show,focus,managed:account.managed||account.role==="admin"});
+        if(show)return;
       }
       if(view==="club"&&!account.desk){setClub(account);return}
       const initialNew=params.get("centro")==="nuovo";
@@ -96,7 +100,7 @@ export default function Area(){
       const loaded=await loadCalendar();
       if(!active)return;
       if(!loaded){setFailed(true);return}
-      window.courtsAuth={single:true,staff,profile:account.id,managed:account.managed,director:account.role==="admin",logout,loginPage};
+      window.courtsAuth={single:true,staff,inbox:!!scope,profile:account.id,managed:account.managed,director:account.role==="admin",logout,loginPage};
       window.dispatchEvent(new Event("start-centri"));
     }).catch(()=>{if(active)setFailed(true)});
     return ()=>{
@@ -109,6 +113,7 @@ export default function Area(){
       reset();
     };
   },[]);
+  if(alerts?.show)return <Inbox key={alerts.uid} {...alerts}/>;
   const banner=alerts?<BookingAlerts key={alerts.uid} {...alerts}/>:null;
   if(services)return <Services {...services}/>;
   if(club)return <>{banner}<Club account={club}/></>;

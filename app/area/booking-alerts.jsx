@@ -4,7 +4,7 @@ import {testPush} from "../../public/centri/tap-push.mjs";
 import {inspectAlerts,enableAlerts} from "./booking-alerts.mjs";
 import "./booking-alerts.css";
 
-export default function BookingAlerts({uid,scope,show}){
+export default function BookingAlerts({uid,scope,show,onChange,onClose}){
   const [device,setDevice]=useState(null);
   const [busy,setBusy]=useState(false);
   const [message,setMessage]=useState("");
@@ -35,6 +35,7 @@ export default function BookingAlerts({uid,scope,show}){
   function close(){
     if(!device.ready)try{sessionStorage.setItem(key,"1")}catch{}
     setHidden(true);
+    onClose?.();
   }
   async function activate(){
     if(busy)return;
@@ -52,7 +53,7 @@ export default function BookingAlerts({uid,scope,show}){
         if(next.declined){
           setDevice(await inspectAlerts(uid,scope));
           setMessage("Permesso non concesso. Le preferenze restano invariate.");
-        }else setDevice(next);
+        }else{setDevice(next);onChange?.()}
       }
     }catch(error){
       if(active()){

@@ -905,7 +905,14 @@ const adminPanel = (() => {
     },{passive:false});
     sheet.ontouchcancel=()=>{cancelHold();sheet.querySelector('.a-held')?.classList.remove('a-held')};
   }
-  return {render,bind};
+  function focusBooking(host,b){
+    if(host!==h||host.c!==c||!h.isStaff||booking(b.id)!==b)return;
+    page='calendar';day=b.date;view=defaultView();scroll=null;
+    morning=min(b.start)<afternoon;
+    h.render();
+  }
+  return {render,bind,focusBooking};
 })();
 export function renderAdmin(h) {return adminPanel.render(h)}
 export function bindAdmin(h) {adminPanel.bind(h)}
+export function focusAdminBooking(h,b) {adminPanel.focusBooking(h,b)}

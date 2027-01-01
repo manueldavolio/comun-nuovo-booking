@@ -300,10 +300,16 @@ export async function openShare(h,code){
     const el=f.querySelector("[data-amount]");if(el)payBtn(h,el,{code});
   }catch(e){h.toast(e.message)}
 }
+const inHistory=(h,b)=>b.status==='cancelled'||b.date+b.end<h.today+h.time;
+export function focusMineBooking(h,b){
+  if(b.userId!==h.u.id||!field(h,b.resourceId))return;
+  past=inHistory(h,b);
+  h.render();
+}
 export function renderMine(h){
   const {u,c,esc,icon,eur}=h;
   const mine=c.bookings.filter(b=>b.userId===u.id&&field(h,b.resourceId));
-  const items=mine.filter(b=>(b.status==='cancelled'||b.date+b.end<h.today+h.time)===past).sort((a,b)=>(past?-1:1)*(a.date+a.start).localeCompare(b.date+b.start));
+  const items=mine.filter(b=>inHistory(h,b)===past).sort((a,b)=>(past?-1:1)*(a.date+a.start).localeCompare(b.date+b.start));
   const waits=c.waitlist.filter(w=>w.userId===u.id&&field(h,w.resourceId)&&['offered','waiting'].includes(w.status));
   const series=c.series.filter(s=>s.userId===u.id&&field(h,s.resourceId));
   return `<section class="mine stack"><div class="spread"><h1>Le mie prenotazioni</h1><button class="btn primary" id="new-me">${icon('plus',17)} Prenota</button></div><div class="tabs"><button class="${!past?"active":""}" id="upcoming">In programma</button><button class="${past?"active":""}" id="past">Storico</button></div>

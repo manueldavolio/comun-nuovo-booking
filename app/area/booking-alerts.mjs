@@ -5,14 +5,18 @@ export function alertScope(account,managementView=true){
   return managementView&&(account.role==="admin"||account.managed)?"staff":"bookings";
 }
 
-async function preferences(uid,scope,action){
+export async function preferences(uid,scope,action,signal){
   const res=await fetch("/api/portale/area",{
-    method:"POST",credentials:"same-origin",cache:"no-store",
+    signal,method:"POST",credentials:"same-origin",cache:"no-store",
     headers:{"Content-Type":"application/json","X-Tap-Profile":uid},
     body:JSON.stringify({workspace:scope==="staff"?"manage":"play",action})
   });
   const result=await res.json().catch(()=>null);
-  if(!res.ok||!result?.prefs)throw Error(result?.error||"Riapri la tua area e riprova.");
+  if(!res.ok||!result?.prefs){
+    const err=Error(result?.error||"Riapri la tua area e riprova.");
+    err.status=res.status;
+    throw err;
+  }
   return result;
 }
 

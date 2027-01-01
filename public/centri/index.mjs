@@ -8,11 +8,11 @@ import {renderFood,bindFood} from './food.mjs';
 import {renderStudio,bindStudio} from './studio.mjs';
 import {renderFinance,bindFinance} from './finance.mjs';
 import {icons} from './icons.mjs';
-import {renderAdmin,bindAdmin} from './admin.mjs';
+import {renderAdmin,bindAdmin,focusAdminBooking} from './admin.mjs';
 import {renderTeam,bindTeam} from './team.mjs';
 import {renderImport,bindImport} from './import.mjs';
 import {quote,slots} from './quotes.mjs';
-import {renderBook,bindBook,renderMine,bindMine,openShare,resetBooking,bookOffer} from './player.mjs';
+import {renderBook,bindBook,renderMine,bindMine,focusMineBooking,openShare,resetBooking,bookOffer} from './player.mjs';
 import {renderSettings,bindSettings,renderAssistant,bindAssistant} from './manage.mjs';
 
 const $=q=>document.querySelector(q);
@@ -271,6 +271,34 @@ function choose(){
   };f.querySelector("input").oninput=update;update();
 }
 function alerts(){return openAlerts(h)}
+function openBookingAlert(id,profile,center,view){
+  if(!tap||!h.single||!profile||profile!==window.courtsAuth?.profile||profile!==h.u?.id||
+     !center||center!==selected||center!==h.c?.id||view!==h.tab)return;
+  const staff=view==="admin"&&h.staff&&h.isStaff&&["owner","manager","staff"].includes(h.u.role);
+  const player=view==="mine"&&!h.staff&&!h.isStaff&&h.u.role==="player";
+  if(!staff&&!player)return;
+  // The fragment is a lookup key only. A booking may have moved since the alert.
+  const b=h.c.bookings.find(item=>item.id===id);
+  const field=b&&h.c.resources.find(r=>r.id===b.resourceId);
+  if(!b||!["confirmed","cancelled"].includes(b.status)||b.beforeCancel==="block"||b.paused||
+     (player&&(b.userId!==profile||!field||field.public===false)))
+    return toast("Prenotazione non disponibile. Controlla gli avvisi più recenti.");
+  if(staff)focusAdminBooking(h,b);
+  else focusMineBooking(h,b);
+  const row=[...root.querySelectorAll('[data-a="info"],[data-detail]')].find(el=>(el.dataset.detail??el.dataset.id)===id);
+  row?.scrollIntoView?.({block:"center",inline:"nearest"});
+  const cancelled=b.status==="cancelled";
+  const status=cancelled?(b.lateCancellation?"Disdetta tardiva":"Prenotazione annullata"):
+    b.noShowAt?"Assenza registrata":"Prenotazione confermata";
+  const balance=b.total-b.paid;
+  const payment=balance>0?(b.originTable==="bookings"?"Saldo da verificare":(staff?"Da incassare ":"Da pagare ")+eur(balance)):"Pagata";
+  // Keep the notification preview read-only, including cancelled appointments.
+  modal(status,`<strong>${esc(h.c.name)}</strong>
+    <div class="summary-top"><b>${esc(field?.name||"Campo archiviato")} · ${esc(b.sport)}</b>
+      <span>${esc(date(b.date))} ${esc(b.date.slice(0,4))} · ${esc(b.start)}–${esc(b.end)}</span></div>
+    ${staff&&b.name?`<p>${esc(b.name)}</p>`:""}
+    ${cancelled?"":`<div class="spread"><b>Totale ${eur(b.total)}</b><span>${payment}</span></div>`}`);
+}
 function singleNav(){
   const links=h.staff?
     [['admin','calendar','Agenda'],['studio','sparkles','Offerte'],...(current.food?[['kitchen','coffee','Sala']]:[]),...(current.finance?[['finance','wallet','Finanze']]:[])]:
@@ -418,6 +446,12 @@ async function init(){
   h.propose=h.single?undefined:i=>propose(h,i);
   params=new URLSearchParams(location.search);
   h.pannello=tap?params.get("pannello"):null;
+  // render() replaces the URL on entry. Keep the booking ID out of the query string.
+  const profile=tap&&window.courtsAuth?.profile;
+  const slot=profile&&/^#slot=[^&#]+$/.test(location.hash)&&
+    params.has("center")&&params.getAll("vista").length===1&&["admin","mine"].includes(params.get("vista"))&&
+    [...params.keys()].every(k=>["vista","center","data","ora"].includes(k))&&
+    new URLSearchParams(location.hash.slice(1)).get("slot");
   if(!tap&&"serviceWorker" in navigator){
     const scope=location.pathname==="/"?"/":"/centri/";
     navigator.serviceWorker.register(scope+"sw.js",{scope,updateViaCache:"none"}).catch(()=>{});
@@ -466,13 +500,14 @@ async function init(){
       const item=[...root.querySelectorAll("[data-st-id]")].find(el=>el.dataset.stId===id);
       if(item)item.scrollIntoView({block:"center"});else toast("Questa proposta non è più disponibile.");
     }
-    const pending=h.staff?null:JSON.parse(sessionStorage.getItem("ca-share")||"null");
+    const pending=h.staff||slot?null:JSON.parse(sessionStorage.getItem("ca-share")||"null");
     const code=params.get("quota")||(pending?.center===selected?pending.code:null);
     if(!h.staff&&code&&wanted===selected){
       if(h.u.id)sessionStorage.removeItem("ca-share");
       params.delete("quota");
       await openShare(h,code);
-    }else if(fromPortal&&!signal.aborted&&selected===wanted)openTapLink(h,params,root);
+    }else if(slot&&!signal.aborted)openBookingAlert(slot,profile,wanted,vista);
+    else if(fromPortal&&!signal.aborted&&selected===wanted)openTapLink(h,params,root);
     if(signal.aborted)return;
     let refreshing=false;
     const refresh=async()=>{

@@ -12,7 +12,9 @@ const historyKey=s=>s.id+':center:'+s.h.c.id;
 function mark(s){
   if(!active(s))return;
   const h=s.h,old=h.c.notifications.at(-1)?.id;
-  h.alertUnread=!!((old&&old!==saved(historyKey(s),''))||s.data?.items.some(n=>!n.read));
+  const inbox=h.tap&&window.courtsAuth?.inbox;
+  h.alertUnread=!!((!inbox&&old&&old!==saved(historyKey(s),''))||
+    s.data?.items.some(n=>!n.read&&(!inbox||(n.category==='staff')===h.staff)));
   document.querySelector('.quick .notification')?.classList.toggle('new',h.alertUnread);
 }
 export function alertBatch(items,device,now){
@@ -100,6 +102,10 @@ function show(s,form,data){
 }
 export async function openAlerts(h){
   if(!h.u?.id)return h.login();
+  if(h.tap&&window.courtsAuth?.inbox){
+    location.assign('/area?vista='+(h.staff?'centri':'mine')+'&pannello=avvisi');
+    return;
+  }
   syncAlerts(h);
   const s=live;
   const form=h.modal('Avvisi e notifiche',`<div class="row">${button('prefs','Preferenze notifiche',true)}${button('reload','Aggiorna')}</div>

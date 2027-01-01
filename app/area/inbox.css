@@ -1,0 +1,56 @@
+.tp-inbox-badge{margin-left:7px;display:inline-grid;place-items:center;min-width:24px;padding:2px 6px;border-radius:20px;background:#cbfb46;color:#07142d;font-weight:800}
+.tp-inbox{--ink:#07142d;--blue:#124bcd;--lime:#cbfb46;--muted:#51617b;font:500 15px/1.42 TapGeist,system-ui,sans-serif;letter-spacing:-.015em;overflow-wrap:anywhere;min-height:100dvh;color:var(--ink);background:#f3f6fb;padding-bottom:60px}
+.tp-inbox *{box-sizing:border-box;min-width:0}
+.tp-inbox :is(h1,h2,p,ul){margin:0;padding:0}
+.tp-inbox :is(button,a){font:inherit;font-weight:700;letter-spacing:inherit;text-decoration:none;background:none;border:0;color:var(--blue);cursor:pointer;padding:0;min-height:44px;display:inline-flex;align-items:center;justify-content:center;gap:6px;touch-action:manipulation}
+.tp-inbox :is(a,button):focus-visible{outline:3px solid #5099ff;outline-offset:3px}
+.tp-inbox button:disabled{opacity:.55;cursor:progress}
+.tp-inbox .ti-wrap{width:min(92%,750px);margin:auto}
+.tp-inbox header{background:var(--ink);color:#fff;padding:12px 0 16px}
+.tp-inbox :is(nav,.ti-meta,.ti-title,.ti-actions,.ti-slot>div){display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:4px 14px}
+.tp-inbox header :is(button,a){color:#fff}
+.tp-inbox h1{font-size:clamp(29px,5.4vw,44px);line-height:1.07;font-weight:810;letter-spacing:-.055em;margin:15px 0 4px}
+.tp-inbox .ti-meta{color:var(--muted);font-size:14px}
+.tp-inbox header .ti-meta{color:var(--lime);font-weight:730;font-size:16px}
+.tp-inbox .ti-filters{display:flex;flex-wrap:wrap;justify-content:flex-start;gap:7px;margin:18px 0 6px}
+.tp-inbox .ti-filters button,.tp-inbox .ti-more{border-radius:24px;border:1px solid #cbd6e5;background:white;padding:7px 14px;color:#314467;font-size:14px}
+.tp-inbox .ti-filters [aria-pressed=true]{color:white;background:var(--blue);border-color:var(--blue)}
+.tp-inbox .ti-tools{margin:0 0 9px;min-height:40px}
+.tp-inbox ul{display:grid;list-style:none;gap:12px}
+.tp-inbox .ti-row,.tp-inbox .ti-info,.tp-inbox .ti-error{background:white;border:1px solid #dae2f0;border-radius:19px;padding:20px 22px;box-shadow:0 3px 14px #173a7010}
+.tp-inbox .ti-info,.tp-inbox .ti-error{margin:16px 0}
+.tp-inbox .ti-error{background:#ffefeb;color:#802914}
+.tp-inbox .ti-unread{border-color:#9bbaff}
+.tp-inbox .ti-selected{box-shadow:0 0 0 2px var(--blue);border-color:transparent}
+.tp-inbox .ti-selected .ti-meta span{color:var(--blue);font-weight:780}
+.tp-inbox .ti-title{margin:9px 0 6px}
+.tp-inbox h2{font-size:clamp(20px,4vw,25px);font-weight:785;line-height:1.15;letter-spacing:-.035em}
+.tp-inbox .ti-dot,.tp-inbox .ti-ok,.tp-inbox .ti-warn{background:#e8f0ff;color:#143d9d;font-size:13px;font-weight:720;border-radius:22px;padding:3px 10px}
+.tp-inbox .ti-ok{background:#ddf6e8;color:#17553c}
+.tp-inbox .ti-warn{background:#ffebe5;color:#8f3011}
+.tp-inbox .ti-text{color:#394e6d;margin-top:8px}
+.tp-inbox .ti-slot{display:grid;gap:3px;padding:13px 15px;background:#f2f6fc;margin-top:13px;border-radius:13px}
+.tp-inbox .ti-slot strong{font-size:17px}
+.tp-inbox .ti-slot b{font-size:20px;letter-spacing:-.035em;font-variant-numeric:tabular-nums}
+.tp-inbox .ti-slot small{color:var(--muted);font-size:14px}
+.tp-inbox .ti-actions{margin-top:14px}
+.tp-inbox .ti-actions a{padding:10px 16px;color:white;background:var(--blue);border-radius:12px}
+.tp-inbox .ti-more{display:flex;margin:14px auto}
+.tp-inbox :is(a,button):hover{text-decoration:underline}
+.tp-inbox .tap-booking-alerts button:first-child{background:var(--blue);color:white;padding:10px 15px}
+@media(max-width:540px){
+ .tp-inbox header{padding:6px 0}
+ .tp-inbox h1{margin-top:9px}
+ .tp-inbox .ti-filters{gap:5px;margin:12px 0 4px}
+ .tp-inbox .ti-filters button{font-size:13px;padding:6px 11px;min-height:40px}
+ .tp-inbox .ti-row{padding:15px}
+ .tp-inbox .ti-tools{font-size:13px;gap:0 8px}
+ .tp-inbox .ti-actions{font-size:14px;gap:4px 9px}
+ .tp-inbox .ti-actions a{padding:9px 12px}
+ .tp-inbox .ti-slot{padding:10px 12px}
+}
+@media(max-width:390px){.tp-inbox .ti-actions>*{width:100%}}
+@media print{.tp-inbox,.tp-inbox-badge{margin-left:7px;display:none}}
+.tp-inbox .ti-switch{display:flex;gap:18px}
+.tp-inbox .ti-switch a{font-size:14px;color:#cad7ec}
+.tp-inbox .ti-switch a[aria-current]{color:white;box-shadow:inset 0 -3px #cbfb46}
