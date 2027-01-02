@@ -47,19 +47,19 @@ export async function sendWhatsAppBookingConfirmation(params: {
   to: string;
   fieldName: string;
   timeLabel: string;
-}) {
-  const token = process.env.WHATSAPP_TOKEN;
-  const phoneNumberId = process.env.WHATSAPP_PHONE_NUMBER_ID;
+}): Promise<"accepted" | "unavailable" | "rejected" | "meta190" | "unconfirmed"> {
+  const token = process.env.WHATSAPP_TOKEN?.trim();
+  const phoneNumberId = process.env.WHATSAPP_PHONE_NUMBER_ID?.trim();
 
   if (!token || !phoneNumberId) {
-    console.log("WhatsApp non configurato: manca token o phone number id");
-    return;
+    console.warn("WhatsApp non configurato");
+    return "unavailable";
   }
 
   const to = normalizePhoneForWhatsApp(params.to);
   if (!to) {
-    console.log("WhatsApp non inviato: numero non valido");
-    return;
+    console.warn("WhatsApp non inviato per numero non valido");
+    return "unavailable";
   }
 
   try {
@@ -67,6 +67,7 @@ export async function sendWhatsAppBookingConfirmation(params: {
       `https://graph.facebook.com/v22.0/${phoneNumberId}/messages`,
       {
         method: "POST",
+        signal: AbortSignal.timeout(5000),
         headers: {
           Authorization: `Bearer ${token}`,
           "Content-Type": "application/json",
@@ -92,14 +93,21 @@ export async function sendWhatsAppBookingConfirmation(params: {
       }
     );
 
-    const json = await response.json();
-    if (!response.ok) {
-      console.error("Errore invio WhatsApp:", json);
-    } else {
-      console.log("WhatsApp inviato:", json);
+    // Keep message contents, identifiers and recipient details out of the logs.
+    const json = await response.json().catch(() => null);
+    if (!response.ok || json?.error) {
+      const code = Number(json?.error?.code);
+      console.error("WhatsApp rifiutato da Meta", { http: response.status, code: Number.isSafeInteger(code) ? code : null });
+      if (code === 190) return "meta190";
+      return response.status >= 500 ? "unconfirmed" : "rejected";
     }
-  } catch (e) {
-    console.error("Errore invio WhatsApp:", e);
+    // Meta acceptance is not a delivery receipt. Never retry an ambiguous result.
+    if (json?.messages?.[0]?.id) return "accepted";
+    console.warn("Invio WhatsApp senza conferma di Meta");
+    return "unconfirmed";
+  } catch {
+    console.warn("Invio WhatsApp non verificato per errore di rete o timeout");
+    return "unconfirmed";
   }
 }
 

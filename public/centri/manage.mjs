@@ -1,3 +1,4 @@
+import {paymentPlaces,paymentPlace,paymentLabel,paymentRules,paymentSummary} from "./payment-place.mjs";
 /** Account, ruoli e configurazione del solo centro selezionato. */
 function mgButton(h,action,label,icon='',kind='',id=''){
   return `<button class="btn ${kind}" type="button" data-mg="${action}" data-id="${h.esc(id)}">${icon?h.icon(icon,18):''}${h.esc(label)}</button>`;
@@ -104,6 +105,7 @@ function mgVenue(h){
   const {c,u,esc:e}=h;
   const b=(...args)=>mgButton(h,...args);
   const owner=u.role==='owner';
+  const methods=paymentRules(c);
   const branding=owner?`<form id="mg-branding" class="mg-stack">
     <label>Nome del centro<input name="name" maxlength="70" required value="${e(c.name)}"></label>
     <label>Comune<input name="city" maxlength="70" required value="${e(c.city)}"></label>
@@ -135,6 +137,17 @@ function mgVenue(h){
           <p><b>Responsabile</b> gestisce anche impianti, tariffe e importazione delle prenotazioni.</p>
           <p><b>Titolare</b> gestisce anche accessi, dati e visibilità del centro.</p>
         </div>
+        <h3>Pagamento in sede</h3>
+        ${owner||u.role==='manager'?`<form id="mg-payment-place" class="mg-stack">
+          <label>Dove si paga?<select name="paymentPlace" required>${Object.entries(paymentPlaces).map(([key,label])=>
+            `<option value="${key}" ${paymentPlace(c)===key?'selected':''}>${label[0].toUpperCase()+label.slice(1)}</option>`).join('')}</select></label>
+          <b>Metodi accettati per i campi</b>
+          <label class="mg-check"><input name="cash" type="checkbox" ${methods.cash?'checked':''}> Contanti</label>
+          <label class="mg-check"><input name="card" type="checkbox" ${methods.card?'checked':''}> Carta al POS</label>
+          <label>Caparra per prenotazione (€)<input type="number" min="0" max="10000" step="0.01" name="deposit" value="${(methods.deposit/100).toFixed(2)}" required></label>
+          <p class="muted">I metodi valgono per gli incassi da ora in poi. Il luogo e la caparra si applicano alle nuove prenotazioni. Con zero non è prevista una caparra. La prenotazione resta confermata anche prima dell’incasso.</p>
+          <button type="submit" class="btn primary">Salva condizioni di pagamento</button>
+        </form>`:`<p>Pagamento ${paymentLabel(c)} · ${paymentSummary(c)}</p>`}
         <h3>Servizi del centro</h3>
         <div class="mg-info">
           <span>Pagamenti online · ${!h.demo&&h.online?'Configurati':'Non attivi'}</span>
@@ -207,6 +220,21 @@ export function bindSettings(h) {
         });
       }
     }catch(error){h.toast(error.message)}
+  };
+  const payment=root.querySelector('#mg-payment-place');
+  if(payment)payment.onsubmit=async ev=>{
+    ev.preventDefault();
+    if(h.c.id!==center||!['owner','manager'].includes(h.u.role))return;
+    const submit=payment.querySelector('button[type=submit]');
+    if(submit.disabled)return;
+    submit.disabled=true;
+    try{
+      const {cash,card,deposit,paymentPlace}=payment.elements;
+      if(!cash.checked&&!card.checked)throw Error('Seleziona almeno un metodo di pagamento.');
+      await h.run({type:'paymentPlace',paymentPlace:paymentPlace.value,
+        paymentRules:{cash:cash.checked,card:card.checked,deposit:Math.round(deposit.valueAsNumber*100)}});
+      h.toast('Condizioni di pagamento aggiornate');
+    }catch(error){h.toast(error.message)}finally{submit.disabled=false}
   };
   const form=root.querySelector('#mg-branding');
   if(form)form.onsubmit=async ev=>{

@@ -134,6 +134,10 @@ export default function Inbox({uid,scope,focus,managed}){
         </div>
       </div>
     </header>
+    {!staff&&data&&<details className="ti-wrap ti-promos"><summary>Inviti dei centri · {data.prefs.promoSince?"attivi":"disattivati"}</summary>
+      <p>Acconsento a ricevere qui inviti personalizzati dai centri in cui ho prenotato. Tap&amp;Play usa le date delle mie prenotazioni per propormi di tornare dopo 30 giorni o di giocare ancora se frequento spesso il centro. Posso revocare il consenso in qualsiasi momento. Nessuna email o notifica sul telefono.</p>
+      <button disabled={saving} onClick={()=>load({type:"alerts.promos",version:data.revision,enabled:!data.prefs.promoSince})}>{data.prefs.promoSince?"Revoca consenso":"Acconsento e attivo"}</button>
+    </details>}
     {settings&&<BookingAlerts uid={uid} scope={scope} show onChange={()=>load()} onClose={()=>setSettings(false)}/>}
     <main className="ti-wrap">
       {error&&<p className="ti-error" role="alert">{error} <button disabled={saving} onClick={()=>load()}>Riprova</button></p>}

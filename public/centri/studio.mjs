@@ -90,13 +90,13 @@ const studioUI=(()=>{
     };
     const ends=(preferred="")=>{
       const start=field("start").value;
-      const options=ticks.filter(t=>scheduled(h.c,field("date").value,start,t));
+      const options=ticks.filter(t=>scheduled(h.c,field("date").value,start,t,field("resourceId").value));
       fill("end",options,preferred,clock(minute(start)+60));
     };
     const starts=(preferred,end)=>{
       const date=field("date").value;
-      const options=ticks.filter((t,index)=>scheduled(h.c,date,t,ticks[index+1]));
-      fill("start",options,preferred,options.find(t=>scheduled(h.c,date,t,clock(minute(t)+60))));
+      const options=ticks.filter((t,index)=>scheduled(h.c,date,t,ticks[index+1],field("resourceId").value));
+      fill("start",options,preferred,options.find(t=>scheduled(h.c,date,t,clock(minute(t)+60),field("resourceId").value)));
       ends(field("start").value===preferred?end:"");
     };
     const refresh=()=>{
@@ -112,11 +112,11 @@ const studioUI=(()=>{
       if(!off&&t&&+field("capacity").value<2)field("capacity").value=8;
       f.querySelector("#st-price").textContent=off?"Prezzo campo (€)":t?"Quota squadra (€)":"Quota a persona (€)";
       f.querySelector("#st-places").textContent=t?"Squadre (2–24)":"Posti totali";
-      const date=field("date").value,closed=!dayWindows(h.c,date).length||h.c.closures?.some(x=>x.from<=date&&date<=x.until);
+      const date=field("date").value,closed=!dayWindows(h.c,date,r?.id).length||h.c.closures?.some(x=>x.from<=date&&date<=x.until);
       const start=field("start").value,end=field("end").value;
       const duration=minute(end)-minute(start);
       const allowed=[60,90,120,150,180,240,300,360,420,480,540,600].filter(n=>!Array.isArray(h.c.publicMinutes)||h.c.publicMinutes.includes(n));
-      const outside=!scheduled(h.c,date,start,end);
+      const outside=!scheduled(h.c,date,start,end,r?.id);
       const invalid=off&&!allowed.includes(duration);
       f.querySelector('[value="live"]').disabled=!!closed||outside||invalid;
       f.querySelector("#st-hint").textContent=closed?"Centro chiuso in questa data. Scegli un altro giorno per pubblicare.":outside?"Orario fuori dalle fasce di apertura del centro.":invalid?allowed.length?"Durate prenotabili online in minuti · "+allowed.join(", "):"Nessuna durata prenotabile online.":off?"L’offerta vale per l’intera fascia selezionata. Il campo rimane libero fino alla prenotazione.":r&&field("reserve").checked?"Il calendario verrà bloccato solo alla pubblicazione.":"Le quote si raccolgono al centro. La pubblicazione non occupa il campo.";
@@ -127,7 +127,8 @@ const studioUI=(()=>{
     field("category").onchange=()=>{if(field("category").value==="bar")field("resourceId").value="";refresh()};
     field("date").onchange=()=>{starts(field("start").value||"17:00",field("end").value);refresh()};
     field("start").onchange=()=>{ends();refresh()};
-    for(const k of ["resourceId","reserve","end"])field(k).onchange=refresh;
+    field("resourceId").onchange=field("date").onchange;
+    for(const k of ["reserve","end"])field(k).onchange=refresh;
   }
   function signup(h,i,manual=false){
     if(!h.u.id)return h.login();

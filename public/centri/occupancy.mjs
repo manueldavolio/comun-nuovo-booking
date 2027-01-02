@@ -6,9 +6,9 @@ const minutes = time => time === "24:00" ? 1440 :
 
 // Un minuto civile per campo, anche per gli orari importati fuori griglia.
 const closed = 0, open = 1, booked = 2;
-function opening(center,date) {
+function opening(center,date,id) {
   const mask = new Uint8Array(1440);
-  for (const {start,end} of dayWindows(center,date)) {
+  for (const {start,end} of dayWindows(center,date,id)) {
     const from = minutes(start), to = minutes(end);
     if (!(from < to)) continue;
     mask.fill(open,from,to);
@@ -26,11 +26,16 @@ export function occupancy(center,days,rows) {
   let occupiedMinutes = 0, availableMinutes = 0;
   for (const date of new Set(days)) {
     if (center.closures?.some(c=>c.from<=date && date<=c.until)) continue;
-    const mask = opening(center,date);
+    const mask = opening(center,date),fields=new Map();
     const capacity = mask.reduce((sum,n)=>sum+n,0);
     if (!capacity) continue;
-    byDay.set(date,{mask,fields:new Map()});
+    byDay.set(date,{mask,fields});
     availableMinutes += capacity * active.size;
+    for(const r of center.resources)if(r.active&&r.weekly){
+      const adjusted=opening(center,date,r.id);
+      fields.set(r.id,adjusted);
+      availableMinutes+=adjusted.reduce((sum,n)=>sum+n,0)-capacity;
+    }
   }
   for (const row of rows) {
     const day = byDay.get(row.date);

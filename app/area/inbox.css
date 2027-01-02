@@ -54,3 +54,6 @@
 .tp-inbox .ti-switch{display:flex;gap:18px}
 .tp-inbox .ti-switch a{font-size:14px;color:#cad7ec}
 .tp-inbox .ti-switch a[aria-current]{color:white;box-shadow:inset 0 -3px #cbfb46}
+.tp-inbox .ti-promos{margin:12px auto;font-size:14px;line-height:1.55}
+.tp-inbox .ti-promos summary{cursor:pointer;font-weight:650}
+.tp-inbox .ti-promos button{padding:10px 14px;border:1px solid currentColor;border-radius:12px}

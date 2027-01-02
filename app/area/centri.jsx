@@ -6,6 +6,8 @@ import {brand} from "../gioca/brand.mjs";
 import {icons} from "../../public/centri/icons.mjs";
 import Calendar,{initialCalendar,calendarPayload} from "./orari";
 import "./centri.css";
+import Portfolio from "./portfolio.jsx";
+import Facilities from "./facilities.jsx";
 import {InboxLink} from "./inbox.jsx";
 import Security from "./sicurezza";
 import Entrance,{initialEntrance,entrancePayload} from "./entrance";
@@ -345,7 +347,31 @@ function Invitation({invite,reload}){
   </article>;
 }
 
-function Venue({item,admin,open}){
+function Campaigns({item,save,practice=false}){
+  const [values,set]=useState(item.campaigns||{});
+  const [error,warn]=useState("");
+  const [busy,lock]=useState(false);
+  async function submit(){
+    if(busy)return;
+    warn("");lock(true);
+    try{await save({type:"campaigns.save",id:item.id,revision:item.revision,inactive:!!values.inactive,regular:!!values.regular})}
+    catch(e){warn(e.message)}finally{lock(false)}
+  }
+  return <details className="tc-campaigns">
+    <summary>Inviti automatici · {Number(!!item.campaigns?.inactive)+Number(!!item.campaigns?.regular)} attivi</summary>
+    <div className="tc-stack">
+      <p>{practice?"Simulazione privata. Nessun invito verrà inviato.":"Solo nel centro notifiche dei giocatori che hanno dato il consenso, senza prenotazioni future. Le sedi private sono escluse."}</p>
+      {[["inactive","Inattivi da 30 giorni","È passato un po’ dall’ultima partita. Vuoi tornare a giocare? Guarda i prossimi orari disponibili."],
+        ["regular","Abituali · almeno 3 giorni di gioco negli ultimi 30","Organizzi già la prossima partita? Scegli il giorno e verifica se il tuo campo è libero."]].map(([key,title,copy])=>
+        <div key={key}><label><input type="checkbox" checked={!!values[key]} onChange={e=>set({...values,[key]:e.target.checked})}/>{title}</label>
+          <p>«{copy}»</p></div>)}
+      <small>L’invito apre gli orari del centro. Dura 7 giorni. Per gli abituali è previsto un solo invito al mese, per gli inattivi uno per periodo di assenza.</small>
+      {error&&<p role="alert">{error}</p>}
+      <button className="tc-button tc-secondary" disabled={busy||["regular","inactive"].every(k=>!!values[k]===!!item.campaigns?.[k])} onClick={submit}>{practice?"Salva nella demo":"Salva inviti"}</button>
+    </div>
+  </details>;
+}
+function Venue({item,admin,open,save}){
   const {id,name,city,address,status,fields=[],listed,stats}=item;
   if(item.role==="operator")return <article className="tc-card tc-stack">
     <div><span className="tc-state">Operatore</span></div>
@@ -382,6 +408,7 @@ function Venue({item,admin,open}){
       <button className="tc-button tc-secondary" onClick={()=>open("operators",item)}><Icon name="users"/>Operatori</button>
       <a className="tc-link" href={href("operatore",id)}>Apri come operatore<Icon name="arrow" size={16}/></a>
     </div>}
+    {manage&&<Campaigns key={item.revision} item={item} save={save}/>}
     {admin?<div className="tc-management">
       {status!=="approved"&&<button className="tc-link" onClick={()=>open("approved",item)}><Icon name="check"/>{status==="suspended"?"Riattiva":"Approva"}</button>}
       {status==="pending"&&<button className="tc-link tc-red" onClick={()=>open("rejected",item)}>Rifiuta</button>}
@@ -409,6 +436,8 @@ export default function Centri({account,initialNew=false}){
   </div>;
   if(account.role==="admin"&&typeof window!=="undefined"&&new URLSearchParams(location.search).get("sicurezza")==="1")
     return <Security account={account} Icon={Icon}/>;
+  if(account.role==="admin"&&typeof window!=="undefined"&&new URLSearchParams(location.search).get("pannello")==="demo")
+    return <Practice account={account}/>;
   return <Directory account={account} initialNew={initialNew}/>;
 }
 
@@ -465,6 +494,7 @@ function Directory({account,initialNew}){
     const messages={
       entrance:payload.entrance?.enabled?"Accesso aggiornato. PIN attivo.":"Impostazioni di accesso salvate.",
       calendar:"Orari e chiusure aggiornati.",
+      "campaigns.save":"Inviti aggiornati. Solo chi aderisce li vedrà nel centro notifiche.",
       "desk.disable":"Account del bar disattivato.",
       "operator.add":response.invited?"Invito creato. Avvisa il dipendente di accettarlo su Tap&Play da Accesso gestore entro 7 giorni.":"Operatore aggiunto. Ricordagli di usare la stessa email per accedere.",
       "operator.remove":"Accesso operatore revocato.",
@@ -502,6 +532,7 @@ function Directory({account,initialNew}){
         <div className="tc-row ts-actions">
           {!operatorOnly&&(admin||account.managed)&&<InboxLink uid={account.id}/>}
           {!operatorOnly&&<a className="tc-button ts-security-link" href="/area?vista=club&pannello=studio">Assistente e Club</a>}
+          {admin&&<a className="tc-button ts-security-link" href="/area?vista=centri&pannello=demo"><Icon name="shield"/>Demo privata</a>}
           {admin&&<a className="tc-button ts-security-link" href="/area?vista=centri&sicurezza=1"><Icon name="shield"/>Sicurezza</a>}
           {data&&!operatorOnly&&<button className="tc-button tc-lime" onClick={()=>open("apply")}><Icon name="plus"/>Registra un centro</button>}
         </div>
@@ -519,6 +550,8 @@ function Directory({account,initialNew}){
       {!data&&!error&&<p role="status">Caricamento dei centri…</p>}
       {data&&<>
         {invitations.map(invite=><Invitation key={invite.operatorId} invite={invite} reload={save}/>)}
+        {!showingUsers&&items.filter(s=>["owner","manager","admin"].includes(s.role)).length>1&&<Portfolio uid={account.id} request={request}/>}
+        {!showingUsers&&<Facilities uid={account.id} items={items} request={request}/>}
         {admin&&data.stats&&<Summary stats={data.stats}/>}
         {admin&&<nav aria-label="Sezioni della direzione" className="tc-tabs">
           <button aria-pressed={!showingUsers} onClick={()=>change("centers")}>Centri ({items.length})</button>
@@ -534,7 +567,7 @@ function Directory({account,initialNew}){
         {showingUsers?<section className="tc-people">{visible.map((row,i)=><article className="tc-spread" key={i}>
           <div><strong>{row.name||"Utente Tap&Play"}</strong><p>{row.email}</p></div><div><b>{roles[row.role]||"Giocatore"}</b>
             <p>{row.centers===1?"1 centro":row.centers+" centri"}</p></div>
-        </article>)}</section>:<div className="tc-grid">{visible.map(item=><Venue item={item} admin={admin} key={item.id} open={open}/>)}</div>}
+        </article>)}</section>:<div className="tc-grid">{visible.map(item=><Venue item={item} save={save} admin={admin} key={item.id} open={open}/>)}</div>}
         {!visible.length&&operatorOnly&&<p>Nessuna agenda disponibile.</p>}
         {!visible.length&&!operatorOnly&&(!invitations.length||items.length>0)&&<div className="tc-card tc-empty">
           <Icon name={items.length||showingUsers?"search":"court"} size={34}/>
@@ -545,5 +578,90 @@ function Directory({account,initialNew}){
       </>}
     </main>
     {action&&data&&!operatorOnly&&<ActionDialog action={action} close={close} save={save} reload={reload}/>}
+  </div>;
+}
+
+function Practice({account}){
+  const [items,setItems]=useState(null),[error,setError]=useState(""),[action,setAction]=useState(null);
+  const [version,refresh]=useState(0),[busy,setBusy]=useState(false),[notice,setNotice]=useState("");
+  useEffect(()=>{
+    const controller=new AbortController();
+    setError("");setItems(null);
+    request(account.id,{type:"list",practice:true},controller.signal)
+      .then(data=>{
+        if(controller.signal.aborted)return;
+        setItems(data.items);
+        const url=new URL(location.href);
+        const item=data.items.find(c=>c.id===url.searchParams.get("orari"));
+        if(item){
+          url.searchParams.delete("orari");history.replaceState(null,"",url);
+          setAction({type:"calendar",item});
+        }
+      })
+      .catch(e=>{if(!controller.signal.aborted)setError(e.message)});
+    return ()=>controller.abort();
+  },[account.id,version]);
+  async function save(payload){
+    const res=await request(account.id,{...payload,practice:true});
+    if(res.review)return res;
+    setAction(null);setNotice(payload.type==="practice.reset"?"Esempi ripristinati.":"Modifiche salvate solo nella demo.");
+    refresh(n=>n+1);
+    return res;
+  }
+  async function reset(item){
+    if(busy||!window.confirm("Ripristinare gli esempi di "+item.name+"? Le modifiche di prova di questa sola sede verranno eliminate."))return;
+    setBusy(true);setError("");setNotice("");
+    try{await save({type:"practice.reset",id:item.id,revision:item.revision,confirm:true})}
+    catch(e){setError(e.message)}finally{setBusy(false)}
+  }
+  return <div className="tc tc-practice">
+    <div className="tc-night">
+      <header className="tc-wrap tc-spread">
+        <a className="tc-mark" href="/area?vista=centri"><img src={brand.mark} width="36" alt=""/>{brand.name}</a>
+        <a href="/area?vista=centri">Esci dalla demo</a>
+      </header>
+      <div className="tc-wrap tc-head">
+        <span className="tc-kicker"><Icon name="shield"/>Demo privata · Solo direzione</span>
+        <h1>{items?.[0]?.networkName||"Centri dimostrativi"}</h1>
+        <p>Apri l’agenda o prova a prenotare come giocatore. I dati restano separati dai centri operativi.</p>
+      </div>
+    </div>
+    <main className="tc-wrap">
+      <p className="tc-note"><strong>Usa solo dati di fantasia.</strong> Tariffe, incassi e prenotazioni sono esempi. Nessun addebito, invio di messaggi o apertura dei cancelli.</p>
+      {notice&&<p role="status" className="tc-success">{notice}</p>}
+      {error&&<p role="alert">{error} <button className="tc-link" onClick={()=>refresh(n=>n+1)}>Ricarica</button></p>}
+      {!items&&!error&&<p role="status">Apro le agende di prova…</p>}
+      {!!items?.length&&<Portfolio key={version} uid={account.id} request={request} practice/>}
+      {!!items?.length&&<Facilities uid={account.id} items={items} request={request} practice/>}
+      {items?.length===0&&<p>Nessun centro di prova configurato.</p>}
+      <div className="tc-grid">
+        {items?.map(item=><article key={item.id} className="tc-card tc-stack">
+          <div className="tc-spread"><span className="tc-state"><Icon name="shield" size={14}/> Privato</span>
+            <small>{item.fields.length===1?"1 campo":item.fields.length+" campi"}</small></div>
+          <div><h2>{item.name}</h2><p className="tc-location">{item.address} · {item.city}</p></div>
+          <div>{item.fields.map(field=><div key={field.name} className="tc-demo-field"><strong>{field.name}</strong>
+            <p>{field.sports.join(" · ")}</p></div>)}</div>
+          <Campaigns key={item.revision} item={item} save={save} practice/>
+          {item.hint&&<p className="tc-demo-hint">{item.hint}</p>}
+          <div className="tc-stack tc-demo-main">
+            <a className="tc-button" href={href("admin",item.id)+(item.demoDate?"&data="+item.demoDate:"")}><Icon name="calendar"/>Apri agenda{item.demoDate?" · "+item.demoDate.slice(5).split("-").reverse().join("/"):""}</a>
+            <div className="tc-row"><a className="tc-button tc-secondary" href={href("book",item.id)}>Giocatore</a>
+              <a className="tc-button tc-secondary" href={href("operatore",item.id)}>Operatore</a></div>
+          </div>
+          <details><summary>Impostazioni e altre prove</summary>
+            <div className="tc-stack">
+              <a className="tc-link" href={href("settings",item.id)}>Centro e punto di pagamento</a>
+              <a className="tc-link" href={href("admin",item.id)+"&pannello=campi"}>Campi e tariffe</a>
+              <button className="tc-link" onClick={()=>setAction({type:"calendar",item})}>Orari e chiusure</button>
+              <button className="tc-link" onClick={()=>setAction({type:"entrance",item})}>Accesso e domotica</button>
+              <a className="tc-link" href={href("servizi",item.id)+"&da=gestore"}>Corsi, QR e redditività</a>
+              <a className="tc-link" href={href("import",item.id)}>Prova importazione CSV</a>
+              <button className="tc-link tc-red" disabled={busy} onClick={()=>reset(item)}>Ripristina esempi</button>
+            </div>
+          </details>
+        </article>)}
+      </div>
+    </main>
+    {action&&<ActionDialog action={action} close={()=>setAction(null)} save={save} reload={()=>refresh(n=>n+1)}/>}
   </div>;
 }

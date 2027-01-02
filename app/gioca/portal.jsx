@@ -2,6 +2,7 @@
 
 import { useState, useEffect, useRef } from "react";
 import Mappa from "./mappa";
+import { paymentLabel,paymentSummary } from "../../public/centri/payment-place.mjs";
 import { icons } from "../../public/centri/icons.mjs";
 import { brand } from "./brand.mjs";
 import { observeAccount, operatorAgenda } from "./account";
@@ -91,7 +92,8 @@ function Booking({choice,preview,close}){
     <div className="tp-summary">
       <b><Icon name="calendar"/>{formatDay(date,true)}</b>
       <b><Icon name="clock"/>{item.start} – {item.end} · {minutes} min</b>
-      <b><Icon name="wallet"/>Pagamento al bar</b>
+      <b><Icon name="wallet"/>Pagamento {paymentLabel(venue)}</b>
+      <small>{paymentSummary(venue,item.total)}</small>
       {discounted&&<b className="tp-save">Promo · Risparmi {money(discounted.standard-item.total)}</b>}
       <div className="tp-spread">Totale campo<strong>{money(item.total)}</strong></div>
     </div>
@@ -128,7 +130,7 @@ function Filters({options,today,form,change,submit,loading,venues}){
       <strong aria-hidden="true">{form.sport}</strong>
       <select value={form.sport} onChange={set("sport")} aria-label="Sport">{options.map(s=><option key={s}>{s}</option>)}</select></span><Icon name="chevronDown" size={17}/></label>
     <label className="tp-select"><Icon name="pin" size={23}/><span>Dove
-      <input type="search" aria-label="Comune o centro" list="tp-locations" autoComplete="off" maxLength={85} placeholder="Città o centro" value={form.city} onChange={set("city")}/></span>
+      <input type="search" aria-label="Comune o centro" list="tp-locations" autoComplete="off" maxLength={85} placeholder="Tutte le sedi" value={form.city} onChange={set("city")}/></span>
       <datalist id="tp-locations">{venues.map(v=><option key={v.id} value={v.city}>{v.name}</option>)}</datalist></label>
     <label className="tp-select tp-date"><Icon name="calendar" size={22}/><span>Giorno
       <strong>{form.date?formatDay(form.date):"Scegli giorno"}</strong>
@@ -149,7 +151,7 @@ export default function Portal({initial,preview}) {
   const manager = director || account?.managed===true;
   const operator = !director && account?.operatorOnly===true;
   const [data,setData] = useState(initial);
-  const buildFilters = d => ({sport:d?.venues[0]?.fields[0]?.sports[0]||"",city:d?.venues[0]?.city||"",date:d?.date||"",when:""});
+  const buildFilters = d => ({sport:d?.venues[0]?.fields[0]?.sports[0]||"",city:d?.venues.length===1?d.venues[0]?.city||"":"",date:d?.date||"",when:""});
   const [form,setForm] = useState(()=>buildFilters(initial));
   const [applied,setApplied] = useState(form);
   const [loading,setLoading] = useState(false);
@@ -193,6 +195,11 @@ export default function Portal({initial,preview}) {
   useEffect(()=>()=>{request.current?.abort();request.current=null},[]);
   if(account?.desk===true)return <main className="tp"><a className="tp-btn" href={operatorAgenda}>Apri agenda</a></main>;
   const showDay = value=>search({...applied,date:value},duration,false);
+  const quick=(sport,city,day)=>{
+    const criteria={...form,sport,city,date:day};
+    if(day!==data.date)void search(criteria);
+    else{setForm(criteria);setApplied(criteria)}
+  };
   const showHost = ()=>{setMenu(false);setModal("host")};
   const authLinks = operator
     ? <a className="tp-login" href={operatorAgenda}><Icon name="calendar" size={17}/>Agenda</a>
@@ -205,7 +212,12 @@ export default function Portal({initial,preview}) {
     <a href="#cerca" onClick={()=>setMenu(false)}>Trova un campo</a>
     <a href="#partite" onClick={()=>setMenu(false)}>Partite aperte</a>
     {account&&mobile?null:account&&!manager?<a href={site("centri")}>Area gestore</a>:<button onClick={showHost}>Per i centri</button>}
-    {mobile&&!preview&&!account?.desk&&<a href="/area?vista=club" onClick={()=>setMenu(false)}>Tap&amp;Play Club</a>}
+    {mobile&&!preview&&!account?.desk&&<>
+      <a href="/area?vista=club">Tap&amp;Play Club</a>
+      <a href="/area?vista=club&pannello=stasera">Stasera gioco</a>
+      <a href="/area?vista=servizi">Corsi e servizi</a>
+      {account&&!operator&&<a href={site(manager?"centri":"mine",{pannello:"avvisi"})}>Centro notifiche</a>}
+    </>}
     {preview&&<a href="/gioca/area">Area personale</a>}
   </>;
   return <div id="inizio" className="tp">
@@ -242,6 +254,12 @@ export default function Portal({initial,preview}) {
       <div id="cerca">
         {data&&sports.length>0&&<Filters options={sports} venues={all} form={form} change={setForm} submit={e=>{e.preventDefault();search(form)}} today={data.today} loading={loading}/>}
       </div>
+      {data&&all.length>0&&<div className="tp-picks" aria-label="Ricerca rapida">
+        {[[data.today,"Oggi"],[next(data.today),"Domani"]].map(([d,title])=>
+          <button key={d} disabled={loading} aria-pressed={applied.date===d} onClick={()=>quick(form.sport,form.city,d)}>{title}</button>)}
+        {all.length>1&&<button disabled={loading} aria-pressed={!applied.city} onClick={()=>quick(form.sport,"",form.date||date)}>Tutte le sedi</button>}
+        {sports.map(s=><button key={s} disabled={loading} aria-pressed={s===applied.sport} onClick={()=>quick(s,form.city,form.date||date)}>{s}</button>)}
+      </div>}
       <div className="tp-content" ref={results} aria-busy={loading}>
         {error?<section className="tp-fallback" role="alert">
           <h2>Orari non disponibili</h2><p>Non siamo riusciti a leggere l’agenda. Riprova tra poco.</p>
@@ -259,7 +277,7 @@ export default function Portal({initial,preview}) {
                   <button disabled={loading||date>=next(data.today,365)} aria-label="Giorno successivo" onClick={()=>showDay(next(date))}><Icon name="chevronRight" size={17}/></button></div>
               </div>
               {list.length>0&&<Mappa list={list} sport={applied.sport} when={applied.when} inTime={inTime} money={money} select={(venue,field,item)=>!loading&&setModal({item,field,venue,date,minutes:duration})}/>}
-              {!list.length&&<div className="tp-fallback"><h3>Nessun centro trovato</h3><p>Prova con un altro comune o consulta tutti i centri disponibili.</p>{all.length>0&&<button className="tp-link" onClick={()=>search({...buildFilters(data),city:""})}>Mostra tutti i centri <Icon name="arrow" size={17}/></button>}</div>}
+              {!list.length&&<div className="tp-fallback"><h3>Nessun centro trovato</h3><p>Prova con un altro comune o consulta tutti i centri disponibili.</p>{all.length>0&&<button className="tp-link" onClick={()=>search({...applied,city:""})}>Mostra tutti i centri <Icon name="arrow" size={17}/></button>}</div>}
               {list.map(v=><article key={v.id} className="tp-club">
                 <div className="tp-identity">
                   {sede(v.id)?.immagine&&<img src={sede(v.id).immagine} width="112" height="84" alt=""/>}
@@ -274,7 +292,7 @@ export default function Portal({initial,preview}) {
                   <b>Centro chiuso fino a {formatDay(v.until,true)} compreso.</b>
                   {v.reopens<=next(data.today,365)&&<button className="tp-link" onClick={()=>showDay(v.reopens)}>Vedi {formatDay(v.reopens,true)} <Icon name="arrow" size={16}/></button>}
                 </div>:v.fields.filter(f=>f.sports.includes(applied.sport)).map(f=><Field key={[f.id,date,applied.sport,applied.when,duration].join(':')} field={f} sport={applied.sport} when={applied.when} select={item=>!loading&&setModal({item,field:f,venue:v,date,minutes:duration})}/>)}
-                <div className="tp-payment"><Icon name="wallet" size={16}/> Pagamento al bar <span>·</span> Prezzi per campo</div>
+                <div className="tp-payment"><Icon name="wallet" size={16}/> Pagamento {paymentLabel(v)} <span>·</span> Prezzi per campo</div>
               </article>)}
             </section>
           </div>

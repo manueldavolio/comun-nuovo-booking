@@ -3,6 +3,7 @@
 import {useCallback,useEffect,useRef,useState} from "react";
 import {logout,loginPage} from "../gioca/account";
 import {brand} from "../gioca/brand.mjs";
+import {practiceId} from "../../lib/portale/venues.mjs";
 import {icons} from "../../public/centri/icons.mjs";
 import {dayWindows,scheduled} from "../../public/centri/schedule.mjs";
 import {hoursLabel} from "../../public/centri/cancellation.mjs";
@@ -16,7 +17,7 @@ const move=(date,n)=>new Date(Date.parse(date)+n*86400000).toISOString().slice(0
 const minute=t=>Number(t.slice(0,2))*60+Number(t.slice(3,5));
 const hour=n=>String(Math.floor(n/60)).padStart(2,"0")+":"+(n%60?"30":"00");
 const times=Array.from({length:49},(_,i)=>hour(i*30));
-const bookable=day=>times.slice(0,-2).filter(t=>(day.date!==day.today||t>=day.time)&&scheduled(day,day.date,t,hour(minute(t)+60)));
+const bookable=(day,resourceId)=>times.slice(0,-2).filter(t=>(day.date!==day.today||t>=day.time)&&scheduled(day,day.date,t,hour(minute(t)+60),resourceId));
 const due=b=>Math.max(0,b.total-b.paid);
 const span=b=>b.start+"–"+b.end;
 const isBooking=b=>b.status==="confirmed"&&!!b.id;
@@ -85,8 +86,8 @@ function Grid({day,fields,items,morning,create,inspect,busy,from,until,starts,zo
           <strong title={f.name}>{f.name}</strong>
           <div className="op-track">
             {slots.map(t=>{
-              const open=openSlots.has(t)&&f.sports.length>0;
-              const available=open&&!busy&&starts.includes(t)&&!entries.some(b=>minute(b.start)<minute(t)+60&&b.end>t);
+              const open=openSlots.has(t)&&f.sports.length>0&&(!f.weekly||scheduled(day,day.date,t,hour(minute(t)+30),f.id));
+              const available=open&&!busy&&starts.includes(t)&&(!f.weekly||scheduled(day,day.date,t,hour(minute(t)+60),f.id))&&!entries.some(b=>minute(b.start)<minute(t)+60&&b.end>t);
               return <div className={"op-cell"+(open?"":" op-shut")+(t.endsWith(":30")?" op-half":"")} key={t}>
                 {available&&<button type="button" onClick={()=>create(f,t)} aria-label={"Prenota "+f.name+" alle "+t}><Icon name="plus" size={16}/></button>}
               </div>;
@@ -113,8 +114,8 @@ function BookingForm({day,initial,busy,run,error,clear}){
   const [draft,setDraft]=useState(initial);
   const [quote,setQuote]=useState(null);
   const field=day.resources.find(f=>f.id===draft.resourceId);
-  const starts=bookable(day);
-  const allowedEnds=start=>times.filter(t=>minute(t)-minute(start)>=60&&minute(t)-minute(start)<=600&&scheduled(day,day.date,start,t));
+  const starts=bookable(day,field?.id);
+  const allowedEnds=start=>times.filter(t=>minute(t)-minute(start)>=60&&minute(t)-minute(start)<=600&&scheduled(day,day.date,start,t,field?.id));
   const ends=allowedEnds(draft.start);
   function edit(changes){clear();setDraft({...draft,...changes})}
   async function submit(e){
@@ -140,8 +141,12 @@ function BookingForm({day,initial,busy,run,error,clear}){
     </div>:<fieldset disabled={busy}>
       <label>Campo<select value={draft.resourceId} onChange={e=>{
         const next=day.resources.find(f=>f.id===e.target.value);
-        edit({resourceId:next.id,sport:next.sports[0]});
-      }}>{day.resources.filter(f=>f.sports.length).map(f=><option key={f.id} value={f.id}>{f.name}</option>)}</select></label>
+        const possible=bookable(day,next.id);
+        const start=possible.includes(draft.start)?draft.start:possible[0];
+        if(!start)return;
+        const end=scheduled(day,day.date,start,draft.end,next.id)&&start===draft.start?draft.end:hour(minute(start)+60);
+        edit({resourceId:next.id,sport:next.sports[0],start,end});
+      }}>{day.resources.filter(f=>f.sports.length&&(!f.weekly||bookable(day,f.id).length)).map(f=><option key={f.id} value={f.id}>{f.name}</option>)}</select></label>
       <label>Sport<select value={draft.sport} onChange={e=>edit({sport:e.target.value})}>{field.sports.map(s=><option key={s}>{s}</option>)}</select></label>
       <div className="op-times">
         <label>Inizio<select value={draft.start} onChange={e=>{
@@ -201,7 +206,7 @@ function PaymentForm({day,booking:b,busy,run,error,clear}){
       {b.needsCheck&&<p className="op-closed" role="note"><strong>Prenotazione dal vecchio gestionale.</strong> Prima di incassare, verifica che il cliente non abbia già pagato.</p>}
       <fieldset disabled={busy}>
         <legend>Come hai ricevuto il pagamento?</legend>
-        <div className="op-times">{[["cash","Contanti"],["card","POS"]].map(([value,label])=>
+        <div className="op-times">{[["cash","Contanti"],["card","POS"]].filter(([key])=>day.paymentRules?.[key]!==false).map(([value,label])=>
           <button type="button" aria-pressed={method===value} className="op-method" key={value} onClick={()=>{clear();setMethod(value)}}>{label}</button>)}</div>
       </fieldset>
       <p className="op-note">Conferma solo dopo aver ricevuto il pagamento al centro.</p>
@@ -362,9 +367,13 @@ export default function Operatore({account,centerId}){
   const from=ranges.length?Math.min(...ranges.map(w=>Math.floor(minute(w.start)/30)*30)):540;
   const until=ranges.length?Math.max(...ranges.map(w=>Math.ceil(minute(w.end)/30)*30)):1380;
   const starts=day?bookable(day):[];
-  const disabled=busy||!!day?.closure||!starts.length||!fields.some(f=>f.sports.length);
-  function create(f=fields.find(f=>f.sports.length),start=starts.find(t=>t>="16:00")||starts[0]){
+  const firstField=fields.find(f=>f.sports.length&&(!f.weekly||bookable(day,f.id).length));
+  const disabled=busy||!!day?.closure||!starts.length||!firstField;
+  function create(f=firstField,start){
     if(disabled||!f)return;
+    const available=bookable(day,f.id);
+    start=start||available.find(t=>t>="16:00")||available[0];
+    if(!start)return;
     show({initial:{resourceId:f.id,sport:f.sports[0],start,end:hour(minute(start)+60),name:"",phone:""}});
   }
   function inspect(b){show({booking:b})}
@@ -383,13 +392,13 @@ export default function Operatore({account,centerId}){
   return <div className={grid?"op op-table":"op"}>
     <header><div className="op-wrap op-row">
       {account.desk?<div className="op-logo">{logo}</div>:<a className="op-logo" href="/" aria-label={brand.name+" home"}>{logo}</a>}
-      <nav><a href={"/area?vista=servizi&da=banco&pannello=checkin&center="+encodeURIComponent(centerId)}>Check-in</a>{!account.desk&&<a href="/area?vista=centri">Centri</a>}
+      <nav><a href={"/area?vista=servizi&da=banco&pannello=checkin&center="+encodeURIComponent(centerId)}>Check-in</a>{!account.desk&&<a href={practiceId(centerId)?"/area?vista=centri&pannello=demo":"/area?vista=centri"}>Centri</a>}
         <button type="button" onClick={()=>logout().catch(e=>setError(e.message))}><Icon name="logout" size={16}/>Esci</button>
       </nav>
     </div></header>
     <main className="op-wrap" aria-busy={busy&&!sheet}>
       <div className="op-heading">
-        <div><p className="op-tag">Area operatore</p><h1>{day?.name||"Agenda"}</h1></div>
+        <div><p className="op-tag">{practiceId(centerId)?"Demo privata · incassi simulati":"Area operatore"}</p><h1>{day?.name||"Agenda"}</h1></div>
         {day&&<button type="button" className="op-primary" aria-label="Nuova prenotazione" disabled={disabled} onClick={()=>create()}>
           <Icon name="plus"/><span>Nuova prenotazione</span><span className="op-short">Prenota</span>
         </button>}
@@ -452,4 +461,3 @@ export default function Operatore({account,centerId}){
     </Sheet>}
   </div>;
 }
-

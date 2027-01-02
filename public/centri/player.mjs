@@ -1,3 +1,4 @@
+import {paymentLabel,validPaymentPlace,paymentPlace,paymentRules,paymentSummary,depositDue} from './payment-place.mjs';
 import {slots,quote} from './quotes.mjs';
 import {dayWindows,scheduled} from './schedule.mjs';
 import {gameButton,bindGameButton} from './games.mjs';
@@ -55,12 +56,12 @@ function places(h,r){
   const visible=expanded.has(r.id)?all:starts.slice(0,6);
   const list=visible.map(t=>pick(h,r,t));
   const price=chosen?.resourceId===r.id?chosen:list[0];
-  const standard=Math.round(r.rates[sport]*minutes/60);
+  const standard=price?.standard??Math.round(r.rates[sport]*minutes/60);
   return `<div class="venue-times">
     <div class="place-head"><div class="place-kind">${icon(r.indoor?'home':'court',21)}</div>
     <div class="place-name"><h3>${esc(r.name)}</h3><span>${r.indoor?'Al coperto':'All’aperto'} · ${minutes} min</span></div>
-    <strong>${price?.discount?`<s>${eur(standard)}</s> ${eur(price.total)}`:eur(standard)}</strong></div>
-    ${all.length?`<div class="time-picks">${list.map(a=>`<button data-pick="${a.start}" data-field="${esc(r.id)}" aria-pressed="${chosen?.resourceId===r.id&&chosen.start===a.start}">${a.start}${a.discount?`<small>${icon('bolt',13)} ${eur(a.total)}</small>`:""}</button>`).join("")}</div>`:'<p class="muted">Nessun orario libero per questa durata.</p>'}
+    <strong>${price?.discount?`<s>${eur(standard)}</s> ${eur(price.total)}`:!price&&r.weekly?"":eur(standard)}</strong></div>
+    ${all.length?`<div class="time-picks">${list.map(a=>`<button data-pick="${a.start}" data-field="${esc(r.id)}" aria-pressed="${chosen?.resourceId===r.id&&chosen.start===a.start}">${a.start}${a.discount?`<small>${icon('bolt',13)} ${eur(a.total)}</small>`:r.weekly?`<small>${eur(a.total)}</small>`:""}</button>`).join("")}</div>`:'<p class="muted">Nessun orario libero per questa durata.</p>'}
     <div class="spread">${all.length>visible.length||expanded.has(r.id)?`<button class="link" data-expand="${esc(r.id)}">${expanded.has(r.id)?"Mostra meno":"Tutti gli orari ("+all.length+")"}${icon("chevronDown",15)}</button>`:'<span></span>'}
     <button class="link subtle" data-wait="${esc(r.id)}">${icon("bellPlus",16)} Avvisami</button></div>
   </div>`;
@@ -152,7 +153,7 @@ function contact(h,singleBooking=false){
 function joinWait(h,r){
   if(!h.u.id)return h.login();
   const free=getSlots(h,r);
-  const options=range(48,i=>time(30*i)).filter(t=>!free.includes(t)&&scheduled(h.c,day,t,end(t))&&day+t>h.today+h.time);
+  const options=range(48,i=>time(30*i)).filter(t=>!free.includes(t)&&scheduled(h.c,day,t,end(t),r.id)&&day+t>h.today+h.time);
   if(!options.length)return h.toast("Nessuna fascia occupata da monitorare in questa giornata.");
   h.modal("Avvisami se si libera",`<b>${h.esc(r.name)} · ${cap(h.date(day))}</b><label>Fascia oraria<select name="start">${options.map(t=>`<option value="${t}">${t} – ${end(t)}</option>`).join('')}</select></label>${contact(h)}<p>Quando si libera il campo hai 10 minuti per confermare.</p><button class="btn primary">Entra nella lista di attesa</button>`,async data=>{
     await h.run({type:'wait',date:day,resourceId:r.id,sport,start:data.start,end:end(data.start),phone:data.phone,whatsapp:!!data.whatsapp,asPlayer:true});
@@ -180,7 +181,7 @@ function checkout(h,selected,series=false,review=null){
   const viewer=h.u.id;
   let shownTotal;
   const {resourceId,start,end:finish,sport:s,date}=selected;
-  const base={asPlayer:true,resourceId,start,end:finish,sport:s,date,expectedNotice:c.cancellationHours??defaultNotice};
+  const base={asPlayer:true,resourceId,start,end:finish,sport:s,date,expectedPayment:JSON.stringify([paymentPlace(c),paymentRules(c)]),expectedNotice:c.cancellationHours??defaultNotice};
   const notice=cancellationText({...base,cancellationHours:base.expectedNotice},h.ctx.now,series);
   const form=h.modal(series?"Richiedi l’abbonamento":"Completa la prenotazione",`
     ${ticket(h,base)}
@@ -225,7 +226,7 @@ function checkout(h,selected,series=false,review=null){
         return false;
       }
       reset();past=false;h.go("mine");
-      detail(h,h.c.bookings.find(b=>b.id===result.id),true);return false;
+      detail(h,h.c.bookings.find(b=>b.id===result.id),true,result.whatsappIssue);return false;
     });
   function actions(d){return {...base,name:d.name,phone:d.phone,customerEmail:d.customerEmail,whatsapp:!!d.whatsapp,note:d.note,redeem:!!d.redeem,parts:+d.parts||1,
     ...(series?{until:d.until,interval:+d.interval}:{}),extras:Object.fromEntries(Object.keys(label).map(k=>[k,+d[k]||0]))}}
@@ -246,15 +247,15 @@ function checkout(h,selected,series=false,review=null){
         form.querySelector("#ca-reviewed").textContent="Accetto il totale di "+eur(p.total);
       }
       shownTotal=p.total;
-      form.querySelector("#ca-total").innerHTML=`<b>${series?"Per ogni data":"Totale"} · ${eur(p.total)}</b>${a.parts>1?`<small>${a.parts} quote da circa ${eur(Math.round(p.total/a.parts))}</small>`:""}<small>${series?"Il totale viene calcolato sulle date disponibili.":h.online?"Paga al bar o online dopo la conferma.":"Pagamento al bar dopo la conferma."}</small>`
+      form.querySelector("#ca-total").innerHTML=`<b>${series?"Per ogni data":"Totale"} · ${eur(p.total)}</b>${a.parts>1?`<small>${a.parts} quote da circa ${eur(Math.round(p.total/a.parts))}</small>`:""}<small>${series?"Il totale viene calcolato sulle date disponibili. ":""}Pagamento ${paymentLabel(c)}${h.online?" o online":""} dopo la conferma.</small><small>${paymentSummary(c,p.total)}</small>`
     }catch{shownTotal=undefined;form.querySelector("#ca-total").textContent="Controlla le quantità"}};
   form.oninput();
   if(review)form.querySelector("#ca-change").scrollIntoView({block:"center"});
 }
 
-function checkoutBtn(h,s,code=false){
+function checkoutBtn(h,s,booking){
   if(s.paid>=s.amount)return '<span class="badge">Pagata</span>';
-  return h.online?`<button type="button" class="btn primary" data-amount="${s.index}">Paga ${h.eur(s.amount-s.paid)}</button>`:`<span class="muted">Al bar · ${h.eur(s.amount-s.paid)}</span>`;
+  return h.online?`<button type="button" class="btn primary" data-amount="${s.index}">Paga ${h.eur(s.amount-s.paid)}</button>`:`<span class="muted">${cap(paymentLabel(validPaymentPlace(booking.paymentPlace)?booking:h.c))} · ${h.eur(s.amount-s.paid)}</span>`;
 }
 function payBtn(h,el,a){
   el.onclick=async()=>{el.disabled=true;try{
@@ -263,21 +264,37 @@ function payBtn(h,el,a){
     location.assign(r.url);
   }catch(e){h.toast(e.message);el.disabled=false}};
 }
-function detail(h,b,just=false){
+function detail(h,b,just=false,whatsappIssue){
   if(!b)return;
   const {esc,eur,icon}=h;
   const cancelled=b.status==='cancelled';
   const shut=closure(h.c,b.date);
   const f=h.modal(just?'Prenotazione confermata':'La tua prenotazione',`${ticket(h,b)}
+    ${whatsappIssue?'<p role="status">'+(whatsappIssue==='notSent'?'WhatsApp non inviato.':'Invio WhatsApp non verificato.')+' La prenotazione resta confermata. Non ripeterla.</p>':''}
     <div class="spread"><b>Totale ${eur(b.total)}</b><span>${cancelled?(b.lateCancellation?'Disdetta tardiva':'Annullata'):b.total===b.paid?'Pagata':'Da pagare '+eur(b.total-b.paid)}</span></div>
+    ${!cancelled&&b.paid<b.total?`<small>${paymentSummary({paymentRules:{...paymentRules(h.c),deposit:0}})}${depositDue(b)?" · Caparra da versare "+eur(depositDue(b)):b.deposit?" · Caparra versata":""}</small>`:""}
+    ${h.practice&&!cancelled&&!shut&&b.paid<b.total?`<div class="stack"><b>Prova privata · Nessun addebito</b>
+      ${depositDue(b)&&depositDue(b)<b.total-b.paid?`<button type="button" class="btn" data-sim="deposit">Simula caparra online · ${eur(depositDue(b))}</button>`:""}
+      <button type="button" class="btn primary" data-sim="balance">Simula saldo online · ${eur(b.total-b.paid)}</button></div>`:""}
     ${Object.entries(b.extras||{}).filter(([,n])=>n).map(([k,n])=>`<span>${label[k]} × ${n}</span>`).join("")}
-    ${cancelled?"":b.shares.map(s=>`<div class="spread share-row"><span>Quota ${s.index} · ${eur(s.amount)}</span><div class="row">${checkoutBtn(h,s)}${!h.isolated&&b.parts>1&&s.paid<s.amount?`<button type="button" data-copy="${esc(s.id)}" class="btn">${icon("share",16)} Link</button>`:""}</div></div>`).join("")}
+    ${cancelled?"":b.shares.map(s=>`<div class="spread share-row"><span>Quota ${s.index} · ${eur(s.amount)}</span><div class="row">${checkoutBtn(h,s,b)}${!h.isolated&&b.parts>1&&s.paid<s.amount?`<button type="button" data-copy="${esc(s.id)}" class="btn">${icon("share",16)} Link</button>`:""}</div></div>`).join("")}
     ${!cancelled&&b.parts>1&&h.isolated?'<small>Puoi consultare le quote qui. I link per i giocatori sono disponibili nel portale pubblico.</small>':""}
     ${shut&&!cancelled?'<small>Il centro è chiuso in questa data. La prenotazione è rimasta in agenda. Per conferma contatta la struttura.</small>':""}
     ${gameButton(h,b)}
     ${!cancelled&&!shut&&h.c.food?.enabled&&b.date>=h.today?`<button type="button" class="btn primary" id="book-table">${icon("coffee",18)} Prenota un tavolo ${h.c.food.discount?" · −"+h.c.food.discount+"%":""}</button>`:""}
     ${!cancelled&&!shut&&!h.c.games?.some(g=>g.mine&&g.bookingId===b.id)?`<button type="button" id="invite-team" class="btn">${icon("users",18)} Organizza la partita</button>`:""}
     ${!b.paid&&!cancelled&&b.date+b.start>h.today+h.time?`<small>${esc(cancellationText(b,h.ctx.now))}</small><button type="button" class="btn danger" id="cancel-booking">Disdici prenotazione</button>`:""}`);
+  if(h.practice)f.querySelectorAll("[data-sim]").forEach(btn=>btn.onclick=()=>{
+    const deposit=btn.dataset.sim==="deposit";
+    const expectedAmount=deposit?depositDue(b):b.total-b.paid;
+    h.modal("Prova di pagamento online",ticket(h,b)+
+      `<p>Simulazione privata, senza carte né addebiti reali.</p><button class="btn primary">Simula il pagamento di ${eur(expectedAmount)}</button>`,
+      async()=>{
+        await h.run({type:"practicePay",id:b.id,deposit,expectedAmount});
+        detail(h,h.c.bookings.find(item=>item.id===b.id));
+        return false;
+      });
+  });
   f.querySelectorAll("[data-amount]").forEach(el=>payBtn(h,el,{id:b.id,part:+el.dataset.amount}));
   f.querySelectorAll("[data-copy]").forEach(btn=>btn.onclick=async()=>{
     const url=new URL(h.portalUrl("book"));url.searchParams.set("quota",btn.dataset.copy);
@@ -296,7 +313,7 @@ export async function openShare(h,code){
   if(!h.u.id){sessionStorage.setItem('ca-share',JSON.stringify({code,center:h.c.id}));return h.login()}
   try{
     const b=await h.run({type:'share',code});
-    const f=h.modal("Quota della partita",ticket(h,b)+checkoutBtn(h,b.share,true));
+    const f=h.modal("Quota della partita",ticket(h,b)+checkoutBtn(h,b.share,b));
     const el=f.querySelector("[data-amount]");if(el)payBtn(h,el,{code});
   }catch(e){h.toast(e.message)}
 }

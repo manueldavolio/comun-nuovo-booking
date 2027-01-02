@@ -480,3 +480,11 @@
   .adm[data-overview] .a-heading .a-h {font-size:16px}
   .adm[data-overview] .a-tabs .a-tab {padding-inline:5px}
 }
+
+.adm.a-week [hidden] {display:none}
+.adm.a-week details {border:1px solid var(--col-rule);border-radius:12px;padding:12px}
+.adm.a-week summary {cursor:pointer;font-weight:700}
+.adm.a-week summary small {display:block;margin-left:17px}
+.adm.a-week details[open] summary {margin-bottom:12px}
+.adm .a-band {border-radius:10px;background:var(--tint);padding:10px}
+.adm .a-week-rates {display:grid;grid-template-columns:repeat(auto-fit,minmax(min(126px,100%),1fr));gap:10px;overflow-wrap:anywhere}

@@ -203,3 +203,18 @@ body:has(.tc-panel[open]){overflow:hidden}
 .tc .tc-entrance .tc-entry-check input{appearance:auto;accent-color:var(--blue);flex:0 0 20px;width:20px;min-height:20px;height:20px;padding:0;margin:0}
 .tc .tc-entry-check:has(input:disabled){color:var(--muted);cursor:default}
 @media(max-width:480px){.tc .tc-entrance .tc-pair{grid-template-columns:1fr}}
+
+.tc-practice .tc-head p{margin-top:14px;color:#c9d9f6;max-width:640px;font-size:16px}
+.tc-practice .tc-state{background:#e8f7ed;color:#106542}
+.tc-practice .tc-grid{margin:20px auto 40px;align-items:stretch}
+.tc-practice .tc-demo-field+.tc-demo-field{margin-top:9px}
+.tc-practice .tc-demo-field p{font-size:14px}
+.tc-practice .tc-demo-hint{border-left:3px solid #6492ea;padding-left:13px;font-size:14px}
+.tc-practice .tc-demo-main{margin-top:auto;gap:9px}
+.tc-practice .tc-demo-main a{flex:1;justify-content:center}
+.tc-practice details .tc-stack{margin-top:16px;align-items:flex-start;gap:13px}
+@media(min-width:1000px){.tc-practice .tc-grid{grid-template-columns:repeat(3,minmax(0,1fr))}}
+.tc .tc-campaigns .tc-stack{margin-top:12px;gap:14px}
+.tc .tc-campaigns label{display:flex;align-items:center;gap:9px;cursor:pointer;font-weight:700}
+.tc .tc-campaigns input[type=checkbox]{flex-shrink:0;width:19px;height:19px;margin:0;accent-color:var(--blue)}
+.tc .tc-campaigns p{font-size:14px;color:var(--muted);margin:5px 0}

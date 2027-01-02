@@ -25,7 +25,7 @@ export function openTapLink(h,params,root){
   const minutes=Number(duration),finish=Number(start.slice(0,2))*60+Number(start.slice(3))+minutes;
   if(finish>24*60||(Array.isArray(h.c.publicMinutes)&&!h.c.publicMinutes.includes(minutes)))return invalid();
   const end=String(Math.floor(finish/60)).padStart(2,"0")+":"+String(finish%60).padStart(2,"0");
-  if(!scheduled(h.c,date,start,end))return invalid();
+  if(!scheduled(h.c,date,start,end,resourceId))return invalid();
   if(!h.slots({resourceId,date,minutes}).includes(start))return h.toast("Questo orario non è più libero. Scegli un altro turno.");
   h.bookOffer({date,start,end,sport,resourceId,available:true});
 }

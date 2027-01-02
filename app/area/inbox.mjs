@@ -7,7 +7,7 @@ export const dayLabel=date=>day.format(new Date(date+"T12:00:00Z"));
 const headings={
   new:"Nuova prenotazione",confirmation:"Prenotazione confermata",update:"Prenotazione aggiornata",move:"Spostamento",
   restore:"Prenotazione ripristinata",cancel:"Disdetta",reminder:"Promemoria prenotazione",series:"Abbonamento",
-  offer:"Posto disponibile",game:"Partita",food:"Ordine",studio:"Bacheca",bgt:"Servizi richiesti"
+  campaign:"Invito del centro",offer:"Posto disponibile",game:"Partita",food:"Ordine",studio:"Bacheca",bgt:"Servizi richiesti"
 };
 export function heading(item){
   if(item.kind==="cancel"&&item.text?.startsWith("Disdetta tardiva"))return "Disdetta tardiva";
@@ -16,6 +16,7 @@ export function heading(item){
 export function destination(item){
   if(!venueId(item.centerId))return null;
   const admin=item.category==="staff";
+  if(!admin&&item.kind==="campaign")return {href:"/area?"+new URLSearchParams({vista:"book",center:item.centerId}),label:"Vedi disponibilità"};
   if(item.kind==="food")return {
     href:"/area?"+new URLSearchParams({vista:admin?"kitchen":"food",center:item.centerId}),
     label:admin?"Apri sala":"Apri ristoro"

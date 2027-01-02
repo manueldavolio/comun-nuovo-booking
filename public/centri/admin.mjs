@@ -1,4 +1,6 @@
+import {editFieldWeek} from './field-week.mjs';
 import {dayWindows,scheduled,normalizeSchedule} from './schedule.mjs';
+import {availableRefund,paymentRules,depositDue} from './payment-place.mjs';
 import {defaultNotice,hoursLabel,isLate,maxNotice,startsAt} from './cancellation.mjs';
 import {agendaTotals,centerHeading,serviceIcons,serviceIndex,sportIcon} from './calendar-ui.mjs';
 /** Multi-centre back office. Dates and times are civil Europe/Rome strings. */
@@ -224,7 +226,7 @@ const adminPanel = (() => {
         `<div class="a-name" title="${esc(r.name)}">${esc(r.name)}</div>`).join('')}
       <div class="a-ruler">${ticks.map(t=>`<div class="a-hour">${t}</div>`).join('')}<div class="a-hour a-last">${hh(last)}</div></div>
       ${list.map(r=>`<div class="a-col">
-        ${ticks.map(t=>`<button type="button" aria-label="${esc(r.name)} ${t}" data-id="${esc(r.id)}" data-time="${t}" class="a-cell" ${r.active&&available.has(t)?'data-a="slot"':'disabled'}><span>+</span></button>`).join('')}
+        ${ticks.map(t=>`<button type="button" aria-label="${esc(r.name)} ${t}" data-id="${esc(r.id)}" data-time="${t}" class="a-cell" ${r.active&&available.has(t)&&(!r.weekly||scheduled(c,day,t,hh(min(t)+30),r.id))?'data-a="slot"':'disabled'}><span>+</span></button>`).join('')}
         ${rows.filter(b=>b.resourceId===r.id).map(b=>{
           const visibleStart=Math.max(from,min(b.start));
           const minutes=Math.min(last,min(b.end))-visibleStart;
@@ -326,7 +328,7 @@ const adminPanel = (() => {
       ${periodPicker()}
       ${card('<h3>Da incassare fino al '+short(day)+' · '+eur(sum(unpaid,due))+'</h3>'+(unpaid.map(b=>bookingLine(b)).join('')||empty('Nessuna quota in sospeso.')))}
       ${historical.length?card('<details><summary>Importi storici da verificare · '+historical.length+' prenotazioni</summary><p>I pagamenti effettuati prima del passaggio potrebbero non risultare nello storico.</p>'+historical.map(b=>bookingLine(b)).join('')+'</details>'):''}
-      ${card('<h3>Movimenti del giorno · '+eur(sum(paid,p=>p.amount))+'</h3>'+(paid.map(p=>line(p.passId?(p.passKind==='gift'?'Vendita gift card':'Vendita carnet'):booking(p.bookingId)?.name||'Pagamento',stamp(p.at)+' · '+labels[p.method],eur(p.amount))).join('')||empty('Nessun movimento.')))}
+      ${card('<h3>Movimenti del giorno · '+eur(sum(paid,p=>p.amount))+'</h3>'+(paid.map(p=>line(p.passId?(p.passKind==='gift'?'Vendita gift card':'Vendita carnet'):booking(p.bookingId)?.name||'Pagamento',stamp(p.at)+' · '+paymentName(p),eur(p.amount))).join('')||empty('Nessun movimento.')))}
       ${card('<h3>Chiusure precedenti</h3>'+([...c.closings].reverse().map(x=>line(stamp(x.at)+' · '+x.actor,
         `Contanti ${eur(x.cash)} · Carta ${eur(x.card)} · Online ${eur(x.online)} · Contati ${eur(x.counted)} · ${x.note||''}`,
         badge('Differenza '+eur(x.difference),x.difference?'a-stop':'a-paid'))).join('')||empty('Nessun turno chiuso.')))}`;
@@ -396,7 +398,7 @@ const adminPanel = (() => {
   }
   function settings() {
     return card(`<div class="a-split"><h3>Impianti del centro</h3>${btn('resource','Aggiungi campo','','a-slim','plus')}</div>`+
-      c.resources.map(r=>line(r.name+(r.active?'':' · Inattivo'),r.sports.map(s=>s+' '+eur(r.rates[s])+'/h').join(' · '),btn('resource','Modifica',r.id,'a-slim'))).join(''))+
+      c.resources.map(r=>line(r.name+(r.active?'':' · Inattivo'),r.sports.map(s=>s+' '+eur(r.rates[s])+'/h').join(' · ')+(r.weekly?' · Fasce personalizzate':''),actions(btn('week','Orari e fasce',r.id,'a-slim')+btn('resource','Modifica',r.id,'a-slim')))).join(''))+
       card('<h3>Disdette</h3>'+line('Preavviso · '+hoursLabel(c.cancellationHours??defaultNotice),
         'Per le nuove prenotazioni. Le disdette sotto la soglia sono segnalate come tardive e liberano comunque il campo.',
         btn('cancellationPolicy','Modifica','','a-slim','edit')))+
@@ -458,25 +460,68 @@ const adminPanel = (() => {
       (stopped?'':stats([['Totale',eur(b.total)],['Incassato',eur(b.paid)],['Residuo',eur(due(b))]]))+
       (b.noShowAt?note('Assenza registrata il '+esc(stamp(b.noShowAt))+'. Rimuovila per modificare o disdire la prenotazione.'):'')+
       actions((b.noShowAt?'':btn('move','Modifica',b.id,'','edit'))+(b.paid||b.noShowAt?'':btn('cancel',stopped?'Rimuovi blocco':'Disdici',b.id,'a-danger','trash'))+attendance+(stopped?'':btn('receipt','Ricevuta',b.id,'','download')))+
-      (payments.length?'<div>'+payments.map(p=>line(stamp(p.at),labels[p.method]+(p.part?' · Quota '+p.part:''),eur(p.amount))).join('')+'</div>':'')+
-      (amount?'<h3>Registra pagamento</h3>'+
+      (payments.length?'<div>'+payments.map(p=>paymentLine(b,p)).join('')+'</div>':'')+
+      (amount?'<h3>'+ (h.practice?'Simula un pagamento':'Registra pagamento')+'</h3>'+
+        (depositDue(b)?note('Caparra da incassare · '+eur(depositDue(b))+' '+btn('prefill','Intero saldo',b.id,'a-slim')):b.deposit?note('Caparra versata'):'')+
+        '<small>Per un acconto inserisci solo la somma ricevuta. Il residuo resta da incassare.</small>'+
         (b.shares?.length>1?choices('share','Quota',opt('0','Intero saldo',0)+shares.map(s=>opt(s.index,'Quota '+s.index+' · '+eur(s.amount-s.paid))).join('')):'')+
-        pair(money('amount','Importo',due(b)),method())+submit('Registra pagamento'):''),
+        pair(money('amount','Importo',depositDue(b)||due(b)),method())+
+        '<small data-residual></small>'+submit(h.practice?'Registra nella demo':'Registra pagamento'):''),
       async d=>{if(!amount)return false;await h.run({type:'pay',id:b.id,amount:cents(d.amount),method:d.method,part:+d.share||undefined})});
+    if(form.elements.amount){
+      const update=()=>{
+        const value=cents(form.elements.amount.value),target=form.querySelector('[data-residual]');
+        const part=shares.find(s=>s.index===+form.elements.share?.value);
+        const limit=part?part.amount-part.paid:due(b);
+        form.elements.amount.max=decimal(limit);
+        form.elements.amount.min='0.01';
+        target.textContent=value>0&&value<=limit?(value===due(b)?'Saldo completo':'Residuo dopo il pagamento · '+eur(due(b)-value)):'Inserisci un importo fino a '+eur(limit);
+      };
+      form.elements.amount.addEventListener('input',update);update();
+    }
     if(form.elements.share)form.elements.share.onchange=()=>{
       const s=shares.find(x=>x.index===+form.elements.share.value);
       form.elements.amount.value=decimal(s?s.amount-s.paid:due(b));
+      form.elements.amount.dispatchEvent(new Event('input'));
     };
+  }
+  function paymentName(p){
+    return (p.refundOf?'Rimborso · ':p.deposit?(p.deposit===p.amount?'Caparra · ':'Inclusa caparra · '):'')+(p.simulated?'Online simulato':labels[p.method]);
+  }
+  function paymentLine(b,p){
+    const remaining=managers()?availableRefund(c.payments,b,p,h.practice):0;
+    const label=paymentName(p)+(p.part?' · Quota '+p.part:'')+(p.refundOf?' · '+p.reason+' · '+p.actor:'');
+    return line(stamp(p.at),label,eur(p.amount)+(remaining?btn('refund','Rimborso',p.id,'a-slim'):''));
+  }
+  function refundForm(id){
+    const original=c.payments.find(p=>p.id===id);
+    const b=booking(original?.bookingId);
+    const left=availableRefund(c.payments,b,original,h.practice);
+    if(!managers()||!left)return h.toast('Riapri la prenotazione e verifica il movimento.');
+    const form=dialog(h.practice?'Simula un rimborso':'Registra un rimborso',
+      summary(b)+note(esc(paymentName(original))+' · '+esc(stamp(original.at))+' · Rimborsabile '+eur(left))+
+      money('amount','Importo restituito',left)+input('reason','Motivo','','text','minlength="3" maxlength="200" required')+
+      note(h.practice?'La prova modifica solo il saldo dimostrativo.':'Questa operazione registra il rimborso in cassa. Restituisci prima la somma tramite il metodo originale. La prenotazione resta attiva fino alla disdetta.')+
+      check('confirmed',h.practice?'Confermo la simulazione':'Ho già restituito la somma al cliente')+submit(h.practice?'Simula rimborso':'Registra rimborso'),
+      async d=>{
+        if(!d.confirmed)throw Error('Conferma la restituzione della somma.');
+        await h.run({type:'refund',id:b.id,paymentId:id,amount:cents(d.amount),reason:d.reason,confirmed:true,expectedRemaining:left});
+        showBooking(booking(b.id));
+        return false;
+      });
+    form.elements.amount.min='0.01';
+    form.elements.amount.max=decimal(left);
+    form.elements.confirmed.required=true;
   }
   function receipt(b) {
     dialog('Riepilogo prenotazione',`<div id="a-receipt" class="a-stack"><h3>${esc(c.name)}</h3>
       <small>${esc(c.address)} · ${esc(c.city)}</small>${summary(b)}
       <small>Riferimento ${esc(b.id)}</small><div>
-      ${line('Totale','',eur(b.total))}${c.payments.filter(p=>p.bookingId===b.id).map(p=>line(labels[p.method],stamp(p.at),eur(p.amount))).join('')}
+      ${line('Totale','',eur(b.total))}${c.payments.filter(p=>p.bookingId===b.id).map(p=>line(paymentName(p),stamp(p.at),eur(p.amount))).join('')}
       ${line('Incassato','',eur(b.paid))}${line('Residuo','',eur(due(b)))}</div>
-      <small>Riepilogo non fiscale</small></div>`+btn('print','Stampa o salva PDF','','a-cta'));
+      <small>${h.practice?'DEMO · Nessun pagamento reale · ':''}Riepilogo non fiscale</small></div>`+btn('print','Stampa o salva PDF','','a-cta'));
   }
-  const method = () => choices('method','Metodo',opt('cash','Contanti')+opt('card','Carta'));
+  const method = () => choices('method','Metodo',['cash','card'].filter(k=>paymentRules(c)[k]).map(k=>opt(k,labels[k])).join(''));
   async function review(s,type,until=s.until) {
     const model={...s,until};
     if(type==='approveSeries'||type==='renewSeries') {
@@ -513,8 +558,7 @@ const adminPanel = (() => {
     if(!r||!active().length)return h.toast('Configura un campo attivo prima di prenotare');
     const moving=!!b,date=b?.date||day;
     const block=mode==='block'||b?.status==='block', multi=mode==='series';
-    const timesOn=(date,n)=>date?times().filter(t=>scheduled(c,date,t,hh(min(t)+n))):[];
-    if(!moving&&mode==='book'&&at&&scheduled(c,date,at,hh(min(at)+30))&&!scheduled(c,date,at,hh(min(at)+60)))
+    if(!moving&&mode==='book'&&at&&scheduled(c,date,at,hh(min(at)+30),r.id)&&!scheduled(c,date,at,hh(min(at)+60),r.id))
       return editBooking(null,r.id,at,'block');
     const mins=moving?duration(b):block?30:60;
     const start=at||'19:00';
@@ -547,16 +591,23 @@ const adminPanel = (() => {
       submit(moving?'Conferma modifica':block?'Blocca campo':multi?'Verifica le date':'Salva prenotazione'),
       async d=>{
         const a=read();
-        if(!a.start||!a.end||!scheduled(c,a.date,a.start,a.end))throw Error('Seleziona un orario di apertura del centro.');
+        if(!a.start||!a.end||!scheduled(c,a.date,a.start,a.end,a.resourceId))throw Error('Seleziona un orario di apertura del centro.');
         if(multi){await review(a,'series');return false}
         if(moving&&d.scope==='future'&&!window.confirm('Aggiornare questa data e tutte le successive dello stesso abbonamento?'))return false;
         const result=await h.run(a);
         day=d.date;
         if(h.single&&min(a.start)<afternoon){morning=true;scroll=null}
         if(page==='calendar')h.render();
-        h.close();h.toast(moving?(result.count||1)+' modifiche salvate':block?'Campo bloccato':'Prenotazione salvata');
+        h.close();
+        if(result?.whatsappIssue){
+          const issue=result.whatsappIssue==='meta190'?'WhatsApp non inviato. Verifica l’autorizzazione Meta (190).':
+            result.whatsappIssue==='notSent'?'WhatsApp non inviato.':'Invio WhatsApp non verificato.';
+          h.toast('Prenotazione salvata. '+issue+' Avvisa il cliente.');
+        }else h.toast(moving?(result.count||1)+' modifiche salvate':block?'Campo bloccato':'Prenotazione salvata');
       });
     const f=form.elements;
+    const field=()=>f.resourceId?.value||r.id;
+    const timesOn=(date,n)=>date?times().filter(t=>scheduled(c,date,t,hh(min(t)+n),field())):[];
     const read=()=>{
       const d=Object.fromEntries(new FormData(form));
       const a={type:moving?'move':mode,resourceId:d.resourceId,date:d.date,start:d.start,end:d.end,sport:d.sport};
@@ -573,7 +624,7 @@ const adminPanel = (() => {
     const ends=(n)=>{
       const selected=f.start.value,t=min(selected);
       const ends=selected?arr(block?48:19,i=>t+(block?30:60)+30*i)
-        .filter(x=>x<=1440&&scheduled(c,f.date.value,selected,hh(x))):[];
+        .filter(x=>x<=1440&&scheduled(c,f.date.value,selected,hh(x),field())):[];
       const preferred=ends.length?hh(Math.min(t+n,ends.at(-1))):'';
       f.end.innerHTML=ends.map(x=>opt(hh(x),hh(x),preferred)).join('');
     };
@@ -581,7 +632,7 @@ const adminPanel = (() => {
       const choices=timesOn(f.date.value,block?30:60);
       const preferred=choices.includes(wanted)?wanted:choices.find(t=>t>=wanted)||choices[0];
       const oldSlot=moving&&f.date.value===b.date&&wanted===b.start&&
-        (!choices.includes(wanted)||!scheduled(c,b.date,b.start,b.end));
+        (!choices.includes(wanted)||!scheduled(c,b.date,b.start,b.end,field()));
       f.start.innerHTML=(oldSlot?opt('','Scegli un nuovo orario',''):'')+choices.map(t=>opt(t,t,oldSlot?'':preferred)).join('');
       ends(mins);
     };
@@ -621,7 +672,7 @@ const adminPanel = (() => {
           form.querySelector('button[type=submit]').disabled=true;
           return;
         }
-        const keep=moving&&b.resourceId===a.resourceId&&b.sport===a.sport&&duration(b)===duration(a)&&!changed;
+        const keep=moving&&b.resourceId===a.resourceId&&b.sport===a.sport&&duration(b)===duration(a)&&(!res(a.resourceId)?.weekly||a.date===b.date&&a.start===b.start)&&!changed;
         if(!custom&&f.total)f.total.value=decimal(keep?b.total:Math.max(0,q.total-(b?.reward||0)));
         form.querySelector('[data-estimate]').textContent=(multi?'Prima data · ':'')+'Tariffa '+eur(q.total)+(b?.paid?' · Totale invariato '+eur(b.total):custom?' · Prezzo personalizzato':'');
       }
@@ -641,7 +692,7 @@ const adminPanel = (() => {
         const r=res(f.resourceId.value);
         if(f.sport)f.sport.innerHTML=sportOptions(r,f.sport.value);
       }
-      if(e.target===f.date)starts(f.start.value||start);
+      if(e.target===f.date||e.target===f.resourceId)starts(f.start.value||start);
       if(e.target===f.start)ends(mins);
       update();
     };
@@ -653,7 +704,7 @@ const adminPanel = (() => {
     };
     form.querySelectorAll('[data-a=switch]').forEach(x=>x.onclick=e=>{
       e.stopPropagation();
-      const t=x.dataset.id!=='block'&&f.start.value&&!scheduled(c,f.date.value,f.start.value,hh(min(f.start.value)+60))?
+      const t=x.dataset.id!=='block'&&f.start.value&&!scheduled(c,f.date.value,f.start.value,hh(min(f.start.value)+60),f.resourceId.value)?
         timesOn(f.date.value,60).filter(t=>t<f.start.value).at(-1):f.start.value;
       const old=day;day=f.date.value||day;editBooking(null,f.resourceId.value,t,x.dataset.id);day=old;
     });
@@ -713,6 +764,7 @@ const adminPanel = (() => {
     const ctx=[c.id,h.u.id,h.u.role,!!h.single,!!h.tap].join('|');
     if(key!==ctx) {
       key=ctx;day=h.today;page='calendar';zoom=h.tap&&h.single?100:h.single?56:44;filter='';range='month';scroll=null;
+      if(h.tap&&/^\d{4}-\d{2}-\d{2}$/.test(h.demoDate||'')&&Number.isFinite(Date.parse(h.demoDate))&&new Date(h.demoDate).toISOString().slice(0,10)===h.demoDate&&Math.abs(Date.parse(h.demoDate)-Date.parse(day))<400*86400000)day=h.demoDate;
       if(h.tap&&managers()&&h.pannello==='campi')page='settings';
       morning=false;view=defaultView();
     }
@@ -778,6 +830,14 @@ const adminPanel = (() => {
       case 'slot':return editBooking(null,id,el.dataset.time);
       case 'move':return editBooking(b);
       case 'info':return showBooking(b);
+      case 'refund':return refundForm(id);
+      case 'prefill':{
+        const {amount,share}=el.form.elements;
+        if(share)share.value='0';
+        amount.value=decimal(due(b));
+        amount.dispatchEvent(new Event('input'));
+        return;
+      }
       case 'receipt':return receipt(b);
       case 'print':return window.print();
       case 'cancellationPolicy':return dialog('Preavviso di disdetta',
@@ -810,10 +870,11 @@ const adminPanel = (() => {
       case 'close':{
         const amount=sum(c.payments.filter(p=>!p.closingId&&p.method==='cash'),p=>p.amount);
         return dialog('Chiusura cassa',note('Chiude tutti i pagamenti dal turno precedente. Contanti attesi '+eur(amount))+
-          money('counted','Contanti contati',amount)+input('note','Note')+submit('Conferma chiusura'),d=>h.run({type,counted:cents(d.counted),note:d.note}));
+          money('counted','Contanti contati',Math.max(0,amount))+input('note','Note')+submit('Conferma chiusura'),d=>h.run({type,counted:cents(d.counted),note:d.note}));
       }
       case 'leaveWait':return dialog('Rimuovi dalla lista',note('Il giocatore perderà la priorità per questo orario.')+submit('Rimuovi'),()=>h.run({type,id}));
       case 'csv':return exportReport();
+      case 'week':return editFieldWeek(h,res(id));
       case 'resource':return editResource(id);
       case 'offer':return editOffer(id);
       case 'removeOffer':return dialog('Elimina offerta',note('Le prenotazioni esistenti conservano la tariffa.')+submit('Elimina offerta'),
@@ -870,7 +931,7 @@ const adminPanel = (() => {
     const finish=()=>{
       if(dragged&&target) {
         const {id,time}=target.dataset;
-        if(scheduled(c,day,time,hh(min(time)+duration(dragged))))editBooking(dragged,id,time);
+        if(scheduled(c,day,time,hh(min(time)+duration(dragged)),id))editBooking(dragged,id,time);
         else h.toast('Lo spostamento supera la fascia di apertura.');
       }
       reset();
@@ -916,3 +977,4 @@ const adminPanel = (() => {
 export function renderAdmin(h) {return adminPanel.render(h)}
 export function bindAdmin(h) {adminPanel.bind(h)}
 export function focusAdminBooking(h,b) {adminPanel.focusBooking(h,b)}
+
