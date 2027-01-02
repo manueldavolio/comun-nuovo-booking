@@ -136,3 +136,35 @@ test("Planning · distingue le date con orario dal periodo di ricorrenza",()=>{
   assert.ok(!rows[1].warning);
   assert.match(rows[2].warning,/settimane/);
 });
+
+import {drafts,homeTeams,expand,fillRows} from "../../app/area/planning-model.mjs";
+const venue={fields:[{id:"f",name:"Palacalcetto",sports:["Calcetto"]}],coaches:[]};
+test("Planning · la selezione in casa esclude trasferte, corsi e rinvii e resta sul dispositivo",()=>{
+  const parsed=readPlanning([head,one,[...one.slice(0,4),"Leoni Verdi","Falchi Blu",...one.slice(6)],
+    [...one.slice(0,4),"FALCHI BLU",...one.slice(5)],[...one,"rinviata"]]);
+  const rows=drafts(parsed,venue,{});
+  const teams=homeTeams([...rows,{...rows[0],line:81,kind:"course"}]);
+  assert.deepEqual(teams.map(t=>[t.name,...t.lines]),[["Falchi Blu",2,4],["Leoni Verdi",3]]);
+  const {entries}=expand(rows.map(r=>({...r,include:teams[0].lines.has(r.line)})));
+  assert.equal(entries.length,2);
+  assert.ok(entries.every(e=>!("home" in e||"raw" in e||"page" in e)));
+});
+test("Planning · corso settimanale con cambio d’ora, durata comune e conferma delle scansioni",()=>{
+  const parsed=readPlanning([["Corso","Data","Inizio","Fino al","Campo"],["Yoga","23/03/2027","18:15","06/04/2027","Palacalcetto"]]);
+  const rows=fillRows(drafts(parsed,venue,{ocr:true}),venue,{duration:"45",price:""});
+  assert.equal(rows[0].review,true);
+  const {entries}=expand(rows);
+  assert.deepEqual(entries.map(e=>e.date),["2027-03-23","2027-03-30","2027-04-06"]);
+  assert.ok(entries.every(e=>e.start==="18:15"&&e.end==="19:00"&&e.kind==="course"&&!("price" in e)));
+});
+test("Planning · limiti sulle ripetizioni, identificativi e prezzi con virgola",()=>{
+  const row=drafts(readPlanning([head,one]),venue,{})[0];
+  const entry={...row,weeks:"2",price:"12,50"};
+  const {entries}=expand([entry]);
+  assert.equal(entries[0].total,1250);
+  assert.notEqual(entries[0].externalId,entries[1].externalId);
+  assert.throws(()=>expand([{...entry,date:"2027-02-31"}]),/primo giorno/);
+  assert.throws(()=>expand([{...entry,weeks:"53"}]),/52/);
+  assert.throws(()=>expand(Array(101).fill(entry)),/200/);
+  assert.equal(expand(Array(100).fill(entry)).entries.length,200);
+});

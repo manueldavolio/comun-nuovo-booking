@@ -33,9 +33,10 @@ fieldset.pl-grid{border:0;min-inline-size:0;padding:0;margin:0}
 .pl-guide[open]>*+*{margin-top:14px}
 .pl-grid .pl-file{padding:14px 18px}
 .pl-file strong{margin-right:auto;overflow-wrap:anywhere;max-width:100%}
-.pl-file label{display:flex;gap:10px;align-items:center}
+.pl-file label{display:flex;gap:10px;align-items:center;white-space:nowrap;max-width:100%}
+.pl-file label select{min-width:0;max-width:min(220px,70vw)}
 .pl-toolbar input{width:min(230px,100%);margin-left:auto}
-.pl-check{display:flex;align-items:center;gap:5px;line-height:1.5}
+.pl-grid .pl-check{display:flex;align-items:center;gap:5px;line-height:1.5}
 .pl-check input,.pl-record>input,.pl-result>input{flex-shrink:0;cursor:pointer}
 .pl-record,.pl-result{display:flex;gap:11px;align-items:flex-start;padding:14px 0;border-top:1px solid var(--line);font-size:13px}
 .pl-record details,.pl-result>span:first-of-type{flex:1}
@@ -64,6 +65,10 @@ fieldset.pl-grid{border:0;min-inline-size:0;padding:0;margin:0}
 .pl-success>svg{color:#12875a}
 @media(max-width:900px){.pl-grid .pl-actions{position:relative;bottom:auto}}
 @container(max-width:720px){
+ .op-zone .pl-file{display:grid;grid-template-columns:18px minmax(0,1fr) auto;gap:9px}
+ .pl-file label{grid-column:1/-1;grid-row:2}
+ .pl-file label select{max-width:none}
+ .pl-file button{grid-column:3;grid-row:1}
  .pl-feature,.pl-notes{grid-template-columns:1fr}
  .pl-feature{gap:20px}
  .pl-feature .pl-drop{min-height:200px}

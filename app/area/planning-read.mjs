@@ -169,7 +169,7 @@ function normalize(v,kind,line,raw,loose,headers,map){
   else if(v.status&&!/^(confermat[ao]|inprogramma|programmata|attiv[ao]|prevista|scheduled|dadisputare)$/i.test(fold(v.status)))
     notes.push("Stato da verificare.");
   if(loose)notes.push("Verifica i dati ricostruiti dal testo.");
-  return {line,kind,name,date,start,end,field:v.field||"",sport:v.sport||"",externalId:v.externalId||"",price,
+  return {line,kind,name,home:v.home||"",date,start,end,field:v.field||"",sport:v.sport||"",externalId:v.externalId||"",price,
     coach:v.coach||"",capacity:v.capacity||"",weeks:v.weeks||"",until,raw,...(canceled?{canceled:true}:{}),
     ...(notes.length?{warning:notes.join(" ")}:{})};
 }

@@ -2,7 +2,7 @@
 import {useEffect,useRef,useState} from "react";
 import {openPlanning,downloadTemplate} from "./planning-files.mjs";
 import {readPlanning} from "./planning-read.mjs";
-import {drafts,euros,italianDay,types,labels,fillRows,expand,matchSport} from "./planning-model.mjs";
+import {drafts,euros,italianDay,types,labels,fillRows,expand,matchSport,homeTeams} from "./planning-model.mjs";
 import "./planning.css";
 
 const caption={ready:"Disponibile",conflict:"Conflitto",same:"Già presente",invalid:"Da correggere"};
@@ -219,7 +219,13 @@ export default function Planning({data,run,busy,practice,id,Icon}){
   }
   function reviewBack(){preview(null);scroll()}
   const visible=rows.filter(r=>!query||[r.raw,r.name,r.field,r.date].join(" ").toLowerCase().includes(query.trim().toLowerCase()));
-  const count=rows.filter(r=>r.include).length;
+  const count=rows.filter(r=>r.include).length,teams=homeTeams(rows);
+  function chooseHome(key){
+    const team=teams[Number(key)];
+    if(!key||!team)return;
+    setRows(rows.map(r=>({...r,include:team.lines.has(r.line)})));
+    setPage(0);search("");
+  }
   function selectVisible(include){
     const target=new Set(visible.map(r=>r.line));
     setRows(rows.map(r=>target.has(r.line)&&!r.canceled?{...r,include}:r));
@@ -271,6 +277,12 @@ export default function Planning({data,run,busy,practice,id,Icon}){
               <div className="op-line pl-toolbar"><h3>{rows.length} righe · {data.venue}</h3>
                 <input type="search" aria-label="Filtra righe" value={query} placeholder="Squadra, campo o data" onChange={e=>{search(e.target.value);setPage(0)}}/></div>
               <p className="op-tip">Tocca una riga per correggerla. I corsi interni bloccano solo il campo. Le lezioni con iscrizioni richiedono un istruttore, i posti e la quota.</p>
+              {!!teams.length&&<label>Seleziona solo le gare in casa di
+                <select value="" onChange={e=>chooseHome(e.target.value)}>
+                  <option value="">Scegli squadra · {count} righe selezionate</option>
+                  {teams.map((team,i)=><option value={i} key={team.name}>{team.name} · {team.lines.size}</option>)}
+                </select>
+              </label>}
               <div className="op-line"><button className="op-btn" onClick={()=>selectVisible(true)}>Seleziona {query?"filtrate":"tutte"}</button>
                 <button className="op-btn" onClick={()=>selectVisible(false)}>Deseleziona {query?"filtrate":"tutte"}</button></div>
               <div>{visible.slice(page*25,(page+1)*25).map(r=><Draft key={r.line} {...{r,data}}

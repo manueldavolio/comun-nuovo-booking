@@ -6,6 +6,16 @@ const shift=(day,n)=>new Date(Date.parse(day)+n*86400000).toISOString().slice(0,
 export const euros=n=>(n/100).toLocaleString("it-IT",{style:"currency",currency:"EUR"});
 export const italianDay=d=>d?.split("-").reverse().join("/")||"Data mancante";
 export const types={csi:"Squadre CSI",course:"Corso interno",lesson:"Lezione con iscrizioni"};
+export function homeTeams(rows){
+  const teams=new Map();
+  for(const row of rows){
+    if(row.canceled||!row.home||row.kind!=="csi")continue;
+    const key=row.home.trim().toLocaleLowerCase("it-IT");
+    if(!teams.has(key))teams.set(key,{name:row.home,lines:new Set()});
+    teams.get(key).lines.add(row.line);
+  }
+  return [...teams.values()].sort((a,b)=>a.name.localeCompare(b.name,"it"));
+}
 export const labels={kind:"Tipo",externalId:"Codice gara",name:"Squadra o corso",home:"Casa",away:"Ospiti",date:"Data",start:"Inizio",end:"Fine",duration:"Durata",field:"Campo",sport:"Sport",coach:"Istruttore",capacity:"Posti",price:"Prezzo in €",weeks:"Settimane",until:"Fino al",status:"Stato"};
 export function matchSport(field,name){
   if(!field)return "";
@@ -55,7 +65,7 @@ export function expand(rows){
   for(const r of rows){
     if(!r.include||r.canceled)continue;
     if(!/^[1-9]\d?$/.test(r.weeks)||Number(r.weeks)>52)throw Error("Riga "+r.line+" · indica da 1 a 52 settimane.");
-    if(r.weeks!=="1"&&!/^20\d\d-\d\d-\d\d$/.test(r.date))throw Error("Riga "+r.line+" · per ripetere una data serve il primo giorno.");
+    if(r.weeks!=="1"&&(!/^20\d\d-\d\d-\d\d$/.test(r.date)||!Number.isFinite(Date.parse(r.date))||shift(r.date,0)!==r.date))throw Error("Riga "+r.line+" · per ripetere una data serve il primo giorno.");
     const {name,resourceId,sport,kind,start,end}=r;
     for(let i=0;i<Number(r.weeks);i++){
       if(entries.length>=200)throw Error("Puoi verificare fino a 200 appuntamenti alla volta. Seleziona un gruppo di righe o riduci le settimane.");
