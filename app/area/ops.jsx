@@ -6,6 +6,7 @@ import Rain from "./ops-rain.jsx";
 import Fields from "./ops-fields.jsx";
 import Pass from "./ops-pass.jsx";
 import Maintenance from "./ops-maintenance.jsx";
+import Planning from "./planning.jsx";
 import Demand from "./ops-demand.jsx";
 import "./ops.css";
 
@@ -107,7 +108,10 @@ function Panel({id,uid,request,section,practice,date,Icon,changed,Body}){
         changed();
         say((answer.count?answer.count+" variazioni registrate. ":"")+(practice?"Salvato nella demo privata.":"Modifiche salvate."));
         reload(n=>n+1);
-      }else lock(false);
+      }else{
+        if(section==="planning"&&op==="preview"&&answer.revisions)set(last=>({...last,revisions:answer.revisions}));
+        lock(false);
+      }
       return answer;
     }catch(e){fail(e.message);lock(false);return null}finally{gate.current=false}
   }
@@ -119,16 +123,16 @@ function Panel({id,uid,request,section,practice,date,Icon,changed,Body}){
   </div>;
 }
 
-export default function Operations({sites,uid,request,practice,date,Icon,changed}){
-  const [current,select]=useState(""),[section,show]=useState("bgt"),[reload,update]=useState(0);
+export default function Operations({sites,uid,request,practice,date,Icon,changed,planning=false}){
+  const [current,select]=useState(""),[section,show]=useState(planning?"planning":"bgt"),[reload,update]=useState(0);
   const id=sites.find(x=>x.id===current)?.id||sites[0]?.id;
-  const [, ,label,Body]=panels.find(x=>x[0]===section);
+  const [, ,label,Body]=planning?["planning","download","Sede di destinazione",Planning]:panels.find(x=>x[0]===section);
   if(!id)return null;
   return <div className="op-zone">
-    <nav aria-label="Organizzazione sportiva" className="op-nav">{panels.map(([key,icon,name])=>
+    {!planning&&<nav aria-label="Organizzazione sportiva" className="op-nav">{panels.map(([key,icon,name])=>
       <button key={key} aria-pressed={section===key} onClick={()=>show(key)}>
         {icon==="rain"?<svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round"><path d="M5 15a4 4 0 0 1 1-8 6.5 6.5 0 0 1 12.5 1A4 4 0 0 1 19 15M9 14l-2 5m7-5-3 8m7-6-1 3"/></svg>:<Icon name={icon} size={18}/>}
-        {name}</button>)}</nav>
+        {name}</button>)}</nav>}
     <div className="op-line op-head">
       <h2>{label}</h2>
       {sites.length>1?<select aria-label="Sede di lavoro" value={id} onChange={e=>select(e.target.value)}>{sites.map(s=><option key={s.id} value={s.id}>{s.name}</option>)}</select>:<strong>{sites[0].name}</strong>}

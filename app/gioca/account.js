@@ -67,7 +67,7 @@ function destination(path){
     if(from.getAll(key).length===1)target.searchParams.set(key,from.get(key));
   }
   const hash=location.hash||"";
-  if(["demo","rete"].includes(target.searchParams.get("pannello"))&&target.searchParams.get("vista")==="centri"&&hash==="#bgt"||
+  if(["demo","rete"].includes(target.searchParams.get("pannello"))&&target.searchParams.get("vista")==="centri"&&["#bgt","#planning"].includes(hash)||
      target.searchParams.get("pannello")==="demo"&&target.searchParams.get("vista")==="centri"&&hash==="#energy"||
      target.searchParams.get("pannello")==="avvisi"&&/^#tp-[a-f0-9]{24}$/.test(hash)||
      target.searchParams.has("center")&&["admin","mine"].includes(target.searchParams.get("vista"))&&/^#slot=[a-zA-Z0-9_-]{1,128}$/.test(hash))
@@ -102,6 +102,10 @@ export function enter(account){
     const day=new URLSearchParams(location.search).get("data");
     url.search="?vista=centri&pannello=demo";
     if(/^\d{4}-\d{2}-\d{2}$/.test(day||""))url.searchParams.set("data",day);
+  }
+  if(requested==="centri"&&url.hash==="#planning"&&["demo","rete"].includes(url.searchParams.get("pannello"))){
+    const venue=new URLSearchParams(location.search).get("center");
+    if(venue&&/^(?:comun-nuovo|tp-venue-[a-f0-9-]{36})$/i.test(venue))url.searchParams.set("center",venue);
   }
   if(new URLSearchParams(location.search).get("pannello")==="avvisi")url.searchParams.set("pannello","avvisi");
   location.replace(url.href);

@@ -1,6 +1,6 @@
 import {fieldsConflict,slotOverlap} from './field-groups.mjs';
 import {editFieldWeek} from './field-week.mjs';
-import {dayWindows,scheduled,normalizeSchedule} from './schedule.mjs';
+import {dayWindows,scheduled,normalizeSchedule,fieldPrice} from './schedule.mjs';
 import {availableRefund,paymentRules,depositDue} from './payment-place.mjs';
 import {defaultNotice,hoursLabel,isLate,maxNotice,startsAt} from './cancellation.mjs';
 import {agendaTotals,centerHeading,serviceIcons,serviceIndex,sportIcon} from './calendar-ui.mjs';
@@ -562,16 +562,21 @@ const adminPanel = (() => {
     if(!r||!active().length)return h.toast('Configura un campo attivo prima di prenotare');
     const moving=!!b,date=b?.date||day;
     const block=mode==='block'||b?.status==='block', multi=mode==='series';
+    const planning=moving&&b.originTable==='bookings'&&b.csv?.source==='planning'&&
+      !b.courseId&&!b.seriesId&&(block?b.csv.kind==='course':b.csv.kind==='csi');
     if(!moving&&mode==='book'&&at&&scheduled(c,date,at,hh(min(at)+30),r.id)&&!scheduled(c,date,at,hh(min(at)+60),r.id))
       return editBooking(null,r.id,at,'block');
     const mins=moving?duration(b):block?30:60;
     const start=at||'19:00';
-    const courts=active().map(x=>opt(x.id,x.name,r.id)).join('');
+    const courts=active().filter(x=>!planning||!block||x.sports.includes(b.sport)).map(x=>opt(x.id,x.name,r.id)).join('');
     const unspecified=(b?.originTable==='bookings'||b?.inheritedSport)&&b.sport==='Non indicato';
     const sportOptions=(court,selected)=>[...new Set([...(unspecified?[b.sport]:[]),...court.sports])].map(s=>opt(s,s,selected)).join('');
     const dropdowns=pair(choices('resourceId','Campo',courts),block?input('date','Data',date,'date','required'):choices('sport','Sport',sportOptions(r,b?.sport)))+
       (block?'':input('date','Data',date,'date','required'))+
-      pair(choices('start','Inizio',''),choices('end','Fine',''));
+      (planning?pair(input('start','Inizio',start,'time','required step="60"'),
+        input('end','Fine',hh((min(start)+mins)%1440),'time','required step="60"'))+
+        '<small>Puoi modificare anche i minuti. Per terminare a mezzanotte indica le 00:00.</small>':
+        pair(choices('start','Inizio',''),choices('end','Fine','')));
     const controls=moving?summary(b):`<div class="a-tools">
       ${[['book','Singola'],['series','Abbonamento'],['block','Blocco']].map(([k,t])=>btn('switch',t,k,'a-slim '+(mode===k?'a-on':''))).join('')}</div>`;
     const services=Object.keys(extras).map(k=>{
@@ -615,6 +620,7 @@ const adminPanel = (() => {
     const read=()=>{
       const d=Object.fromEntries(new FormData(form));
       const a={type:moving?'move':mode,resourceId:d.resourceId,date:d.date,start:d.start,end:d.end,sport:d.sport};
+      if(planning&&a.end==='00:00')a.end='24:00';
       if(moving)Object.assign(a,{id:b.id,scope:d.scope});
       else {
         a.note=d.note;
@@ -640,13 +646,14 @@ const adminPanel = (() => {
       f.start.innerHTML=(oldSlot?opt('','Scegli un nuovo orario',''):'')+choices.map(t=>opt(t,t,oldSlot?'':preferred)).join('');
       ends(mins);
     };
-    starts(start);
+    if(!planning)starts(start);
     const update=()=>{
       const a=read();
       const conflict=form.querySelector('[data-conflict]');
-      if(!a.date||!a.start||!a.end){
+      if(!a.date||!a.start||!a.end||planning&&!scheduled(c,a.date,a.start,a.end,a.resourceId)){
         conflict.hidden=false;
         conflict.innerHTML=note(!a.date?'Scegli una data.':closed(a.date)?'Centro chiuso · '+esc(closed(a.date).reason):
+          planning?'Controlla inizio, fine e apertura del campo.':
           f.start.options.length?'Scegli una nuova fascia di apertura o cambia data.':'Nessuna fascia utile. Scegli un’altra data.');
         const estimate=form.querySelector('[data-estimate]');
         if(estimate)estimate.textContent='';
@@ -670,7 +677,8 @@ const adminPanel = (() => {
         form.querySelector('[data-estimate]').textContent='Sport non indicato. Prezzo importato · '+eur(b.total);
       }else if(!block) {
         let q;
-        try{q=h.quote({...a,total:undefined,extras:moving?b.extras:a.extras})}
+        try{q=planning?{total:fieldPrice(res(a.resourceId),a.sport,a.date,a.start,a.end)}:
+          h.quote({...a,total:undefined,extras:moving?b.extras:a.extras})}
         catch(error){
           form.querySelector('[data-estimate]').textContent=error.message;
           form.querySelector('button[type=submit]').disabled=true;
@@ -684,7 +692,7 @@ const adminPanel = (() => {
       const n=form.querySelector('[data-conflict]');
       n.hidden=!clash;
       if(clash){
-        const alt=h.slots({...a,minutes:duration(a)}).sort((x,y)=>Math.abs(min(x)-min(a.start))-Math.abs(min(y)-min(a.start))).slice(0,3);
+        const alt=planning?[]:h.slots({...a,minutes:duration(a)}).sort((x,y)=>Math.abs(min(x)-min(a.start))-Math.abs(min(y)-min(a.start))).slice(0,3);
         n.innerHTML=`<div class="a-note a-error">Occupato · ${esc(label(clash))} ${clash.start} – ${clash.end}
           ${actions(alt.map(t=>btn('alternate',t,t,'a-slim')).join(''))}</div>`;
       }
@@ -696,8 +704,8 @@ const adminPanel = (() => {
         const r=res(f.resourceId.value);
         if(f.sport)f.sport.innerHTML=sportOptions(r,f.sport.value);
       }
-      if(e.target===f.date||e.target===f.resourceId)starts(f.start.value||start);
-      if(e.target===f.start)ends(mins);
+      if(!planning&&(e.target===f.date||e.target===f.resourceId))starts(f.start.value||start);
+      if(!planning&&e.target===f.start)ends(mins);
       update();
     };
     form.onchange=e=>{
@@ -774,7 +782,7 @@ const adminPanel = (() => {
     }
     const nav=Object.entries(screens).filter(([id])=>!['settings','closures'].includes(id)||managers());
     const links=(page==='calendar'?'':hoursLink())+btn('go','Assistente','assistant','a-slim','sparkles')+
-      (managers()?btn('go',h.tap?'Importa CSV':'Importa BGT','import','a-slim','download'):'')+
+      (managers()?btn('go',h.tap?'Importa file':'Importa BGT','import','a-slim','download'):'')+
       btn('go',h.u.role==='owner'?'Accessi':'Centro','settings','a-slim','shield');
     const compact=overview();
     const menu=`<div class="a-mobile-nav"><select class="a-input" data-a-page aria-label="Sezione gestionale">${nav.map(([id,[t]])=>opt(id,t,page)).join('')}</select></div>`;

@@ -143,6 +143,7 @@ export function renderImport(h){
   if(!inCenter(session,h))session=newFile(h);
   const s=session,e=h.esc;
   const tabs=`<div class="tabs">
+    <a class="btn" href="/area?vista=centri&amp;pannello=${h.c.id.startsWith("tp-venue-d3e00000-")?"demo":"rete"}&amp;center=${e(encodeURIComponent(h.c.id))}#planning">PDF o Excel · CSI e corsi</a>
     <button type="button" class="${s.bgt?"":"active"}" aria-pressed="${!s.bgt}" data-import="csv">Prenotazioni CSV</button>
     <button type="button" class="${s.bgt?"active":""}" aria-pressed="${!!s.bgt}" data-import="bgt" ${s.busy?"disabled":""}>Gare BGT</button>
   </div>`;

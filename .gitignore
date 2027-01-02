@@ -39,3 +39,6 @@ yarn-error.log*
 # typescript
 *.tsbuildinfo
 next-env.d.ts
+
+# Same-origin planning readers, copied from the lockfile during build
+/public/portale/planning-lib/

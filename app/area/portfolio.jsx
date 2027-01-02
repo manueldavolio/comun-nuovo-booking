@@ -21,7 +21,7 @@ function download(rows,from,until){
 const sections=[
   ["home","grid","Panoramica"],["book","calendar","Prenotazioni"],["energy","bulb","Luci e riscaldamento"],
   ["access","gate","Accessi"],["promo","promo","Promozioni"],["food","dining","Ristorazione"],
-  ["reports","chart","Incassi e report"],["sites","building","Gestione sedi"],["bgt","trophy","Sport e BGT"]
+  ["reports","chart","Incassi e report"],["sites","building","Gestione sedi"],["bgt","trophy","Sport e BGT"],["planning","download","Importa planning"]
 ];
 const todayInRome=()=>new Intl.DateTimeFormat("sv-SE",{timeZone:"Europe/Rome"}).format(new Date());
 const human=(d,opts={weekday:"short",day:"numeric",month:"short"})=>new Date(d+"T12:00Z").toLocaleDateString("it-IT",{timeZone:"Europe/Rome",...opts});
@@ -50,7 +50,7 @@ function start(key){
   const cached=!direct&&old.day===today;
   const section=location.hash.slice(1);
   return {date:direct?day:cached&&validDay(old.date,today)?old.date:today,
-    site:cached&&typeof old.site==="string"?old.site:"",
+    site:section==="planning"?(query.get("center")||""):cached&&typeof old.site==="string"?old.site:"",
     days:cached&&[1,7,30].includes(old.days)?old.days:7,
     page:sections.some(x=>x[0]===section)?section:"home"};
 }
@@ -252,7 +252,8 @@ function Details({sites,scope,area,date,open,save,practice,Campaigns,reset,busy}
         {row("shield","Regole di accesso",null,()=>open("entrance",item))}
         {!practice&&row("users","Gestisci operatori",null,()=>open("operators",item))}
         {row("trophy","Corsi e servizi",desk("courses",id))}
-        {row("download","Importa prenotazioni",link("import",id))}
+        {row("calendar","Importa PDF o Excel",link("centri",id,{pannello:practice?"demo":"rete"})+"#planning")}
+        {row("download","Importa CSV",link("import",id))}
         {practice&&<><p className="hn-tip">{item.hint}</p><button className="hn-restore" disabled={busy} onClick={()=>reset(item)}><Icon name="history" size={16}/>Ripristina esempi</button></>}
       </>}
     </article>;
@@ -264,6 +265,7 @@ function Overview({sites,scope,go,date,choose,practice}){
   const review=numbers(sites,"review");
   const actions=[
     ["bgt","trophy","Sport e BGT","Gare, piano pioggia, turni e carnet"],
+    ["planning","download","Importa planning","Squadre CSI e corsi da PDF o Excel"],
     ["energy","bulb",practice?"Prova la domotica":"Luci e riscaldamento",practice?"Luci, riscaldamento e accessi":"Comandi e programmazione"],
     ["access","gate","Accessi",region(sites,"checkins")+" check-in su "+region(sites,"expected")+" attesi"],
     ["promo","promo","Promozioni",plural(region(sites,"offers"),"offerta attiva","offerte attive")],
@@ -304,7 +306,7 @@ export default function Portfolio({uid,request,items,practice=false,open,save,re
   const [data,setData]=useState(null),[error,setError]=useState(""),[version,update]=useState(0);
   const managed=(items||[]).filter(s=>["owner","manager","admin"].includes(s.role));
   const ids=managed.map(s=>s.id+":"+s.revision).sort().join(",");
-  const today=todayInRome(),single=page==="energy"||page==="access"||page==="bgt",span=single?1:days;
+  const today=todayInRome(),single=page==="energy"||page==="access"||page==="bgt"||page==="planning",span=single?1:days;
   const timeKey=[date,span,ids,version].join("/");
   const current=data?.key===timeKey?data:null;
   const available=current?.sites||[];
@@ -339,7 +341,7 @@ export default function Portfolio({uid,request,items,practice=false,open,save,re
   },[]);
   useEffect(()=>{document.title=title+" · Tap&Play"},[title]);
   useEffect(()=>{
-    if(page!=="bgt"&&opsChanged.current){opsChanged.current=false;refresh();retry?.()}
+    if(page!=="bgt"&&page!=="planning"&&opsChanged.current){opsChanged.current=false;refresh();retry?.()}
   },[page]);
   function go(key){
     show(key);toggle(false);booking(false);
@@ -383,7 +385,8 @@ export default function Portfolio({uid,request,items,practice=false,open,save,re
       </div></header>
       <main className="hn-inner">
         <div className="hn-heading"><h1>{title}</h1>
-          {page!=="sites"&&<DateBar date={date} today={today} setDate={setDate} days={days} setDays={setDays} single={single}/>}
+          {page!=="sites"&&page!=="planning"&&<DateBar date={date} today={today} setDate={setDate} days={days} setDays={setDays} single={single}/>}
+          {(page==="book"||page==="bgt")&&<button className="hn-btn" onClick={()=>go("planning")}><Icon name="download" size={17}/>Importa PDF o Excel</button>}
           {(page==="book"||page==="home")&&<button className="hn-btn hn-main" disabled={!dialogItems.length} onClick={()=>booking(true)}><Icon name="plus" size={18}/>Nuova prenotazione</button>}
           {page==="sites"&&!practice&&<a href={exit} className="hn-btn">Amministrazione <Icon name="arrow" size={17}/></a>}
         </div>
@@ -399,8 +402,8 @@ export default function Portfolio({uid,request,items,practice=false,open,save,re
           {page==="food"&&<div className="hn-panel hn-highlights"><div>Comande aperte<strong>{region(sites,"orders")}</strong></div><div>Comande saldate<strong>{region(sites,"served")}</strong></div><div>Valore comande<strong>{eur(region(sites,"foodTotal"))}</strong></div></div>}
           {page==="promo"&&<div className="hn-panel hn-highlights"><div>Offerte attive<strong>{region(sites,"offers")}</strong></div><div>Inviti abituali<strong>{plural(scope.filter(s=>s.campaigns?.regular).length,"sede","sedi")}</strong></div><div>Inviti inattivi<strong>{plural(scope.filter(s=>s.campaigns?.inactive).length,"sede","sedi")}</strong></div></div>}
           {["sites","access","promo","food"].includes(page)&&<Details area={page} {...{scope,sites,date,open,save,practice,Campaigns,reset,busy}}/>}
-          {page==="bgt"&&<Operations {...{sites,uid,request,practice,date,Icon}} changed={()=>{opsChanged.current=true}}/>}
-          {single&&page!=="bgt"&&<Impianti key={page} sites={sites} uid={uid} request={request} practice={practice} items={scope} date={date} mode={page} Icon={Icon}/>}
+          {(page==="bgt"||page==="planning")&&<Operations key={page} planning={page==="planning"} {...{sites,uid,request,practice,date,Icon}} changed={()=>{opsChanged.current=true}}/>}
+          {single&&page!=="bgt"&&page!=="planning"&&<Impianti key={page} sites={sites} uid={uid} request={request} practice={practice} items={scope} date={date} mode={page} Icon={Icon}/>}
           {practice&&<p className="hn-disclaimer"><Icon name="shield" size={15}/>Demo riservata alla Direzione. Usa solo dati di fantasia. Nessun pagamento, messaggio o comando a dispositivi reali.</p>}
         </>}
       </main>

@@ -140,6 +140,7 @@ export default function Courses({data,run,busy}) {
   return <>
     {manager && <article>
       <h2>Istruttori e disponibilità</h2>
+      <a href={"/area?vista=centri&pannello="+(data.id?.startsWith("tp-venue-d3e00000-")?"demo":"rete")+"&center="+encodeURIComponent(data.id)+"#planning"}>Importa corsi da PDF o Excel</a>
       {!listed && <p>Agenda privata. Le lezioni saranno prenotabili solo dopo l’apertura del centro.</p>}
       {coaches.map(i=><details key={i.id}>
         <summary>{i.name}{i.archived?" · Archiviato":""}</summary>

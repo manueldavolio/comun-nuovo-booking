@@ -402,6 +402,7 @@ function Venue({item,admin,open,save}){
       {manage&&<a className="tc-button tc-secondary" href={href("admin",id)+"&pannello=campi"}><Icon name="settings"/>Modifica campi</a>}
       {manage&&<button type="button" className="tc-button tc-secondary" onClick={()=>open("calendar",item)}><Icon name="clock"/>Orari e chiusure</button>}
       {manage&&<button type="button" className="tc-button tc-secondary" onClick={()=>open("entrance",item)}><Icon name="shield"/>Accesso al centro</button>}
+      {manage&&approved&&<a className="tc-button tc-secondary" href={href("centri",id)+"&pannello=rete#planning"}><Icon name="calendar"/>Importa PDF o Excel</a>}
       {manage&&<a className="tc-button tc-secondary" href={href("import",id)}><Icon name="download"/>Importa CSV</a>}
     </div>
     {manage&&<div className="tc-row tc-controls">
