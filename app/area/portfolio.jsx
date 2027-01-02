@@ -1,6 +1,7 @@
 "use client";
 import {useEffect,useState,useRef,useId} from "react";
 import {Icon,Court,sportArt} from "./hub-art.jsx";
+import Operations from "./ops.jsx";
 import Impianti from "./impianti.jsx";
 import "./portfolio.css";
 
@@ -20,7 +21,7 @@ function download(rows,from,until){
 const sections=[
   ["home","grid","Panoramica"],["book","calendar","Prenotazioni"],["energy","bulb","Luci e riscaldamento"],
   ["access","gate","Accessi"],["promo","promo","Promozioni"],["food","dining","Ristorazione"],
-  ["reports","chart","Incassi e report"],["sites","building","Gestione sedi"]
+  ["reports","chart","Incassi e report"],["sites","building","Gestione sedi"],["bgt","trophy","Sport e BGT"]
 ];
 const todayInRome=()=>new Intl.DateTimeFormat("sv-SE",{timeZone:"Europe/Rome"}).format(new Date());
 const human=(d,opts={weekday:"short",day:"numeric",month:"short"})=>new Date(d+"T12:00Z").toLocaleDateString("it-IT",{timeZone:"Europe/Rome",...opts});
@@ -262,6 +263,7 @@ function Overview({sites,scope,go,date,choose,practice}){
   const slots=sortedSlots(sites).filter(x=>x.status==="confirmed"&&!x.closed);
   const review=numbers(sites,"review");
   const actions=[
+    ["bgt","trophy","Sport e BGT","Gare, piano pioggia, turni e carnet"],
     ["energy","bulb",practice?"Prova la domotica":"Luci e riscaldamento",practice?"Luci, riscaldamento e accessi":"Comandi e programmazione"],
     ["access","gate","Accessi",region(sites,"checkins")+" check-in su "+region(sites,"expected")+" attesi"],
     ["promo","promo","Promozioni",plural(region(sites,"offers"),"offerta attiva","offerte attive")],
@@ -296,13 +298,13 @@ function Overview({sites,scope,go,date,choose,practice}){
 
 export default function Portfolio({uid,request,items,practice=false,open,save,reset,busy,Campaigns,notice,error:parentError,retry}){
   const storage="tap-network:"+(practice?"demo:":"office:")+uid;
-  const [initial]=useState(()=>start(storage));
+  const [initial]=useState(()=>start(storage)),opsChanged=useRef(false);
   const [page,show]=useState(initial.page),[menu,toggle]=useState(false),[create,booking]=useState(false);
   const [date,setDate]=useState(initial.date),[days,setDays]=useState(initial.days),[site,setSite]=useState(initial.site);
   const [data,setData]=useState(null),[error,setError]=useState(""),[version,update]=useState(0);
   const managed=(items||[]).filter(s=>["owner","manager","admin"].includes(s.role));
   const ids=managed.map(s=>s.id+":"+s.revision).sort().join(",");
-  const today=todayInRome(),single=page==="energy"||page==="access",span=single?1:days;
+  const today=todayInRome(),single=page==="energy"||page==="access"||page==="bgt",span=single?1:days;
   const timeKey=[date,span,ids,version].join("/");
   const current=data?.key===timeKey?data:null;
   const available=current?.sites||[];
@@ -336,6 +338,9 @@ export default function Portfolio({uid,request,items,practice=false,open,save,re
     return ()=>{window.removeEventListener("hashchange",navigate);window.removeEventListener("keydown",esc)};
   },[]);
   useEffect(()=>{document.title=title+" · Tap&Play"},[title]);
+  useEffect(()=>{
+    if(page!=="bgt"&&opsChanged.current){opsChanged.current=false;refresh();retry?.()}
+  },[page]);
   function go(key){
     show(key);toggle(false);booking(false);
     const url=new URL(location.href);
@@ -354,7 +359,7 @@ export default function Portfolio({uid,request,items,practice=false,open,save,re
       <div className="hn-brand"><a href={exit}><img alt="" src="/portale/simbolo.svg" width="32"/>Tap&amp;Play</a>
         <button aria-label="Chiudi menu" onClick={()=>toggle(false)}><Icon name="close"/></button></div>
       <nav aria-label="Gestione"><small>Gestione</small>{sections.slice(0,4).map(tab)}
-        <small>Attività</small>{sections.slice(4,7).map(tab)}<div className="hn-div"/>{tab(sections[7])}
+        <small>Attività</small>{sections.slice(4,7).map(tab)}<div className="hn-div"/>{sections.slice(7).map(tab)}
       </nav>
       <div className="hn-foot">{practice?<div className="hn-private"><Icon name="lock" size={17}/><div><strong>Demo privata</strong><small>Solo dati di prova. Nessun addebito o invio reale.</small></div></div>:<a href="/area?vista=centri&pannello=avvisi"><Icon name="bell"/>Centro notifiche</a>}
         <a href={exit}><Icon name="exit"/>{practice?"Esci dalla demo":"Elenco e amministrazione"}</a>
@@ -394,7 +399,8 @@ export default function Portfolio({uid,request,items,practice=false,open,save,re
           {page==="food"&&<div className="hn-panel hn-highlights"><div>Comande aperte<strong>{region(sites,"orders")}</strong></div><div>Comande saldate<strong>{region(sites,"served")}</strong></div><div>Valore comande<strong>{eur(region(sites,"foodTotal"))}</strong></div></div>}
           {page==="promo"&&<div className="hn-panel hn-highlights"><div>Offerte attive<strong>{region(sites,"offers")}</strong></div><div>Inviti abituali<strong>{plural(scope.filter(s=>s.campaigns?.regular).length,"sede","sedi")}</strong></div><div>Inviti inattivi<strong>{plural(scope.filter(s=>s.campaigns?.inactive).length,"sede","sedi")}</strong></div></div>}
           {["sites","access","promo","food"].includes(page)&&<Details area={page} {...{scope,sites,date,open,save,practice,Campaigns,reset,busy}}/>}
-          {single&&<Impianti key={page} sites={sites} uid={uid} request={request} practice={practice} items={scope} date={date} mode={page} Icon={Icon}/>}
+          {page==="bgt"&&<Operations {...{sites,uid,request,practice,date,Icon}} changed={()=>{opsChanged.current=true}}/>}
+          {single&&page!=="bgt"&&<Impianti key={page} sites={sites} uid={uid} request={request} practice={practice} items={scope} date={date} mode={page} Icon={Icon}/>}
           {practice&&<p className="hn-disclaimer"><Icon name="shield" size={15}/>Demo riservata alla Direzione. Usa solo dati di fantasia. Nessun pagamento, messaggio o comando a dispositivi reali.</p>}
         </>}
       </main>

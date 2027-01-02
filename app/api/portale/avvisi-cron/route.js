@@ -1,3 +1,5 @@
+import {syncAll} from "@/lib/portale/ops-bgt.mjs";
+import {context} from "@/lib/centri/hub.mjs";
 import {maintainClub} from "@/lib/portale/club.mjs";
 import {dailyBackup} from "@/lib/portale/backup.mjs";
 import {retry,raise} from "@/lib/portale/security.mjs";
@@ -16,7 +18,8 @@ export async function GET(request){
   if(!key||process.env.VERCEL_ENV!=="production"||got.length!==expected.length||!timingSafeEqual(got,expected))
     return new Response(null,{status:401});
   try{
-    const [summary,copy]=await Promise.all([sweep(supabase,postgresStore(supabase,true)),dailyBackup(supabase)]);
+    const [summary,copy]=await Promise.all([sweep(supabase,postgresStore(supabase,true)),dailyBackup(supabase),
+      syncAll(postgresStore(supabase,true),context()).catch(()=>console.warn("Sincronizzazione calendario BGT da riprovare"))]);
     if(["failed","unconfigured"].includes(copy.status))await raise("backup","external");
     await retry();
     if(process.env.TAP_CLUB==="enabled"){

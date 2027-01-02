@@ -81,6 +81,36 @@ function Field({field,sport,when,select}){
     </div>}
   </section>;
 }
+function DemandSignal({profile,id,sport,date,when,minutes}){
+  const [times,setTimes]=useState(null),[busy,setBusy]=useState(false),[message,show]=useState("");
+  async function submit(start){
+    if(busy)return;
+    setBusy(true);
+    try{
+      const response=await fetch("/api/portale/centri",{method:"POST",cache:"no-store",credentials:"same-origin",
+        headers:{"Content-Type":"application/json","X-Tap-Profile":profile},
+        body:JSON.stringify({id,date,sport,when,minutes,...(start?{type:"demand.signal",consent:true,start}:{type:"demand.choices"})})});
+      const result=await response.json();
+      if(!response.ok||result.error)return show(result?.error||"Aggiorna la ricerca e riprova.");
+      if(start)return show("Preferenza registrata. Non hai prenotato né attivato avvisi.");
+      if(!result.starts?.length)return show("Nessuna fascia da segnalare. Verifica gli orari o la tua lista d’attesa.");
+      setTimes(result.starts);
+    }catch{show("Segnalazione non disponibile. Riprova tra poco.")}
+    finally{setBusy(false)}
+  }
+  return <section className="tp-field">
+    {message?<p className="tp-none" role="status">{message}</p>:!times?
+      <button type="button" className="tp-link" disabled={busy} onClick={()=>submit()}>{busy?"Verifica in corso…":"Ti serviva un orario? Segnalalo al centro"}</button>:
+      <form style={{display:"grid",gap:10}} onSubmit={e=>{e.preventDefault();submit(new FormData(e.currentTarget).get("start"))}}>
+        <label>Orario desiderato <select required name="start" defaultValue="" style={{padding:8,borderRadius:8}}>
+          <option value="" disabled>Scegli</option>{times.map(t=><option key={t}>{t}</option>)}
+        </select></label>
+        <small>Il centro vedrà solo sport, giorno e orario richiesto. Non è una prenotazione o un’iscrizione in lista d’attesa.</small>
+        <div className="tp-row"><button className="tp-btn" disabled={busy}>Invia preferenza</button>
+          <button type="button" className="tp-link" disabled={busy} onClick={()=>setTimes(null)}>Annulla</button></div>
+      </form>}
+  </section>;
+}
 function Booking({choice,preview,close}){
   const {venue,field,item,date,minutes}=choice;
   const args = {vista:"book",da:"portale",campo:field.id,sport:item.sport,data:date,ora:item.start,durata:minutes};
@@ -292,6 +322,10 @@ export default function Portal({initial,preview}) {
                   <b>Centro chiuso fino a {formatDay(v.until,true)} compreso.</b>
                   {v.reopens<=next(data.today,365)&&<button className="tp-link" onClick={()=>showDay(v.reopens)}>Vedi {formatDay(v.reopens,true)} <Icon name="arrow" size={16}/></button>}
                 </div>:v.fields.filter(f=>f.sports.includes(applied.sport)).map(f=><Field key={[f.id,date,applied.sport,applied.when,duration].join(':')} field={f} sport={applied.sport} when={applied.when} select={item=>!loading&&setModal({item,field:f,venue:v,date,minutes:duration})}/>)}
+                {!preview&&!loading&&!v.until&&account?.role==="player"&&!manager&&!operator&&
+                  !v.fields.some(f=>f.options.some(o=>o.sport===applied.sport&&inTime(o.start,applied.when)))&&
+                  <DemandSignal key={[account.id,date,applied.sport,applied.when,duration].join("/")} profile={account.id}
+                    id={v.id} sport={applied.sport} date={date} when={applied.when} minutes={duration}/>}
                 <div className="tp-payment"><Icon name="wallet" size={16}/> Pagamento {paymentLabel(v)} <span>·</span> Prezzi per campo</div>
               </article>)}
             </section>

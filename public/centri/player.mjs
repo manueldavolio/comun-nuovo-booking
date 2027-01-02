@@ -272,6 +272,8 @@ function detail(h,b,just=false,whatsappIssue){
   const f=h.modal(just?'Prenotazione confermata':'La tua prenotazione',`${ticket(h,b)}
     ${whatsappIssue?'<p role="status">'+(whatsappIssue==='notSent'?'WhatsApp non inviato.':'Invio WhatsApp non verificato.')+' La prenotazione resta confermata. Non ripeterla.</p>':''}
     <div class="spread"><b>Totale ${eur(b.total)}</b><span>${cancelled?(b.lateCancellation?'Disdetta tardiva':'Annullata'):b.total===b.paid?'Pagata':'Da pagare '+eur(b.total-b.paid)}</span></div>
+    ${b.networkPaid?'<small>Saldo coperto da carnet multicentro</small>':''}
+    ${b.extension30?'<small>Inclusi 30 minuti extra · '+eur(b.extension30.price)+'</small>':''}
     ${!cancelled&&b.paid<b.total?`<small>${paymentSummary({paymentRules:{...paymentRules(h.c),deposit:0}})}${depositDue(b)?" · Caparra da versare "+eur(depositDue(b)):b.deposit?" · Caparra versata":""}</small>`:""}
     ${h.practice&&!cancelled&&!shut&&b.paid<b.total?`<div class="stack"><b>Prova privata · Nessun addebito</b>
       ${depositDue(b)&&depositDue(b)<b.total-b.paid?`<button type="button" class="btn" data-sim="deposit">Simula caparra online · ${eur(depositDue(b))}</button>`:""}
@@ -382,4 +384,37 @@ function compareCenters(h){
     return false;
   });
   f.oninput=()=>{f.querySelector('#ca-comparison').replaceChildren()};
+}
+
+// No push preference or queue is involved. Reloaded by the existing centre
+// refresh, the offer disappears on expiry, closure or a new occupation.
+export function extraTimeNotice(h){
+  if(!h.tap||h.staff||h.isStaff||!h.u?.id)return "";
+  return h.c.bookings.filter(b=>b.userId===h.u.id&&b.extend30).map(b=>{
+    const offer=b.extend30;
+    return `<section class="card spread" role="status" style="border:1px solid #87b4f7;margin-bottom:12px">
+      <div><strong>${h.icon("clock",17)} Altri 30 minuti?</strong>
+      <p>${h.esc(field(h,b.resourceId)?.name)} · ${offer.start}–${offer.end} · +${h.eur(offer.price)}</p></div>
+      <button type="button" class="btn primary" data-extend-slot="${h.esc(b.id)}">Vedi proposta</button>
+    </section>`;
+  }).join("");
+}
+export function bindExtraTime(h){
+  document.querySelectorAll("[data-extend-slot]").forEach(button=>button.onclick=()=>{
+    const b=h.c.bookings.find(item=>item.id===button.dataset.extendSlot&&item.userId===h.u.id);
+    const offer=b?.extend30;
+    if(!offer)return h.toast("La proposta è scaduta.");
+    h.modal("Prolunga la partita",ticket(h,b)+
+      `<div class="spread"><strong>${offer.start}–${offer.end}</strong><b>+${h.eur(offer.price)}</b></div>
+      <div class="spread"><span>Nuovo totale</span><strong>${h.eur(offer.total)}</strong></div>
+      <p>Restano ${h.eur(offer.total-b.paid)} da saldare ${h.esc(paymentLabel(validPaymentPlace(b.paymentPlace)?b:h.c))}. Nessun addebito automatico.</p>
+      <small>Conferma prima delle ${offer.start}. Ricontrolliamo il campo prima di prolungare la prenotazione.</small>
+      <button class="btn primary" type="submit">Conferma fino alle ${offer.end} · +${h.eur(offer.price)}</button>`,
+      async()=>{
+        const result=await h.run({type:"extend30",asPlayer:true,id:b.id,confirmed:true,
+          expectedEnd:offer.end,expectedPrice:offer.price,expectedTotal:offer.total});
+        h.go("mine");
+        h.toast("Partita prolungata fino alle "+result.end+" · Totale "+h.eur(result.total));
+      });
+  });
 }

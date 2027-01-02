@@ -256,7 +256,7 @@ function fnEntry(h,x){
       <div><b>${e(x.label)}</b><p>${e(name)}</p></div>
       <div class="fn-between"><span>${e(x.category)}</span><b>${e(fnMethodLabels[x.method])} · ${fnAccount(x)}</b></div>
       ${x.ref?`<p>Rif. ${e(x.ref)}</p>`:''}
-      <small>Movimento ${e(x.id)} · Promemoria interno senza valore fiscale.</small>
+      <small>${x.simulated?'DEMO · Nessun pagamento reale · ':''}Movimento ${e(x.id)} · Promemoria interno senza valore fiscale.</small>
     </article>
     ${x.note?`<p>${e(x.note)}</p>`:''}
     <small>Registrato da ${e(x.actor)} ${x.closingId?' · Cassa chiusa':''}</small>
@@ -264,7 +264,7 @@ function fnEntry(h,x){
     `${x.match?`<div class="stack"><small>Riconciliato il ${fnDay(x.match.date)} · ${e(x.match.ref)}</small>
        ${b('unmatch','Rimuovi riconciliazione','refresh')}</div>`:b('match','Riconcilia movimento','check','primary')}
     <div class="row">${b('print','Stampa / PDF','download')}
-    ${!x.bookingId&&!x.foodId&&!x.match?b('void','Annulla movimento','trash','danger'):''}</div>`}`);
+    ${!x.bookingId&&!x.foodId&&!x.pass&&!x.match?b('void','Annulla movimento','trash','danger'):''}</div>`}`);
   fnDialogButtons(form,{
     print:()=>window.print(),void:()=>fnVoid(h,x),
     match:()=>h.modal('Riconcilia movimento',`

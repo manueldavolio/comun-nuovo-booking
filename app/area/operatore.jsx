@@ -5,6 +5,7 @@ import {logout,loginPage} from "../gioca/account";
 import {brand} from "../gioca/brand.mjs";
 import {practiceId} from "../../lib/portale/venues.mjs";
 import {icons} from "../../public/centri/icons.mjs";
+import {fieldsConflict} from "../../public/centri/field-groups.mjs";
 import {dayWindows,scheduled} from "../../public/centri/schedule.mjs";
 import {hoursLabel} from "../../public/centri/cancellation.mjs";
 import {deskIdleMs} from "../../public/centri/desk-time.mjs";
@@ -17,7 +18,9 @@ const move=(date,n)=>new Date(Date.parse(date)+n*86400000).toISOString().slice(0
 const minute=t=>Number(t.slice(0,2))*60+Number(t.slice(3,5));
 const hour=n=>String(Math.floor(n/60)).padStart(2,"0")+":"+(n%60?"30":"00");
 const times=Array.from({length:49},(_,i)=>hour(i*30));
-const bookable=(day,resourceId)=>times.slice(0,-2).filter(t=>(day.date!==day.today||t>=day.time)&&scheduled(day,day.date,t,hour(minute(t)+60),resourceId));
+const linkedBusy=(day,id,start,end)=>id&&day.fieldGroups?.length&&day.bookings.some(b=>
+  b.resourceId!==id&&fieldsConflict(day,id,b.resourceId)&&b.start<end&&b.end>start);
+const bookable=(day,resourceId)=>times.slice(0,-2).filter(t=>(day.date!==day.today||t>=day.time)&&scheduled(day,day.date,t,hour(minute(t)+60),resourceId)&&!linkedBusy(day,resourceId,t,hour(minute(t)+60)));
 const due=b=>Math.max(0,b.total-b.paid);
 const span=b=>b.start+"–"+b.end;
 const isBooking=b=>b.status==="confirmed"&&!!b.id;
@@ -86,8 +89,8 @@ function Grid({day,fields,items,morning,create,inspect,busy,from,until,starts,zo
           <strong title={f.name}>{f.name}</strong>
           <div className="op-track">
             {slots.map(t=>{
-              const open=openSlots.has(t)&&f.sports.length>0&&(!f.weekly||scheduled(day,day.date,t,hour(minute(t)+30),f.id));
-              const available=open&&!busy&&starts.includes(t)&&(!f.weekly||scheduled(day,day.date,t,hour(minute(t)+60),f.id))&&!entries.some(b=>minute(b.start)<minute(t)+60&&b.end>t);
+              const open=openSlots.has(t)&&!linkedBusy(day,f.id,t,hour(minute(t)+30))&&f.sports.length>0&&(!f.weekly||scheduled(day,day.date,t,hour(minute(t)+30),f.id));
+              const available=open&&!busy&&!linkedBusy(day,f.id,t,hour(minute(t)+60))&&starts.includes(t)&&(!f.weekly||scheduled(day,day.date,t,hour(minute(t)+60),f.id))&&!entries.some(b=>minute(b.start)<minute(t)+60&&b.end>t);
               return <div className={"op-cell"+(open?"":" op-shut")+(t.endsWith(":30")?" op-half":"")} key={t}>
                 {available&&<button type="button" onClick={()=>create(f,t)} aria-label={"Prenota "+f.name+" alle "+t}><Icon name="plus" size={16}/></button>}
               </div>;
@@ -115,7 +118,7 @@ function BookingForm({day,initial,busy,run,error,clear}){
   const [quote,setQuote]=useState(null);
   const field=day.resources.find(f=>f.id===draft.resourceId);
   const starts=bookable(day,field?.id);
-  const allowedEnds=start=>times.filter(t=>minute(t)-minute(start)>=60&&minute(t)-minute(start)<=600&&scheduled(day,day.date,start,t,field?.id));
+  const allowedEnds=start=>times.filter(t=>minute(t)-minute(start)>=60&&minute(t)-minute(start)<=600&&scheduled(day,day.date,start,t,field?.id)&&!linkedBusy(day,field?.id,start,t));
   const ends=allowedEnds(draft.start);
   function edit(changes){clear();setDraft({...draft,...changes})}
   async function submit(e){
@@ -144,9 +147,9 @@ function BookingForm({day,initial,busy,run,error,clear}){
         const possible=bookable(day,next.id);
         const start=possible.includes(draft.start)?draft.start:possible[0];
         if(!start)return;
-        const end=scheduled(day,day.date,start,draft.end,next.id)&&start===draft.start?draft.end:hour(minute(start)+60);
+        const end=scheduled(day,day.date,start,draft.end,next.id)&&!linkedBusy(day,next.id,start,draft.end)&&start===draft.start?draft.end:hour(minute(start)+60);
         edit({resourceId:next.id,sport:next.sports[0],start,end});
-      }}>{day.resources.filter(f=>f.sports.length&&(!f.weekly||bookable(day,f.id).length)).map(f=><option key={f.id} value={f.id}>{f.name}</option>)}</select></label>
+      }}>{day.resources.filter(f=>f.sports.length&&(!f.weekly&&!day.fieldGroups?.length||bookable(day,f.id).length)).map(f=><option key={f.id} value={f.id}>{f.name}</option>)}</select></label>
       <label>Sport<select value={draft.sport} onChange={e=>edit({sport:e.target.value})}>{field.sports.map(s=><option key={s}>{s}</option>)}</select></label>
       <div className="op-times">
         <label>Inizio<select value={draft.start} onChange={e=>{
@@ -367,7 +370,7 @@ export default function Operatore({account,centerId}){
   const from=ranges.length?Math.min(...ranges.map(w=>Math.floor(minute(w.start)/30)*30)):540;
   const until=ranges.length?Math.max(...ranges.map(w=>Math.ceil(minute(w.end)/30)*30)):1380;
   const starts=day?bookable(day):[];
-  const firstField=fields.find(f=>f.sports.length&&(!f.weekly||bookable(day,f.id).length));
+  const firstField=fields.find(f=>f.sports.length&&(!f.weekly&&!day.fieldGroups?.length||bookable(day,f.id).length));
   const disabled=busy||!!day?.closure||!starts.length||!firstField;
   function create(f=firstField,start){
     if(disabled||!f)return;

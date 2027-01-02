@@ -1,0 +1,14 @@
+.np-box,.np-hero,.np-card,.np-callout{display:grid;grid-template-columns:minmax(0,1fr);align-content:start;gap:14px;min-width:0;overflow-wrap:anywhere}
+.np-box .np-box{margin:0}
+.np-box .np-hero,.np-box .np-card{gap:9px;padding:21px 23px;border-radius:17px;background:linear-gradient(119deg,#101e3b,#1a4385);color:white;line-height:1.45;font-size:14px}
+.np-box .np-card{background:linear-gradient(125deg,#0d3d4d,#0e7268)}
+.np-box .np-hero strong,.np-box .np-card strong{font-size:clamp(22px,2.4vw,27px);font-weight:680;line-height:1.15;letter-spacing:-.03em;color:white}
+.np-box .np-hero span:first-child,.np-box .np-card span:first-child{color:#c3fd70;font-weight:650;font-size:13px}
+.np-box .np-card progress{accent-color:#c3fd70;width:100%;height:10px}
+.np-box .np-card small{color:white}
+.np-box .np-callout{background:#edf4ff;padding:14px;gap:9px;border-radius:12px;color:#153a71;font-size:14px}
+.np-box .np-callout b{font-size:18px;letter-spacing:-.025em}
+.np-box .np-row{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:10px 24px;padding-top:12px;border-top:1px solid #e6eaf1}
+.np-box summary{cursor:pointer;color:#2856ca;font-weight:650}
+.np-box details[open] summary{margin-bottom:14px}
+.np-box details .op-box{padding:0;border:0;box-shadow:none}
