@@ -1,0 +1,37 @@
+.ds-sheet{display:grid;grid-template-columns:minmax(0,1fr);gap:15px}
+.ds-sheet .ds-card{padding:21px 24px;overflow-wrap:anywhere}
+.ds-sheet .ds-card>p{margin-top:5px;font-size:13px;color:#51627a;line-height:1.55}
+.ds-intro,.ds-intro span,.ds-row strong,.ds-end,.ds-sheet .ds-reset{display:flex;align-items:center;gap:8px}
+.ds-intro,.ds-end{justify-content:space-between;flex-wrap:wrap}
+.ds-intro span{padding:6px 11px;background:#f1eeff;border-radius:20px;color:#57439f;font-size:12px;font-weight:630;gap:5px}
+.ds-sheet .ds-card .ds-warning,.ds-sheet .ds-card .ds-error{background:#eef4ff;color:#264886;padding:11px 14px;margin-top:15px;border-radius:10px}
+.ds-sheet .ds-card .ds-error{background:#fff0ee;color:#952c20}
+.ds-site,.ds-row{display:grid;gap:12px;align-items:end;grid-template-columns:repeat(3,minmax(0,1fr));margin-top:16px}
+.ds-row{padding-top:14px;border-top:1px solid var(--hi-border);grid-template-columns:174px minmax(0,1.3fr) repeat(2,minmax(0,1fr))}
+.ds-row strong{font-size:14px;min-height:44px}
+.ds-sheet label{font-size:12px;font-weight:620;letter-spacing:-.01em;line-height:1.35;color:#465775;display:grid;gap:6px}
+.ds-sheet .ds-card :is(input,select){appearance:auto;width:100%;margin:0;border:1px solid #d5deeb;background:white;color:#101d37;font-weight:500;line-height:1.3;font-size:14px;min-height:44px;padding:8px 11px;letter-spacing:inherit;border-radius:10px}
+.ds-card input::placeholder{color:#697891;font-weight:460}
+.ds-sheet .ds-card input[aria-invalid=true]{--border-color:#cf5040;border-color:#cf5040}
+.ds-end{padding-top:12px;border-top:1px solid var(--hi-border);margin-top:17px;font-size:13px}
+.ds-end small{color:#526581}
+.ds-end .ds-reset{color:#9e3941;font-size:13px;font-weight:600;min-height:36px}
+.ds-sheet details{margin:12px 0 15px}
+.ds-sheet summary{padding:6px 0;color:#2654c8;cursor:pointer;font-size:13px;font-weight:635}
+.ds-sheet ol{font-size:13px;color:#425675;padding-left:22px;display:grid;gap:5px;line-height:1.55;list-style:decimal;margin-block:8px}
+@container(max-width:750px){
+  .ds-sheet .ds-card{padding:16px}
+  .ds-row{grid-template-columns:repeat(3,minmax(0,1fr));gap:8px 10px}
+  .ds-row strong{grid-column:1/-1;min-height:34px}
+  .ds-row .hi-symbol{width:32px;height:32px}
+}
+@container(max-width:560px){
+  .ds-site{grid-template-columns:minmax(0,1fr)}
+  .ds-row{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .ds-row label:first-of-type{grid-column:1/-1}
+  .ds-sheet .ds-card :is(input,select){font-size:16px;padding:8px}
+}
+@container(max-width:360px){
+  .ds-row{grid-template-columns:minmax(0,1fr)}
+  .ds-sheet .hi-actions .hi-btn{flex:1 1 100%}
+}

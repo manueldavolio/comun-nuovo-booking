@@ -2,6 +2,7 @@
 import {useEffect,useState} from "react";
 import {defaultMargins,facilitiesCsv,facilityLabels} from "../../public/centri/facilities.mjs";
 import "./impianti.css";
+import Domotica,{DemoTabs} from "./domotica.jsx";
 
 const services={access:["access"],energy:["lighting","heating"]};
 const symbols={access:"gate",lighting:"bulb",heating:"heat"};
@@ -114,13 +115,13 @@ function SitePlan({report,keys,scale,scope,Icon}){
         {keys.filter(k=>k!=="heating"||field.indoor).map(k=>{
           const windows=field.windows.filter(w=>w.service===k);
           const slot="tp:impianti:"+JSON.stringify([...scope,field.number,k]);
-          return <div className={"hi-line hi-"+k} key={k}>
+          return <div className={"hi-line hi-"+k+(report.practice?" da-base":"")} key={k}>
             <div className="hi-service"><Icon name={symbols[k]} size={16}/>{facilityLabels[k]}</div>
             <Timeline windows={windows} scale={scale}/>
             <div className="hi-intervals">
               {windows.length?windows.map(w=><span key={w.start}>{w.start} – {w.end}</span>):"Nessuna fascia prevista"}
             </div>
-            {k!=="access"&&<ManualSwitch key={slot} slot={slot} label={facilityLabels[k]+" · "+field.name+" · "+report.venue} Icon={Icon}/>}
+            {!report.practice&&k!=="access"&&<ManualSwitch key={slot} slot={slot} label={facilityLabels[k]+" · "+field.name+" · "+report.venue} Icon={Icon}/>}
           </div>;
         })}
       </div>
@@ -128,12 +129,14 @@ function SitePlan({report,keys,scale,scope,Icon}){
   </section>;
 }
 
-export default function Impianti({uid,request,practice=false,items,date,mode,Icon}){
+export default function Impianti({uid,request,practice=false,items,date,mode,Icon,sites}){
+  const demo=practice&&mode==="energy";
+  const [board,change]=useState("demo"),[picked,pick]=useState("");
   const [margins,updateMargins]=useState(defaultMargins);
   const [editing,edit]=useState(false),[version,reload]=useState(0);
   const [snapshot,replace]=useState(null);
   const [stamp,setStamp]=useState(()=>rome.format(new Date()));
-  const keys=services[mode];
+  const keys=demo?["lighting","heating","access"]:services[mode];
   const signature=reportKey(items,uid,practice,date,margins,version);
   useEffect(()=>{
     const timer=setInterval(()=>setStamp(rome.format(new Date())),30000);
@@ -168,6 +171,10 @@ export default function Impianti({uid,request,practice=false,items,date,mode,Ico
   const scale={from,ticks:Array.from({length:7},(_,i)=>from+i*(1440-from)/6),now:stamp.startsWith(date+" ")?minute(stamp.slice(-5)):null};
   function save(next){updateMargins(next);edit(false)}
   return <div className={"hi-wrap hi-"+mode}>
+    {demo&&<DemoTabs board={board} change={change}/>}
+    {demo&&board!=="plan"?(busy?<p className="hi-panel hi-message" role="status">Calcolo delle fasce di prova…</p>:
+      rows.some(r=>r?.error)?<div className="hi-panel hi-message" role="alert">Non ho potuto caricare tutti gli impianti. <button className="hn-btn" onClick={()=>reload(v=>v+1)}>Riprova</button></div>:
+      <Domotica key={signature} {...{items,rows,uid,sites,board,picked,pick}}/>):<>
     <section className="hi-panel hi-tools">
       <div className="hi-toolbar">
         <div className="hi-title">
@@ -194,6 +201,7 @@ export default function Impianti({uid,request,practice=false,items,date,mode,Ico
         {rows[i]?.error?<p role="alert">{rows[i].error} Aggiorna il piano per riprovare.</p>:<p role="status">Calcolo delle fasce in corso…</p>}
       </section>)}
     {items.length>0&&<p className="hi-caption">Le fasce consecutive e sovrapposte sono unite per campo. I totali sommano il tempo dei singoli campi.
-      {mode==="energy"&&" I comandi manuali restano in questa scheda e non cambiano il piano."}</p>}
+      {demo?" Gli esempi aggiunti nel simulatore sono esclusi. Le modifiche ai margini valgono anche per la simulazione.":mode==="energy"&&" I comandi manuali restano in questa scheda e non cambiano il piano."}</p>}
+    </>}
   </div>;
 }

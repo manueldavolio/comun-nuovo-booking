@@ -67,7 +67,8 @@ function destination(path){
     if(from.getAll(key).length===1)target.searchParams.set(key,from.get(key));
   }
   const hash=location.hash||"";
-  if(target.searchParams.get("pannello")==="avvisi"&&/^#tp-[a-f0-9]{24}$/.test(hash)||
+  if(target.searchParams.get("pannello")==="demo"&&target.searchParams.get("vista")==="centri"&&hash==="#energy"||
+     target.searchParams.get("pannello")==="avvisi"&&/^#tp-[a-f0-9]{24}$/.test(hash)||
      target.searchParams.has("center")&&["admin","mine"].includes(target.searchParams.get("vista"))&&/^#slot=[a-zA-Z0-9_-]{1,128}$/.test(hash))
     target.hash=hash;
   return target;

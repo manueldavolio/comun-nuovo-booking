@@ -258,11 +258,11 @@ function Details({sites,scope,area,date,open,save,practice,Campaigns,reset,busy}
   })}</div>;
 }
 
-function Overview({sites,scope,go,date,choose}){
+function Overview({sites,scope,go,date,choose,practice}){
   const slots=sortedSlots(sites).filter(x=>x.status==="confirmed"&&!x.closed);
   const review=numbers(sites,"review");
   const actions=[
-    ["energy","bulb","Luci e riscaldamento","Comandi e programmazione"],
+    ["energy","bulb",practice?"Prova la domotica":"Luci e riscaldamento",practice?"Luci, riscaldamento e accessi":"Comandi e programmazione"],
     ["access","gate","Accessi",region(sites,"checkins")+" check-in su "+region(sites,"expected")+" attesi"],
     ["promo","promo","Promozioni",plural(region(sites,"offers"),"offerta attiva","offerte attive")],
     ["food","dining","Ristorazione",plural(region(sites,"orders"),"comanda aperta","comande aperte")]
@@ -311,7 +311,7 @@ export default function Portfolio({uid,request,items,practice=false,open,save,re
   const scope=managed.filter(m=>sites.some(s=>s.id===m.id));
   const daily=datesFor(sites,date,span);
   const org=practice?managed[0]?.networkName||"Demo privata":"I miei centri";
-  const title=sections.find(([key])=>page===key)[2];
+  const title=practice&&page==="energy"?"Domotica":sections.find(([key])=>page===key)[2];
   const exit=practice?"/area?vista=centri":"/area?vista=centri&pannello=elenco";
   useEffect(()=>{
     if(!ids)return;
@@ -346,7 +346,7 @@ export default function Portfolio({uid,request,items,practice=false,open,save,re
   function choose(id){setSite(id);go("home")}
   function refresh(){setError("");update(n=>n+1)}
   const dialogItems=available.filter(s=>!valid||s.id===valid);
-  const tab=([key,icon,text])=><button key={key} aria-current={page===key?"page":undefined} onClick={()=>go(key)}><Icon name={icon} size={19}/><span>{text}</span></button>;
+  const tab=([key,icon,text])=><button key={key} aria-current={page===key?"page":undefined} onClick={()=>go(key)}><Icon name={icon} size={19}/><span>{practice&&key==="energy"?"Domotica":text}</span></button>;
   const reason=parentError||error;
   return <div className="hn">
     {menu&&<button className="hn-curtain" aria-label="Chiudi menu laterale" onClick={()=>toggle(false)}/>}
@@ -388,13 +388,13 @@ export default function Portfolio({uid,request,items,practice=false,open,save,re
         !current?<div className="hn-loading" role="status"><span>Carico le sedi…</span><i/><i/><i/></div>:
         !sites.length?<p className="hn-panel hn-empty">Nessuna sede disponibile.</p>:<>
           {(page==="home"||page==="reports")&&<Metrics sites={sites} daily={daily} go={go}/>}
-          {page==="home"&&<Overview {...{sites,scope,go,date,choose}}/>}
+          {page==="home"&&<Overview {...{sites,scope,go,date,choose,practice}}/>}
           {page==="book"&&<Bookings key={[date,valid,span].join("/")} {...{sites,daily,date}}/>}
           {page==="reports"&&<Reports sites={sites} daily={daily} from={current.from} until={current.until}/>}
           {page==="food"&&<div className="hn-panel hn-highlights"><div>Comande aperte<strong>{region(sites,"orders")}</strong></div><div>Comande saldate<strong>{region(sites,"served")}</strong></div><div>Valore comande<strong>{eur(region(sites,"foodTotal"))}</strong></div></div>}
           {page==="promo"&&<div className="hn-panel hn-highlights"><div>Offerte attive<strong>{region(sites,"offers")}</strong></div><div>Inviti abituali<strong>{plural(scope.filter(s=>s.campaigns?.regular).length,"sede","sedi")}</strong></div><div>Inviti inattivi<strong>{plural(scope.filter(s=>s.campaigns?.inactive).length,"sede","sedi")}</strong></div></div>}
           {["sites","access","promo","food"].includes(page)&&<Details area={page} {...{scope,sites,date,open,save,practice,Campaigns,reset,busy}}/>}
-          {single&&<Impianti uid={uid} request={request} practice={practice} items={scope} date={date} mode={page} Icon={Icon}/>}
+          {single&&<Impianti key={page} sites={sites} uid={uid} request={request} practice={practice} items={scope} date={date} mode={page} Icon={Icon}/>}
           {practice&&<p className="hn-disclaimer"><Icon name="shield" size={15}/>Demo riservata alla Direzione. Usa solo dati di fantasia. Nessun pagamento, messaggio o comando a dispositivi reali.</p>}
         </>}
       </main>
