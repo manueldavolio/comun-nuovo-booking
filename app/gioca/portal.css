@@ -223,12 +223,14 @@ body:has(.tp-sheet[open]){overflow:hidden}
  .tp .tp-hero{padding:18px 0 58px;min-height:0}
  .tp .tp-hero h1{font-size:clamp(23px,6.65vw,37px);letter-spacing:-.055em}
  .tp .tp-hero h1 br{display:none}
- .tp .tp-hero h1 em:before{content:" "}
+ .tp .tp-hero h1 em{margin-left:.22em}
  .tp .tp-hero p,.tp .tp-hero .tp-play-now{display:none}
  .tp .tp-drop{max-height:72dvh;overflow-y:auto}
  .tp .tp-content{padding-top:10px;margin-top:3px;gap:14px}
  .tp .tp-title{margin:0 0 8px}
- .tp .tp-picks button{padding:7px 12px;font-size:13px}
+ .tp .tp-picks{flex-wrap:wrap;gap:6px}
+ .tp .tp-picks button{flex:1;padding:7px 9px;font-size:13px}
+ .tp .tp-picks button:nth-child(n+5){display:none}
  .tp .tp-identity{padding-bottom:10px}
  .tp .tp-filters{gap:9px 0}
  .tp .tp-club{padding:13px}

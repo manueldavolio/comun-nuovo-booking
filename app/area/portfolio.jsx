@@ -16,12 +16,21 @@ function download(rows,from,until){
   a.download="TapPlay-"+from+"-"+until+".csv";a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000);
 }
 export default function Portfolio({uid,request,practice=false}){
-  const [date,setDate]=useState(""),[days,setDays]=useState(7),[site,setSite]=useState("");
+  const [date,setDate]=useState(()=>{
+    if(!practice||typeof window==="undefined")return "";
+    const value=new URLSearchParams(window.location.search).get("data");
+    if(!/^\d{4}-\d{2}-\d{2}$/.test(value||"")||!Number.isFinite(Date.parse(value))||
+      Math.abs(Date.parse(value)-Date.now())>365*86400000||shift(value,0)!==value)return "";
+    return value;
+  }),[days,setDays]=useState(7),[site,setSite]=useState("");
   const [version,update]=useState(0),[data,setData]=useState(null),[error,setError]=useState("");
   useEffect(()=>{
     const ctrl=new AbortController();setError("");setData(null);
     request(uid,{type:"portfolio",practice,days,...(date?{date}:{})},ctrl.signal).then(result=>{
-      if(!ctrl.signal.aborted)setData(result);
+      if(!ctrl.signal.aborted){
+        setSite(id=>result.sites.some(s=>s.id===id)?id:"");
+        setData(result);
+      }
     }).catch(err=>{if(!ctrl.signal.aborted)setError(err.message)});
     return ()=>ctrl.abort();
   },[uid,practice,date,days,version,request]);
@@ -30,9 +39,10 @@ export default function Portfolio({uid,request,practice=false}){
   const totals=[["Prenotazioni",sum("count")],["Occupazione",cap?Math.round(sum("occupiedMinutes")*100/cap)+"%":"—"],
     ["Valore",eur(sum("total"))],["Incassato",eur(sum("paid"))],["Da incassare",eur(sum("due"))]];
   return <section className="tc-card tc-stack tf" aria-label="Riepilogo sedi">
-    <div className="tc-spread"><h2>Quadro delle sedi</h2><button className="tc-link" onClick={()=>update(v=>v+1)}>Aggiorna</button></div>
+    <div className="tc-spread"><h2>Quadro delle sedi</h2><div className="tc-row">
+      {date&&<button className="tc-link" onClick={()=>setDate("")}>Oggi</button>}<button className="tc-link" onClick={()=>update(v=>v+1)}>Aggiorna</button></div></div>
     <div className="tf-nav">
-      <label>Dal<input type="date" min={data?shift(data.today,-366):undefined} max={data?shift(data.today,366):undefined} value={date||data?.from||""} onChange={e=>setDate(e.target.value)}/></label>
+      <label>Dal<input lang="it" type="date" min={data?shift(data.today,-366):undefined} max={data?shift(data.today,366):undefined} value={date||data?.from||""} onChange={e=>setDate(e.target.value)}/></label>
       <label>Periodo<select value={days} onChange={e=>setDays(Number(e.target.value))}>{[1,7,30].map(n=><option key={n} value={n}>{n===1?"1 giorno":n+" giorni"}</option>)}</select></label>
       <label>Sede<select value={site} onChange={e=>setSite(e.target.value)}><option value="">Tutte le sedi</option>{data?.sites.map(s=><option key={s.id} value={s.id}>{s.name}</option>)}</select></label>
       <button className="tc-button tc-secondary" disabled={!rows.length} onClick={()=>download(rows,data.from,data.until)}>Esporta CSV</button>
