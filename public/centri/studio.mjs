@@ -6,7 +6,7 @@ const studioUI=(()=>{
   const isAdmin=h=>h.tab==='studio'&&h.isStaff;
   const future=(h,i)=>i.date>h.today||i.date===h.today&&i.start>h.time;
   const canDesign=(h,i)=>!i.paused&&(i.status==="draft"||i.status==="live"&&(i.type!=="offer"||i.available&&future(h,i)));
-  const previewLabel=(h,i)=>[h.demo?"Dati di prova":"",i.status==="draft"?"Bozza":""].filter(Boolean).join(" · ");
+  const previewLabel=(h,i)=>[h.demo||h.practice?"Dati di prova":"",i.status==="draft"?"Bozza":""].filter(Boolean).join(" · ");
   const tomorrow=h=>new Date(Date.parse(h.today)+86400000).toISOString().slice(0,10);
   const label=(h,i)=>h.date(i.date)+' · '+i.start+'–'+i.end;
   const unit=i=>i.type==='tournament'?'a squadra':i.type==='offer'?'il campo':'a persona';
@@ -55,7 +55,7 @@ const studioUI=(()=>{
       <div class="row">${admin?button(h,"public","Vedi bacheca","arrow")+button(h,"suggest","Genera offerte","bolt")+button(h,"create","Nuova iniziativa","plus","primary"):h.isStaff?button(h,"staff","Gestisci","settings"):""}</div></header>
       <nav class="st-filters" aria-label="Filtra iniziative">${Object.entries(filters).map(([k,v])=>`<button data-st-filter="${k}" aria-pressed="${filter===k}">${v}</button>`).join("")}</nav>
       ${visible.length?`<div class="st-grid">${visible.map(i=>panel(h,i)).join("")}</div>`:`<div class="card stack"><h2>${filter==='mine'?'Nessuna iscrizione':'Nessuna iniziativa in questa sezione'}</h2><div class="row">${admin?button(h,"create","Crea la prima iniziativa","plus","primary"):button(h,"calendar","Vai al calendario","calendar")}</div></div>`}
-      ${admin?`<div class="st-affiliate spread"><div><h3>Organizzi un torneo?</h3><span>Richiedi l’affiliazione ASI e un preventivo tramite BGT.</span></div>${affiliate(h)}</div>`:''}</section>`;
+      ${admin&&!h.practice?`<div class="st-affiliate spread"><div><h3>Organizzi un torneo?</h3><span>Richiedi l’affiliazione ASI e un preventivo tramite BGT.</span></div>${affiliate(h)}</div>`:''}</section>`;
   }
   function editor(h,i={},copy=false){
     const {esc}=h,id=copy?"":i.id,locked=id&&(i.blockId||i.count);
@@ -71,7 +71,7 @@ const studioUI=(()=>{
       <label class="tick"><input name="reserve" type="checkbox" ${i.blockId||i.reserve?'checked':''}>Riserva il campo alla pubblicazione</label>
       <div class="fields"><label><span id="st-price"></span><input name="price" type="number" step=".01" min="0" max="10000" value="${i.price==null?'':i.price/100}" placeholder="0 per gratuito" required></label>
       <label><span id="st-places"></span><input type="number" name="capacity" min="1" value="${i.capacity||8}" required></label></div>
-      <small id="st-hint"></small><div class="row">${i.status==="live"&&!copy?"":'<button class="btn" value="draft">Salva bozza</button>'}<button class="btn primary" value="live">${id&&i.status==="live"?"Salva modifiche":"Pubblica in bacheca"}</button></div>`,async(d,form,btn)=>{
+      <small id="st-hint"></small><div class="row">${i.status==="live"&&!copy?"":'<button class="btn" value="draft">Salva bozza</button>'}<button class="btn primary" value="live">${id&&i.status==="live"?"Salva modifiche":h.practice?"Pubblica nella demo":"Pubblica in bacheca"}</button></div>`,async(d,form,btn)=>{
         const get=k=>form.elements.namedItem(k);
         await h.run({type:'studio.save',id,category:get('category').value,title:d.title,description:d.description,
           status:btn?.value||'live',date:get('date').value,start:get('start').value,end:get('end').value,
@@ -95,13 +95,13 @@ const studioUI=(()=>{
     };
     const starts=(preferred,end)=>{
       const date=field("date").value;
+      if(field("category").value==="offer"&&!field("resourceId").value&&resources.length)field("resourceId").value=resources[0].id;
       const options=ticks.filter((t,index)=>scheduled(h.c,date,t,ticks[index+1],field("resourceId").value));
       fill("start",options,preferred,options.find(t=>scheduled(h.c,date,t,clock(minute(t)+60),field("resourceId").value)));
       ends(field("start").value===preferred?end:"");
     };
     const refresh=()=>{
       const k=field("category").value,off=k==="offer",t=k==="tournament";
-      if(off&&!field("resourceId").value&&resources.length)field("resourceId").value=resources[0].id;
       field("resourceId").required=off;
       const r=resources.find(r=>r.id===field("resourceId").value),sport=field("sport").value||i.sport;
       field("sport").innerHTML=(r?.sports||[""]).map(s=>`<option ${s===sport?"selected":""} value="${esc(s)}">${esc(s||"—")}</option>`).join("");
@@ -124,7 +124,10 @@ const studioUI=(()=>{
     starts(i.start||"17:00",i.end||"18:00");
     refresh();
     if(locked)for(const k of ["category","resourceId","sport","date","start","end","reserve",...(i.count?["price"]:[])])field(k).disabled=true;
-    field("category").onchange=()=>{if(field("category").value==="bar")field("resourceId").value="";refresh()};
+    field("category").onchange=()=>{
+      if(field("category").value==="bar")field("resourceId").value="";
+      field("date").onchange();
+    };
     field("date").onchange=()=>{starts(field("start").value||"17:00",field("end").value);refresh()};
     field("start").onchange=()=>{ends();refresh()};
     field("resourceId").onchange=field("date").onchange;
@@ -344,6 +347,10 @@ const studioUI=(()=>{
   }
   function bind(h){
     const root=document.querySelector('#ca-studio');if(!root)return;
+    if(isAdmin(h)&&h.hubEntry?.view==='studio'&&h.hubEntry.panel==='nuova'){
+      const date=h.hubEntry.date>=h.today?h.hubEntry.date:tomorrow(h);
+      editor(h,{type:'offer',date});
+    }
     root.querySelectorAll('[data-st-filter]').forEach(b=>b.onclick=()=>{filter=b.dataset.stFilter;h.render()});
     root.querySelectorAll('[data-st-action]').forEach(b=>b.onclick=async()=>{
       const i=(h.c.studio||[]).find(o=>o.id===b.closest('[data-st-id]')?.dataset.stId);

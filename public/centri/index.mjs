@@ -282,8 +282,14 @@ function choose(){
 }
 function alerts(){return openAlerts(h)}
 function openBookingAlert(id,profile,center,view){
-  if(!tap||!h.single||!profile||profile!==window.courtsAuth?.profile||profile!==h.u?.id||
+  if(!tap||!h.single||!profile||profile!==window.courtsAuth?.profile||
      !center||center!==selected||center!==h.c?.id||view!==h.tab)return;
+  // The practice calendar uses a synthetic manager identity after the server's
+  // separate director and MFA checks. Never use that identity for live slots.
+  const rehearsal=h.practice&&view==="admin"&&h.staff&&h.isStaff&&window.courtsAuth?.director===true&&
+    /^tp-venue-d3e00000-0000-4000-8000-[0-9a-f]{12}$/.test(center)&&
+    h.u?.id==="tp-d3e00000-0000-4000-8000-000000000000";
+  if(profile!==h.u?.id&&!rehearsal)return;
   const staff=view==="admin"&&h.staff&&h.isStaff&&["owner","manager","staff"].includes(h.u.role);
   const player=view==="mine"&&!h.staff&&!h.isStaff&&h.u.role==="player";
   if(!staff&&!player)return;
@@ -347,7 +353,7 @@ function singleControls(){
       row.classList.add("tap-simulation");
       const id=encodeURIComponent(current.id);
       row.innerHTML=`<strong>Demo privata · ${venue}</strong>
-        <a href="/area?vista=centri&amp;pannello=demo">Tre sedi</a>
+        <a href="/area?vista=centri&amp;pannello=demo">Pannello demo</a>
         <a href="/area?vista=${h.staff?'book':'admin'}&amp;center=${id}">${h.staff?'Giocatore':'Gestore'}</a>
         <a href="/area?vista=operatore&amp;center=${id}">Operatore</a>
         <a href="/area?vista=servizi&amp;center=${id}${h.staff?'&amp;da=gestore':''}">Servizi e QR</a>
@@ -411,7 +417,7 @@ function render(){
   stopHours();
   const panels=["admin","settings","assistant","import","studio","network","finance","kitchen"];
   if(!h.isStaff&&panels.includes(tab)&&!(tab==="network"&&h.director))tab="book";
-  if(tab==="finance"&&!current.finance||tab==="food"&&!current.food?.enabled||h.single&&tab==='kitchen'&&!current.food)tab=h.staff?'admin':'book';
+  if(tab==="finance"&&!current.finance||tab==="food"&&!current.food||h.single&&tab==='kitchen'&&!current.food)tab=h.staff?'admin':'book';
   history.replaceState(null,"",sessionUrl(tab));
   h.tab=tab;
   const admin=panels.includes(tab);
@@ -461,6 +467,7 @@ function render(){
   });
   const binds={games:bindGames,board:bindStudio,studio:bindStudio,food:bindFood,kitchen:bindFood,finance:bindFinance,network:bindNetwork,bgt:bindNetwork,partner:bindNetwork,book:bindBook,mine:bindMine,admin:bindAdmin,team:bindTeam,settings:bindSettings,account:bindSettings,assistant:bindAssistant,import:bindImport};
   bindManagerTools(h);binds[tab](h);
+  h.hubEntry=null;
   if(tab==='bgt'&&isolated)bindHours(h);
   const strip=root.querySelector('.nt-links');
   if(strip&&strip.scrollWidth>strip.clientWidth)strip.querySelector('[aria-current]')?.scrollIntoView({block:'nearest',inline:'nearest'});
@@ -474,6 +481,9 @@ async function init(){
   h.propose=h.single?undefined:i=>propose(h,i);
   params=new URLSearchParams(location.search);
   h.pannello=tap?params.get("pannello"):null;
+  const day=params.get("data")||"";
+  const validDay=/^\d{4}-\d{2}-\d{2}$/.test(day)&&Number.isFinite(Date.parse(day))&&new Date(day).toISOString().slice(0,10)===day;
+  h.hubEntry=tap?{view:params.get("vista"),panel:h.pannello,date:validDay?day:""}:null;
   // render() replaces the URL on entry. Keep the booking ID out of the query string.
   const profile=tap&&window.courtsAuth?.profile;
   const slot=profile&&/^#slot=[^&#]+$/.test(location.hash)&&

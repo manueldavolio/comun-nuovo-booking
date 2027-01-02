@@ -10,7 +10,12 @@ function tableState(h){
   const courts=h.c.bookings.filter(b=>b.status==='confirmed'&&b.date>=h.today&&
     (desk || b.userId===h.u.id&&h.u.id)&&!h.c.food.reservations.some(r=>r.bookingId===b.id&&!['cancelled','absent'].includes(r.status)));
   const pre=!desk&&courts.find(b=>b.id===h.foodBookingId);
-  if(h.meal?.key!==key || pre) h.meal={key,date:pre?.date||h.today,bookingId:pre?.id||'',start:pre?.end||'',guests:2,cart:new Map(),panel:desk?'agenda':'menu'};
+  const entry=h.hubEntry?.view===h.tab?h.hubEntry:null;
+  if(h.meal?.key!==key || pre || entry) {
+    const panel=desk?(chef(h)&&entry?.panel==='menu'?'edit':'agenda'):'menu';
+    const date=entry?.date&&(desk||entry.date>=h.today)?entry.date:h.today;
+    h.meal={key,date:pre?.date||date,bookingId:pre?.id||'',start:pre?.end||'',guests:2,cart:new Map(),panel};
+  }
   if(!desk)h.foodBookingId='';
   const s=h.meal;
   s.courts=mealClosed(h,s.date)?[]:courts.filter(b=>b.date===s.date);
@@ -62,7 +67,9 @@ function menuPanel(h,s,edit=false){
   const cats=[...new Set(items.map(p=>p.category))];
   return `<div class="stack meal-menu">
     ${edit?`<div class="row"><button id="meal-edit" class="btn primary">${icon('settings',17)} Gestisci sala</button><button data-dish="" class="btn">${icon('plus',17)} Aggiungi voce</button></div>`:''}
-    ${!items.length?'<p class="card muted">Il menu non è ancora disponibile.</p>':''}
+    ${!items.length?edit&&h.practice&&chef(h)?`<section class="card stack"><h2>Menu di prova</h2>
+      <p>Carica sei piatti e bevande di esempio e abilita le prenotazioni dei tavoli solo per questa sede demo.</p>
+      <button id="meal-sample" class="btn primary">Carica menu demo e attiva tavoli</button></section>`:'<p class="card muted">Il menu non è ancora disponibile.</p>':''}
     ${cats.map(cat=>`<section class="card"><h2>${e(cat)}</h2>
       ${items.filter(p=>p.category===cat).map(p=>{
         const qty=s.cart.get(p.id)||0;
@@ -101,6 +108,17 @@ function agenda(h,s){
 }
 export function renderFood(h){
   const f=h.c.food,s=tableState(h),desk=kitchen(h),{esc:e,icon}=h;
+  if(!desk&&!f.enabled&&!h.practice){
+    return `<section class="meal card stack"><h1>Menu e tavoli</h1>
+      <p>Le prenotazioni al tavolo sono sospese in questo centro.</p>
+      <button class="btn" id="meal-back">Torna ai campi</button></section>`;
+  }
+  if(h.practice&&!desk&&!f.enabled){
+    const query=new URLSearchParams({vista:'kitchen',pannello:'menu',center:h.c.id,data:s.date});
+    return `<section class="meal card stack"><h1>Ristorazione demo</h1>
+      <p>I tavoli non sono ancora attivi in questa sede. Apri la gestione per caricare il menu di prova o abilitare la sala.</p>
+      <a class="btn primary" href="${e('/area?'+query)}">Gestisci menu e sala</a></section>`;
+  }
   const panels=[...(f.enabled?[['menu',desk?'Nuovo tavolo':'Menu e prenotazione']]:[]),
     ['agenda',desk?'Servizio':'I miei tavoli'],...(chef(h)?[['edit','Menu e sala']]:[])];
   if(!panels.some(([id])=>id===s.panel))s.panel=panels[0][0];
@@ -110,6 +128,8 @@ export function renderFood(h){
       <span>${f.enabled?f.opening+' – '+f.closing+' · '+(f.days.length===7?'Tutti i giorni':f.days.map(d=>mealDays[d]).join(', ')):'Prenotazioni sospese'}</span></div>
       ${f.enabled&&f.discount?`<div class="meal-promo"><strong>−${f.discount}%</strong> sul menu con una partita nello stesso giorno</div>`:''}
       ${icon('coffee',112)}</header>
+    ${h.practice&&desk&&f.enabled?`<div class="row"><a class="btn" href="/area?vista=food&amp;center=${encodeURIComponent(h.c.id)}&amp;data=${s.date}">Prova un ordine da giocatore</a></div>`:''}
+    ${h.practice&&!desk?`<div class="row"><a class="btn" href="/area?vista=kitchen&amp;pannello=ordini&amp;center=${encodeURIComponent(h.c.id)}&amp;data=${s.date}">Apri le comande in sala</a></div>`:''}
     ${s.panel==='agenda'?agenda(h,s):s.panel==='edit'?menuPanel(h,s,true):`<div class="meal-layout">${menuPanel(h,s)}${orderPanel(h,s)}</div>`}</div>`;
 }
 function editRoom(h){
@@ -150,7 +170,7 @@ function confirmTable(h,s){
     <button class="btn primary">Conferma prenotazione</button>`,async data=>{
       await h.run({type:'food.reserve',...data,desk,date:s.date,guests:s.guests,start:s.start,bookingId:s.bookingId,
         items:s.lines.map(({id,qty})=>({id,qty}))});
-      s.cart.clear(); s.panel='agenda'; s.bookingId=''; h.render(); h.toast('Tavolo confermato');
+      s.cart.clear(); s.panel='agenda'; s.bookingId=''; h.close(); h.render(); h.toast('Tavolo confermato');
     });
 }
 function editOrder(h,id){
@@ -187,13 +207,20 @@ export function bindFood(h){
   click('#meal-book',()=>confirmTable(h,s));
   click('[data-order]',el=>editOrder(h,el.dataset.order));
   click('#meal-edit',()=>editRoom(h));
+  if(h.practice&&chef(h)&&!h.c.food.menu.length)click('#meal-sample',async button=>{
+    button.disabled=true;
+    try{
+      const result=await h.run({type:'food.practiceMenu'});
+      h.toast('Sala demo attiva · '+result.added+' prodotti caricati');
+    }catch{button.disabled=false}
+  });
   click('[data-dish]',el=>editDish(h,el.dataset.dish));
   click('[data-meal-id]',el=>{
     const {mealId:id,mealStatus:status}=el.dataset;
     const r=h.c.food.reservations.find(r=>r.id===id);
     h.modal(el.textContent,`<b>${h.esc(r.name)} · ${r.start} · ${r.guests} persone</b>
       ${status==='served'?`<label>Saldo comanda · ${h.eur(r.total)}<select name="method"><option value="cash">Contanti</option><option value="card">Carta</option></select></label>
-      <small>Registra il pagamento già ricevuto al locale. La cassa dei campi rimane separata.</small>`:''}
+      <small>${h.practice?'Il saldo è simulato. Non viene addebitato alcun importo.':'Registra il pagamento già ricevuto al locale. La cassa dei campi rimane separata.'}</small>`:''}
       ${status==='cancelled'?'<p>La prenotazione del campo rimane invariata.</p>':''}
       <button class="btn primary">Conferma</button>`,
       d=>h.run({type:'food.status',id,status,total:r.total,method:d.method}));

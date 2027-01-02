@@ -218,3 +218,6 @@ body:has(.tc-panel[open]){overflow:hidden}
 .tc .tc-campaigns label{display:flex;align-items:center;gap:9px;cursor:pointer;font-weight:700}
 .tc .tc-campaigns input[type=checkbox]{flex-shrink:0;width:19px;height:19px;margin:0;accent-color:var(--blue)}
 .tc .tc-campaigns p{font-size:14px;color:var(--muted);margin:5px 0}
+
+.tc.tc-floating{min-height:0}
+.tc .tc-hub-link{display:inline-flex;margin:5px 0 16px}

@@ -897,6 +897,11 @@ const adminPanel = (() => {
     const main=document.querySelector('#a-office');
     if(!main||!h.isStaff)return;
     listen(main);
+    if(h.tap&&h.single&&h.staff&&h.pannello==="nuova"&&page==="calendar"){
+      h.pannello=null;
+      if(closed(day))h.toast("Centro chiuso nella data scelta. Seleziona un altro giorno.");
+      else if(day===h.demoDate)editBooking();
+    }
     const logo=main.querySelector('.a-identity img');
     if(logo){
       logo.onerror=()=>logo.remove();
