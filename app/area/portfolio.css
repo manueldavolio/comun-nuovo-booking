@@ -377,3 +377,10 @@
   .hn .hn-opts button{font-size:10px;padding-inline:1px}
 }
 @media(prefers-reduced-motion:reduce){.hn *{transition:none!important}}
+/* The shared public forms force opaque native fields. Here the controls overlay
+   the formatted date and the venue selector and must keep their own surface. */
+.hn .hn-input input[type=date]{opacity:0!important;border:none!important;background:transparent!important}
+.hn .hn-choice select,.hn .hn-sort label input[type=search]{border:0!important;background-color:transparent!important}
+.hn .hn-sort select,.hn .hn-report select{appearance:auto;-webkit-appearance:menulist}
+.hn .hn-camp input[type=checkbox]{appearance:auto;-webkit-appearance:checkbox}
+.hn :is(input,select){--input-bg:#fff;--input-text:#101d37;--border-color:#dce3ee}
