@@ -1,4 +1,5 @@
 "use client";
+const demoTool=key=>/^(regia|mappa|assistente|ottimizza|scambi|tv|spogliatoi|terzotempo|economia|replay)$/.test(key);
 
 const sessionEvent="tap-session-changed";
 export const operatorAgenda="/area?vista=operatore";
@@ -84,7 +85,7 @@ function destination(path){
   }
   const hash=location.hash||"";
   if(["demo","rete"].includes(target.searchParams.get("pannello"))&&target.searchParams.get("vista")==="centri"&&["#bgt","#planning"].includes(hash)||
-     target.searchParams.get("pannello")==="demo"&&target.searchParams.get("vista")==="centri"&&hash==="#energy"||
+     target.searchParams.get("pannello")==="demo"&&target.searchParams.get("vista")==="centri"&&(hash==="#energy"||demoTool(hash.slice(1)))||
      target.searchParams.get("pannello")==="avvisi"&&/^#tp-[a-f0-9]{24}$/.test(hash)||
      target.searchParams.has("center")&&["admin","mine"].includes(target.searchParams.get("vista"))&&/^#slot=[a-zA-Z0-9_-]{1,128}$/.test(hash))
     target.hash=hash;
@@ -120,7 +121,7 @@ export function enter(account){
     url.search="?vista=centri&pannello=demo";
     if(/^\d{4}-\d{2}-\d{2}$/.test(day||""))url.searchParams.set("data",day);
   }
-  if(requested==="centri"&&url.hash==="#planning"&&["demo","rete"].includes(url.searchParams.get("pannello"))){
+  if(requested==="centri"&&(url.hash==="#planning"||url.searchParams.get("pannello")==="demo"&&demoTool(url.hash.slice(1)))&&["demo","rete"].includes(url.searchParams.get("pannello"))){
     const venue=new URLSearchParams(location.search).get("center");
     if(venue&&/^(?:comun-nuovo|tp-venue-[a-f0-9-]{36})$/i.test(venue))url.searchParams.set("center",venue);
   }

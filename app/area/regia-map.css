@@ -1,0 +1,93 @@
+.rpm-base{container-type:inline-size;overflow-wrap:anywhere;--rpm-lime:#ccfc5a}
+.rpm-wrap{display:grid;grid-template-columns:minmax(0,1.9fr) minmax(280px,1fr);gap:16px;align-items:start}
+.rpm-view,.rpm-detail{border-radius:20px;box-shadow:0 6px 20px #142c5509}
+.rpm-view{overflow:hidden;color:#f8fbff;background:#0b1c39}
+.rpm-banner,.rpm-banner>span,.rpm-key,.rpm-key>span,.rpm-zones,.rpm-zones button,.rpm-actions,.rpm-actions button,.rpm-switch{display:flex;align-items:center}
+.rpm-banner{position:relative;z-index:1;justify-content:space-between;gap:12px;padding:20px 22px 4px}
+.rpm-banner small,.rpm-group h4{font-size:11px;font-weight:720;letter-spacing:.085em;text-transform:uppercase}
+.rpm-banner small{color:var(--rpm-lime)}
+.rpm-banner h3{margin-top:3px;font-size:20px}
+.rpm-banner>span{gap:7px;flex-shrink:0;border:1px solid #6f96e35e;background:#243c65;padding:6px 12px;border-radius:20px;font-weight:700}
+.rpm-scene{--sky:#244675;background:linear-gradient(to bottom,#0b1c39,transparent 17%,transparent 86%,#0b1c39),linear-gradient(#94b9ff0a 1px,transparent 1px) center / 28px 28px,linear-gradient(90deg,#94b9ff0a 1px,transparent 1px) center / 28px 28px,radial-gradient(ellipse at center,var(--sky),transparent 72%)}
+.rpm-day{--sky:#35719f}
+.rpm-island{position:relative;margin-inline:auto;width:96%;max-width:660px}
+.rpm-art{display:block;position:absolute;inset:0;width:100%;height:100%;filter:drop-shadow(0 10px 12px #020e2660)}
+.rpm-surface{cursor:pointer;touch-action:manipulation}
+.rpm-pin{position:absolute;display:grid;place-items:center;transform:translate(-50%,-50%);width:44px;height:44px;border-radius:100%}
+.rpm-pin span,.rpm-zones b{display:grid;place-items:center;flex-shrink:0;width:29px;height:29px;border-radius:50%;font-weight:770;font-size:12px;color:#0b1c39}
+.rpm-pin span{background:var(--pin);box-shadow:0 0 0 2px #0b1c39,0 6px 8px #0815297a;transition:transform .16s ease}
+.rpm-pin[aria-pressed=true] span{box-shadow:0 0 0 2px #0b1c39,0 0 0 4px var(--rpm-lime),0 6px 12px #08152999}
+.rpm-key{gap:6px 15px;justify-content:center;flex-wrap:wrap;font-size:12px;color:#dee7fb;padding:8px 14px 16px}
+.rpm-key>span{gap:6px}
+.rpm-key i{width:8px;height:8px;border-radius:100%}
+.rpm-zones{display:grid;grid-template-columns:repeat(6,1fr);align-items:stretch;gap:8px;border-top:1px solid #94b9ff2b;padding:16px 18px 18px}
+.rpm-zones button{grid-column:span 2;justify-content:center;padding:8px 10px;border:1px solid #35527c;background:#182e51;border-radius:12px;gap:7px;font-size:13px;font-weight:620;min-height:44px}
+.rpm-zones button:has(b){justify-content:start;grid-column:span 3}
+.rpm-zones button:has(b):nth-child(odd):nth-last-child(4){grid-column:1/-1}
+.rpm-zones small{display:block;color:#b8cce6;font-size:12px;font-weight:500}
+.rpm-zones button[aria-pressed=true]{border-color:var(--rpm-lime);background:#263f58;color:var(--rpm-lime)}
+.rpm-zones button[aria-pressed=true] small{color:#eef8ff}
+.rpm-detail{background:#fff;border:1px solid var(--line);padding:20px}
+.rpm-title h3{font-size:22px;margin-top:3px}
+.rpm-title small{color:var(--blue);font-weight:640}
+.rpm-state{display:inline-block;font-size:12px;font-weight:670;padding:5px 10px;border-radius:10px;background:#edf1f7;color:#466080}
+.rpm-title .rpm-state{margin-top:10px}
+.rpm-issue{background:#ffe9ec;color:#ad2541}
+.rpm-busy{background:#e5efff;color:#1848b6}
+.rpm-soon{background:#fff0d4;color:#8e4d0b}
+.rpm-free{background:#daf9ea;color:#08634a}
+.rpm-group{margin-top:15px;padding-top:16px;border-top:1px solid var(--line)}
+.rpm-group h4{margin:0 0 6px;color:#556887}
+.rpm-switch{width:100%;min-height:44px;gap:8px;font-weight:620;font-size:13px}
+.rpm-switch b{margin-left:auto;font-size:12px;color:var(--muted)}
+.rpm-switch i{position:relative;width:38px;flex-shrink:0;height:22px;border-radius:14px;background:#98a8bf;transition:background .16s ease}
+.rpm-switch i:before{content:"";position:absolute;inset:3px auto auto 3px;width:16px;height:16px;border-radius:50%;background:#fff;box-shadow:0 2px 3px #16245430;transition:transform .16s ease}
+.rpm-switch[aria-checked=true] i{background:var(--blue)}
+.rpm-switch[aria-checked=true] i:before{transform:translateX(16px)}
+.rpm-switch[aria-checked=true] :is(b,svg){color:var(--blue)}
+.rpm-empty,.rpm-summary{margin:8px 0;font-size:13px}
+.rpm-room,.rpm-rows>div{display:grid;grid-template-columns:auto 1fr;gap:4px 10px;padding-block:9px;font-size:13px;font-weight:630;align-items:baseline}
+.rpm-room+.rpm-room,.rpm-rows>div+div{border-top:1px solid #edf2f7}
+.rpm-rows time{font-size:12px;color:#3c5273;white-space:nowrap;letter-spacing:-.03em}
+.rpm-room small,.rpm-rows small{display:block;font-weight:500}
+.rpm-room{grid-template-columns:1fr auto}
+.rpm-room>small{grid-column:1/-1}
+.rpm-show{font-size:13px;min-height:44px;font-weight:650;color:var(--blue)}
+.rpm-actions{flex-wrap:wrap;gap:8px;margin-top:14px}
+.rpm-actions button{border:1px solid var(--line);border-radius:11px;min-height:44px;padding:8px 10px;justify-content:center;flex:1 1 auto;gap:6px;font-size:13px;font-weight:650}
+.rpm-actions button:first-child{color:#fff;background:var(--blue);border-color:transparent}
+@media (hover:hover){
+  .rpm-surface:hover{filter:brightness(1.13)}
+  .rpm-pin:hover span{transform:scale(1.12)}
+  .rpm-zones button:hover{background:#26456d}
+  .rpm-actions button:hover{background:#eef3ff}
+  .rpm-actions button:first-child:hover{background:#1840ae}
+  .rpm-show:hover,.rpm-switch:hover{color:#113997}
+}
+@container(max-width:750px){
+  .rpm-wrap{grid-template-columns:1fr;gap:12px}
+}
+@container(max-width:480px){
+  .rpm-detail{padding:16px}
+  .rpm-banner{padding:16px 14px 5px}
+  .rpm-banner>span{padding:5px 8px;gap:4px;font-size:13px}
+  .rpm-banner h3{font-size:17px}
+  .rpm-island{width:100%}
+  .rpm-pin span{width:25px;height:25px;font-size:11px}
+  .rpm-key{font-size:11px;gap:5px 9px;padding:8px 6px 12px}
+  .rpm-key>span{gap:4px}
+  .rpm-key i{width:7px;height:7px}
+  .rpm-zones{padding:12px;gap:6px}
+  .rpm-zones button{padding:7px 6px;gap:4px;text-align:center;font-size:12px}
+  .rpm-zones button:has(b){align-self:stretch;gap:7px;text-align:left}
+  .rpm-zones button:has(>svg){flex:1;flex-direction:column}
+  .rpm-zones b{width:24px;height:24px}
+}
+@container(max-width:345px){
+  .rpm-zones button:has(b){grid-column:1/-1}
+  .rpm-pin span{width:22px;height:22px}
+  .rpm-pin span svg{width:14px}
+}
+@media(prefers-reduced-motion:reduce){
+  .rpm-switch i,.rpm-switch i:before,.rpm-pin span{transition:none}
+}

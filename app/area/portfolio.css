@@ -384,3 +384,13 @@
 .hn .hn-sort select,.hn .hn-report select{appearance:auto;-webkit-appearance:menulist}
 .hn .hn-camp input[type=checkbox]{appearance:auto;-webkit-appearance:checkbox}
 .hn :is(input,select){--input-bg:#fff;--input-text:#101d37;--border-color:#dce3ee}
+
+.hn-regia-preview{padding:24px;display:flex;align-items:center;justify-content:space-between;gap:16px;flex-wrap:wrap;border-radius:20px;background:radial-gradient(ellipse at 87% 2%,#215d78,transparent 58%),#0c1a34;color:#fff}
+.hn-regia-preview small{color:#caff80;font-weight:720;letter-spacing:.11em;font-size:10px}
+.hn-regia-preview h2{margin:6px 0;font-size:26px}
+.hn-regia-preview p{color:#d3dfee}
+.hn-regia-preview>div+div{display:flex;flex-wrap:wrap;gap:8px}
+.hn-regia-preview .hn-btn{background:white;color:#11233b;border:none}
+.hn-regia-preview .hn-btn:first-child{background:#c9ff75}
+.hn-regia-preview .hn-btn:hover{background:#dffead}
+@media(max-width:520px){.hn-regia-preview{padding:17px}.hn-regia-preview .hn-btn{padding:10px;gap:5px;font-size:12px}}

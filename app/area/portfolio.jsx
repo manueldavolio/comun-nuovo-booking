@@ -3,6 +3,9 @@ import {useEffect,useState,useRef,useId} from "react";
 import {Icon,Court,sportArt} from "./hub-art.jsx";
 import Operations from "./ops.jsx";
 import Impianti from "./impianti.jsx";
+import dynamic from "next/dynamic";
+import {tools,toolFor} from "./regia-tabs.mjs";
+const Regia=dynamic(()=>import("./regia.jsx"),{loading:()=> <div role="status" className="hn-loading">Preparo la regia…</div>});
 import "./portfolio.css";
 
 const eur=n=>(n/100).toLocaleString("it-IT",{style:"currency",currency:"EUR",minimumFractionDigits:n%100?2:0});
@@ -40,7 +43,7 @@ const sortedSlots=sites=>sites.flatMap(site=>(site.schedule||[]).map(x=>({...x,s
   (a.date+a.start).localeCompare(b.date+b.start)||a.site.name.localeCompare(b.site.name,"it")||a.field.localeCompare(b.field,"it"));
 const initials=(name="")=>name.trim().split(/[\s-]/).filter(Boolean).map(s=>s[0]).slice(0,2).join("").toUpperCase();
 const validDay=(v,today)=>/^\d{4}-\d\d-\d\d$/.test(v)&&Number.isFinite(Date.parse(v))&&shift(v,0)===v&&Math.abs(Date.parse(v)-Date.parse(today))<=366*86400000;
-function start(key){
+function start(key,practice){
   const today=todayInRome();
   let old={};
   try{old=JSON.parse(sessionStorage.getItem(key))||{}}catch{}
@@ -50,9 +53,9 @@ function start(key){
   const cached=!direct&&old.day===today;
   const section=location.hash.slice(1);
   return {date:direct?day:cached&&validDay(old.date,today)?old.date:today,
-    site:section==="planning"?(query.get("center")||""):cached&&typeof old.site==="string"?old.site:"",
+    site:section==="planning"||practice&&toolFor(section)?(query.get("center")||""):cached&&typeof old.site==="string"?old.site:"",
     days:cached&&[1,7,30].includes(old.days)?old.days:7,
-    page:sections.some(x=>x[0]===section)?section:"home"};
+    page:sections.some(x=>x[0]===section)||practice&&toolFor(section)?section:"home"};
 }
 function Line({values,color}){
   const id="spark"+useId().replace(/[^a-zA-Z0-9]/g,"");
@@ -300,14 +303,15 @@ function Overview({sites,scope,go,date,choose,practice}){
 
 export default function Portfolio({uid,request,items,practice=false,open,save,reset,busy,Campaigns,notice,error:parentError,retry}){
   const storage="tap-network:"+(practice?"demo:":"office:")+uid;
-  const [initial]=useState(()=>start(storage)),opsChanged=useRef(false);
+  const [initial]=useState(()=>start(storage,practice)),opsChanged=useRef(false);
   const [page,show]=useState(initial.page),[menu,toggle]=useState(false),[create,booking]=useState(false);
   const [date,setDate]=useState(initial.date),[days,setDays]=useState(initial.days),[site,setSite]=useState(initial.site);
   const [data,setData]=useState(null),[error,setError]=useState(""),[version,update]=useState(0);
   const managed=(items||[]).filter(s=>["owner","manager","admin"].includes(s.role));
   const ids=managed.map(s=>s.id+":"+s.revision).sort().join(",");
-  const today=todayInRome(),single=page==="energy"||page==="access"||page==="bgt"||page==="planning",span=single?1:days;
-  const timeKey=[date,span,ids,version].join("/");
+  const feature=practice&&toolFor(page),lab=!!feature;
+  const today=todayInRome(),single=page==="energy"||page==="access"||page==="bgt"||page==="planning",span=lab?7:single?1:days;
+  const timeKey=[date,span,ids,version,lab].join("/");
   const current=data?.key===timeKey?data:null;
   const available=current?.sites||[];
   const valid=managed.some(s=>s.id===site)&&(!current||available.some(s=>s.id===site))?site:"";
@@ -315,16 +319,16 @@ export default function Portfolio({uid,request,items,practice=false,open,save,re
   const scope=managed.filter(m=>sites.some(s=>s.id===m.id));
   const daily=datesFor(sites,date,span);
   const org=practice?managed[0]?.networkName||"Demo privata":"I miei centri";
-  const title=practice&&page==="energy"?"Domotica":sections.find(([key])=>page===key)[2];
+  const title=feature?feature[3]:practice&&page==="energy"?"Domotica":sections.find(([key])=>page===key)[2];
   const exit=practice?"/area?vista=centri":"/area?vista=centri&pannello=elenco";
   useEffect(()=>{
     if(!ids)return;
     const ctrl=new AbortController();setError("");
-    request(uid,{type:"portfolio",practice,days:span,date},ctrl.signal).then(result=>{
+    request(uid,{type:"portfolio",practice,days:span,date,...(lab?{regia:true}:{})},ctrl.signal).then(result=>{
       if(!ctrl.signal.aborted)setData({...result,key:timeKey});
     }).catch(e=>{if(!ctrl.signal.aborted){setData(null);setError(e.message)}});
     return ()=>ctrl.abort();
-  },[uid,practice,date,span,ids,request,timeKey]);
+  },[uid,practice,date,span,ids,request,timeKey,lab]);
   useEffect(()=>{
     if(!items?.length)return;
     try{sessionStorage.setItem(storage,JSON.stringify({day:today,date,days,site:valid}))}catch{}
@@ -332,13 +336,13 @@ export default function Portfolio({uid,request,items,practice=false,open,save,re
   useEffect(()=>{
     function navigate(){
       const key=location.hash.slice(1);
-      show(sections.some(([k])=>k===key)?key:"home");toggle(false);booking(false);
+      show(sections.some(([k])=>k===key)||practice&&toolFor(key)?key:"home");toggle(false);booking(false);
     }
     function esc(e){if(e.key==="Escape")toggle(false)}
     window.addEventListener("hashchange",navigate);
     window.addEventListener("keydown",esc);
     return ()=>{window.removeEventListener("hashchange",navigate);window.removeEventListener("keydown",esc)};
-  },[]);
+  },[practice]);
   useEffect(()=>{document.title=title+" · Tap&Play"},[title]);
   useEffect(()=>{
     if(page!=="bgt"&&page!=="planning"&&opsChanged.current){opsChanged.current=false;refresh();retry?.()}
@@ -360,7 +364,7 @@ export default function Portfolio({uid,request,items,practice=false,open,save,re
     <aside className={"hn-nav"+(menu?" hn-open":"")} aria-label="Navigazione multicentro">
       <div className="hn-brand"><a href={exit}><img alt="" src="/portale/simbolo.svg" width="32"/>Tap&amp;Play</a>
         <button aria-label="Chiudi menu" onClick={()=>toggle(false)}><Icon name="close"/></button></div>
-      <nav aria-label="Gestione"><small>Gestione</small>{sections.slice(0,4).map(tab)}
+      <nav aria-label="Gestione"><small>Gestione</small>{tab(sections[0])}{practice&&tools.slice(0,2).map(tab)}{sections.slice(1,4).map(tab)}
         <small>Attività</small>{sections.slice(4,7).map(tab)}<div className="hn-div"/>{sections.slice(7).map(tab)}
       </nav>
       <div className="hn-foot">{practice?<div className="hn-private"><Icon name="lock" size={17}/><div><strong>Demo privata</strong><small>Solo dati di prova. Nessun addebito o invio reale.</small></div></div>:<a href="/area?vista=centri&pannello=avvisi"><Icon name="bell"/>Centro notifiche</a>}
@@ -377,7 +381,7 @@ export default function Portfolio({uid,request,items,practice=false,open,save,re
         </div>
         <div className="hn-topActions">
           <label className="hn-choice"><Icon name="building" size={17}/><select aria-label="Sede" value={valid} onChange={e=>setSite(e.target.value)}>
-            <option value="">Tutte le sedi</option>{managed.map(s=><option key={s.id} value={s.id}>{s.name}</option>)}
+            {!lab&&<option value="">Tutte le sedi</option>}{managed.map(s=><option key={s.id} value={s.id}>{s.name}</option>)}
           </select><Icon name="chevronDown" size={15}/></label>
           <button aria-label="Aggiorna dati" title="Aggiorna dati" onClick={()=>retry?retry():refresh()} className="hn-icon"><Icon name="refresh" size={18}/></button>
           <div className="hn-avatar" aria-label="Profilo direzione"><Icon name="user" size={19}/></div>
@@ -385,7 +389,7 @@ export default function Portfolio({uid,request,items,practice=false,open,save,re
       </div></header>
       <main className="hn-inner">
         <div className="hn-heading"><h1>{title}</h1>
-          {page!=="sites"&&page!=="planning"&&<DateBar date={date} today={today} setDate={setDate} days={days} setDays={setDays} single={single}/>}
+          {page!=="sites"&&page!=="planning"&&<DateBar date={date} today={today} setDate={setDate} days={days} setDays={setDays} single={single||lab}/>}
           {(page==="book"||page==="bgt")&&<button className="hn-btn" onClick={()=>go("planning")}><Icon name="download" size={17}/>Importa PDF o Excel</button>}
           {(page==="book"||page==="home")&&<button className="hn-btn hn-main" disabled={!dialogItems.length} onClick={()=>booking(true)}><Icon name="plus" size={18}/>Nuova prenotazione</button>}
           {page==="sites"&&!practice&&<a href={exit} className="hn-btn">Amministrazione <Icon name="arrow" size={17}/></a>}
@@ -395,6 +399,14 @@ export default function Portfolio({uid,request,items,practice=false,open,save,re
         items&&!managed.length?<p className="hn-panel hn-empty">Non ci sono sedi da gestire.</p>:
         !current?<div className="hn-loading" role="status"><span>Carico le sedi…</span><i/><i/><i/></div>:
         !sites.length?<p className="hn-panel hn-empty">Nessuna sede disponibile.</p>:<>
+          {practice&&page==="home"&&<section className="hn-regia-preview">
+            <div><small>DEMO PRIVATA · 10 FUNZIONI</small><h2>Regia della serata</h2>
+              <p>Prova un imprevisto, esplora gli impianti e prepara il dopo gara.</p>
+            </div>
+            <div><button className="hn-btn" onClick={()=>go("regia")}><Icon name="bolt"/>Apri regia</button>
+              <button className="hn-btn" onClick={()=>go("mappa")}><Icon name="map"/>Piantina 3D</button></div>
+          </section>}
+          {lab&&<Regia key={date} tab={page} sites={available} selected={valid} select={setSite} {...{date,go,uid,Icon}}/>}
           {(page==="home"||page==="reports")&&<Metrics sites={sites} daily={daily} go={go}/>}
           {page==="home"&&<Overview {...{sites,scope,go,date,choose,practice}}/>}
           {page==="book"&&<Bookings key={[date,valid,span].join("/")} {...{sites,daily,date}}/>}
@@ -409,7 +421,7 @@ export default function Portfolio({uid,request,items,practice=false,open,save,re
       </main>
     </div>
     <nav className="hn-dock" aria-label="Scorciatoie">
-      {[0,1,2,3].map((n,i)=>{const [key,icon]=sections[n];return <button key={key} aria-current={page===key?"page":undefined} onClick={()=>go(key)}><Icon name={icon} size={20}/>{["Home","Prenotazioni","Impianti","Accessi"][i]}</button>})}
+      {[0,1,2,3].map((n,i)=>{const quick=practice&&i===3;const [key,icon]=quick?tools[0]:sections[n];return <button key={key} aria-current={quick?lab?"page":undefined:page===key?"page":undefined} onClick={()=>go(key)}><Icon name={icon} size={20}/>{quick?"Regia":["Home","Prenotazioni","Impianti","Accessi"][i]}</button>})}
       <button aria-expanded={menu} aria-current={sections.slice(4).some(([k])=>k===page)?"page":undefined} onClick={()=>toggle(!menu)}><Icon name="menu" size={20}/>Altro</button>
     </nav>
     {create&&<NewBooking sites={dialogItems} date={date} practice={practice} close={()=>booking(false)}/>}
