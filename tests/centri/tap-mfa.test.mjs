@@ -93,6 +93,31 @@ test("MFA · nessun accesso privilegiato prima dell'abbinamento, verifica effett
   t.newSession();
   assert.equal((await t.area("security")).status,401);
 });
+
+test("Operatore · password e sessione valida aprono l’agenda senza inviare codici. La promozione richiede la verifica",async()=>{
+  const t=fixture({admin:false,forced:true});
+  t.services.describe=async p=>({...p,managed:true,operatorOnly:true,operatorCenter:"comun-nuovo"});
+  assert.equal((await t.login()).account.operatorCenter,"comun-nuovo");
+  assert.equal((await t.send({action:"session"})).account.operatorOnly,true);
+  assert.equal((await t.area()).status,200);
+  assert.equal(t.mail(),undefined);
+  assert.equal((await t.area("security")).status,401);
+  t.services.describe=async p=>({...p,managed:true});
+  assert.equal((await t.send({action:"session",operatorOnly:true})).mfa.step,"mail");
+  assert.equal((await t.area()).status,401);
+  assert.equal(t.calls(),1);
+});
+
+test("Operatore · la scelta della pagina non disattiva l’app di autenticazione già abbinata",async()=>{
+  const t=fixture({admin:false,enrolled:true});
+  t.services.describe=async p=>({...p,managed:true,operatorOnly:true,operatorCenter:"comun-nuovo"});
+  assert.equal((await t.login()).mfa.step,"verify");
+  assert.equal((await t.area()).status,401);
+  assert.equal((await t.send({action:"mfa.verify",code:"023456"})).account.operatorOnly,true);
+  assert.equal((await t.send({action:"session"})).account.operatorCenter,"comun-nuovo");
+  assert.equal((await t.area()).status,200);
+  assert.equal(t.mail(),undefined);
+});
 test("MFA · accesso con OTP email temporaneo, mai disponibile dopo l’abbinamento e mai per la sezione Sicurezza",async()=>{
   const t=fixture();
   await t.login();

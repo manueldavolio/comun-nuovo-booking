@@ -5,7 +5,7 @@ import Mappa from "./mappa";
 import { paymentLabel,paymentSummary } from "../../public/centri/payment-place.mjs";
 import { icons } from "../../public/centri/icons.mjs";
 import { brand } from "./brand.mjs";
-import { observeAccount, operatorAgenda } from "./account";
+import { observeAccount, operatorAgenda, operatorLogin } from "./account";
 import { sede } from "../../lib/portale/centri.mjs";
 
 const art = {
@@ -53,6 +53,7 @@ function Propose({preview,account}){
   return <>
     <span className="tp-tag"><Icon name="bank" size={16}/> Per i gestori</span>
     {!preview&&<a className="tp-manager-access" href={account?site("centri"):"/accedi?modo=gestore"}><Icon name="bank" size={18}/>{account?.role==="admin"?"Direzione Tap&Play":account?.managed?"Gestisci i tuoi centri":account?"Area gestore":"Accedi come gestore"} <Icon name="arrow" size={17}/></a>}
+    {!preview&&!account&&<a className="tp-manager-access" href={operatorLogin}><Icon name="calendar" size={18}/>Accesso operatore e bar <Icon name="arrow" size={17}/></a>}
     <h2 id="tp-modal-title">{preview?"Proponi il tuo centro":"Porta il tuo centro su "+brand.name}</h2>
     <p>{preview?"Entra nella rete di "+brand.name+". Prima di pubblicare il centro, verifichiamo insieme campi, prezzi e disponibilità.":"Registra la struttura con il tuo account personale. Prima di pubblicarla, verifichiamo insieme campi, prezzi e disponibilità."}</p>
     <a className="tp-btn" href={preview?"/gioca/area?registra=1":"/accedi?modo=registrati&centro=nuovo"}>{preview?"Registra il centro":"Registra il tuo centro"} <Icon name="arrow"/></a>

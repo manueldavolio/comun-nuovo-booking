@@ -27,7 +27,7 @@
   width:min(452px,100%);border-radius:24px;padding:32px 34px 26px;background:white;
   box-shadow:0 12px 40px #01071936;overflow-wrap:anywhere
 }
-.ta-modes{display:grid;grid-template-columns:1fr 1.15fr;padding:5px;border-radius:14px;background:#edf1f8;margin-bottom:24px}
+.ta-modes{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));padding:5px;border-radius:14px;background:#edf1f8;margin-bottom:24px}
 .ta-modes button{color:var(--muted);border-radius:10px;padding:6px;line-height:1.2}
 .ta-modes [aria-pressed="true"]{background:#fff;box-shadow:0 2px 6px #07142d16;color:var(--blue);text-decoration:none}
 .ta h1{font-size:clamp(29px,4vw,36px);line-height:1.09;letter-spacing:-.052em;font-weight:810;margin-bottom:10px;outline:none}
@@ -53,6 +53,8 @@
 .ta .ta-center,.ta-links a:hover{background:#edf3ff}
 .ta .ta-center:hover{text-decoration:underline}
 .ta-register{color:var(--muted);text-align:center;font-size:15px}
+.ta-register a{color:var(--blue);font-weight:650;display:inline-block;padding:6px 0}
+.ta-register a:hover{text-decoration:underline}
 @media(max-width:850px){
   .ta{background-size:100% 100%,100% 100%,auto 80%;background-position:center,center,70% bottom}
   .ta main{justify-content:center}
@@ -66,7 +68,7 @@
   .ta main{min-height:0;padding:24px 0 32px;align-items:flex-start}
   .ta section{padding:22px clamp(16px,5vw,25px) 18px;border-radius:20px}
   .ta-modes{margin-bottom:20px}
-  .ta-modes button{font-size:14px}
+  .ta-modes button{font-size:clamp(12px,3.55vw,14px);padding:4px 1px}
   .ta fieldset{gap:12px;margin-top:18px}
 }
 .ta .ta-info{display:flex;flex-wrap:wrap;justify-content:center;column-gap:16px;margin-top:16px;border-top:1px solid #dae1ed;padding-top:6px}

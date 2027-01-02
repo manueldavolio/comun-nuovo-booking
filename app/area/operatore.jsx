@@ -245,7 +245,7 @@ export default function Operatore({account,centerId}){
         current.current=null;open.current=false;
         setDay(null);setSheet(null);setLocked(true);setError("");setNotice("");
         // Remove the sensitive UI even when the network is down.
-        logout().catch(()=>setError("Riconnettiti per completare l’uscita."));
+        logout(true).catch(()=>setError("Riconnettiti per completare l’uscita."));
         return;
       }
       if(event?.isTrusted&&["keydown","pointerdown","wheel","touchstart"].includes(event.type)){
@@ -390,7 +390,7 @@ export default function Operatore({account,centerId}){
   if(locked)return <div className="op"><main className="op-wrap op-lock">
     <h1>Postazione bloccata</h1>
     <p>La sessione al banco è scaduta per inattività.</p>
-    {error&&<><p role="alert">{error}</p><button type="button" onClick={()=>logout().catch(e=>setError(e.message))}>Completa l’uscita</button></>}
+    {error&&<><p role="alert">{error}</p><button type="button" onClick={()=>logout(true).catch(e=>setError(e.message))}>Completa l’uscita</button></>}
   </main></div>;
   return <div className={grid?"op op-table":"op"}>
     <header><div className="op-wrap op-row">

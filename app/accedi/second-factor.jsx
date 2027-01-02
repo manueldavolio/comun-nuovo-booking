@@ -38,7 +38,7 @@ export default function SecondFactor({initial}){
     submitting.current=true;
     setBusy(true);setError("");
     try{
-      if(action==="logout")return await logout();
+      if(action==="logout"||action==="switchOperator")return await logout(action==="switchOperator");
       const result=await factorStep(action,code);
       if(result?.mfa)setState(result.mfa);
       else enter(result);
@@ -85,6 +85,11 @@ export default function SecondFactor({initial}){
       <p>Contatta la direzione a <a href={"mailto:"+brand.contact}>{brand.contact}</a> per la verifica dell’identità. Non inviare password, codici o QR. Il cambio password non rimuove il secondo fattore.</p>
     </details>}
     {step==="recover"&&error&&<p role="alert">{error}</p>}
+    {(step==="mail"||step==="verify")&&<details>
+      <summary>Devi aprire l’agenda al banco?</summary>
+      <p>Questo profilo richiede la verifica. Usa le credenziali personali da operatore o quelle del bar.</p>
+      <button type="button" disabled={busy} onClick={()=>submit("switchOperator")}>Esci e passa a Operatore</button>
+    </details>}
     <button className="ta-exit" disabled={busy} type="button" onClick={()=>submit("logout")}>Esci</button>
   </div>;
 }

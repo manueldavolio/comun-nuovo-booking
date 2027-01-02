@@ -48,7 +48,7 @@ export default function Services({account,initial,center,office,counter}){
       clearTimeout(timer);
       if(Date.now()-last>=deskIdleMs){
         dead.current=true;pending.current?.abort();setLocked(true);setData(null);
-        logout().catch(()=>{});return;
+        logout(true).catch(()=>{});return;
       }
       if(event?.isTrusted&&event.type!=="visibilitychange")last=Date.now();
       timer=setTimeout(check,Math.max(1,last+deskIdleMs-Date.now()));

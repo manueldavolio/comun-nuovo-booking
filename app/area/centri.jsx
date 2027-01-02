@@ -1,7 +1,7 @@
 "use client";
 
 import {useEffect, useRef, useState} from "react";
-import {logout} from "../gioca/account";
+import {logout,operatorLogin} from "../gioca/account";
 import {brand} from "../gioca/brand.mjs";
 import {icons} from "../../public/centri/icons.mjs";
 import Calendar,{initialCalendar,calendarPayload} from "./orari";
@@ -138,7 +138,7 @@ function Operators({item,selected,select,deskAction,onDesk}){
         </div>
         <strong>{item.desk.email}</strong>
       </div>
-      <p>Usa questa email in <a href="/accedi?modo=gestore">Accesso gestore</a> sul dispositivo del bar. La cronologia mostrerà il nome del bar. Per distinguere i dipendenti, usa gli accessi personali.</p>
+      <p>Usa questa email in <a href={operatorLogin}>Accesso operatore</a> sul dispositivo del bar. La cronologia mostrerà il nome del bar. Per distinguere i dipendenti, usa gli accessi personali.</p>
       <div className="tc-row">
         <button type="button" className="tc-button" onClick={()=>onDesk("desk.rotate")}>{item.desk.active?"Rigenera password":"Genera password"}</button>
         {item.desk.active&&<button type="button" className="tc-link tc-red" onClick={()=>onDesk("desk.disable")}>Disattiva</button>}
@@ -161,7 +161,7 @@ function Operators({item,selected,select,deskAction,onDesk}){
       <label>Nome e cognome<input name="name" autoComplete="off" required maxLength={70}/></label>
       <label>Email personale<input type="email" name="email" autoComplete="off" required maxLength={254}/></label>
     </div>
-    <p>Avvisa tu il dipendente. {item.directGrant?"Dovrà scegliere Accesso gestore.":<>Ha 7 giorni per entrare da <strong>Accesso gestore</strong> e accettare l’invito in <strong>I miei centri</strong>.</>} Il portale non invia email d’invito.</p>
+    <p>Avvisa tu il dipendente. Puoi condividere il link <a href={operatorLogin}>Accesso operatore</a>. {item.directGrant?"Deve usare l’email che hai indicato.":"Ha 7 giorni per accettare l’invito in I miei centri."} Il portale non invia email d’invito.</p>
   </>;
 }
 
@@ -294,7 +294,7 @@ function ActionDialog({action,close,save,reload}){
       <fieldset disabled={busy} className="tc-stack">
         {operators&&item.desk&&<div className="tc-stack tc-desk-result" hidden={!revealed}>
           <h3>Password del bar generata</h3>
-          <p>Usa <strong>{item.desk.email}</strong> in <a href="/accedi?modo=gestore" target="_blank" rel="noopener noreferrer">Accesso gestore</a> sul dispositivo del bar.</p>
+          <p>Usa <strong>{item.desk.email}</strong> in <a href={operatorLogin} target="_blank" rel="noopener noreferrer">Accesso operatore</a> sul dispositivo del bar.</p>
           <p>Conserva la password in un posto sicuro. La vedrai solo in questa finestra.</p>
           <code ref={secret} dir="ltr"/>
           <button type="button" onClick={copy} className="tc-button" aria-live="polite">{copied?"Password copiata":"Copia password"}</button>
@@ -497,7 +497,7 @@ function Directory({account,initialNew}){
       calendar:"Orari e chiusure aggiornati.",
       "campaigns.save":"Inviti aggiornati. Solo chi aderisce li vedrà nel centro notifiche.",
       "desk.disable":"Account del bar disattivato.",
-      "operator.add":response.invited?"Invito creato. Avvisa il dipendente di accettarlo su Tap&Play da Accesso gestore entro 7 giorni.":"Operatore aggiunto. Ricordagli di usare la stessa email per accedere.",
+      "operator.add":response.invited?"Invito creato. Avvisa il dipendente di accettarlo su Tap&Play da Accesso operatore entro 7 giorni.":"Operatore aggiunto. Ricordagli di usare la stessa email per accedere.",
       "operator.remove":"Accesso operatore revocato.",
       "operator.accept":"Invito accettato. Apri l’agenda dalla scheda del centro.",
       "operator.decline":"Invito rifiutato.",
@@ -510,7 +510,7 @@ function Directory({account,initialNew}){
     window.scrollTo(0,0);
   }
   const items=data?.items||[],users=data?.users||[],invitations=data?.invitations||[];
-  const operatorOnly=!admin&&(items.length?items.every(item=>item.role==="operator"):account.role==="operator");
+  const operatorOnly=!admin&&(items.length?items.every(item=>item.role==="operator"):account.role==="operator"||account.operatorOnly===true);
   const showingUsers=admin&&tab==="users";
   const text=norm(query);
   const visible=(showingUsers?users:items).filter(row=>{

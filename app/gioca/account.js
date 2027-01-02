@@ -2,6 +2,22 @@
 
 const sessionEvent="tap-session-changed";
 export const operatorAgenda="/area?vista=operatore";
+export const operatorLogin="/accedi?modo=operatore";
+// Only route after a successful server-side session check. The login tab
+// never supplies a role or a venue grant to an API.
+export function operatorDestination(account,search){
+  if(!account?.id||account.mfa)return "";
+  if(account.desk===true)return operatorAgenda;
+  if(account.role==="admin"||account.operatorOnly!==true)return "";
+  const query=new URLSearchParams(search);
+  const view=query.get("vista"),mode=query.get("modo");
+  if(query.has("centro")||query.has("sicurezza")||query.has("pannello")||query.has("orari")||
+    mode==="giocatore"||mode==="registrati"||mode==="recupero")return "";
+  if(view&&view!=="operatore"&&view!=="centri")return "";
+  if(view==="operatore"&&query.get("center"))
+    return operatorAgenda+"&center="+encodeURIComponent(query.get("center"));
+  return operatorAgenda;
+}
 const managedViews=["admin","settings","finance","kitchen","assistant","studio","import","staff-profile","operatore"];
 async function request(action,data={}){
   let response;
@@ -55,10 +71,10 @@ function notify(){
     localStorage.setItem(sessionEvent,String(Date.now()));
   }catch{}
 }
-export async function logout(){
+export async function logout(returnToOperator=false){
   await request("logout");
   notify();
-  location.replace("/");
+  location.replace(returnToOperator===true?operatorLogin:"/");
 }
 function destination(path){
   const from=new URLSearchParams(location.search);
@@ -76,7 +92,8 @@ function destination(path){
 }
 export function loginPage(){
   const url=destination("/accedi");
-  if(url.searchParams.get("vista")==="centri"||managedViews.includes(url.searchParams.get("vista")))
+  if(url.searchParams.get("vista")==="operatore")url.searchParams.set("modo","operatore");
+  else if(url.searchParams.get("vista")==="centri"||managedViews.includes(url.searchParams.get("vista")))
     url.searchParams.set("modo","gestore");
   if(new URLSearchParams(location.search).get("sicurezza")==="1"&&url.searchParams.get("vista")==="centri")url.searchParams.set("sicurezza","1");
   location.replace(url.href);
@@ -88,14 +105,14 @@ export function enter(account){
   const mode=new URLSearchParams(location.search).get("modo");
   const requested=url.searchParams.get("vista");
   if(requested==="assistenza"&&!account.desk)return location.replace("/informazioni#assistenza");
-  const operator=account.role!=="admin"&&account.operatorOnly===true;
-  if(account.desk===true||operator&&mode==="gestore"&&!requested)
-    return location.replace(operatorAgenda);
+  const agenda=operatorDestination(account,location.search);
+  if(agenda)return location.replace(agenda);
   if(url.searchParams.get("centro")==="nuovo")url.search="?vista=centri&centro=nuovo";
   else if(mode==="gestore"&&requested==="centri"&&url.searchParams.has("orari"))url.searchParams.set("vista","centri");
+  else if(mode==="operatore"&&!requested)url.search="?vista=centri";
   else if(mode==="gestore"&&!(url.searchParams.has("center")&&managedViews.includes(requested)))
     url.search="?vista=centri";
-  else if(!requested)url.searchParams.set("vista",!operator&&(account.managed||account.role==="admin")?"centri":"mine");
+  else if(!requested)url.searchParams.set("vista",(!account.operatorOnly&&account.managed||account.role==="admin")?"centri":"mine");
   if(new URLSearchParams(location.search).get("sicurezza")==="1"&&url.searchParams.get("vista")==="centri")url.searchParams.set("sicurezza","1");
   if(requested==="centri"&&new URLSearchParams(location.search).get("pannello")==="rete")url.searchParams.set("pannello","rete");
   if(account.role==="admin"&&requested==="centri"&&new URLSearchParams(location.search).get("pannello")==="demo"){
